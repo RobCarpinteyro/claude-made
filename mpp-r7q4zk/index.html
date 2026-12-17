@@ -53,6 +53,8 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { XRHandModelFactory } from 'three/addons/webxr/XRHandModelFactory.js';
 
 const C = { teal:'#51C4CA', mag:'#EC0F8F', yel:'#E8E038', red:'#D82030', green:'#3DDC84', vio:'#A77BFF', orange:'#FF8A3D', blue:'#3D8BFD', night:'#071722' };
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -117,6 +119,28 @@ document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(C.night);
 scene.fog = new THREE.FogExp2(0x071722, 0.022);
+// ---------- luz y materiales ----------
+renderer.toneMappingExposure = 1.1;
+{ const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.55; }
+scene.add(new THREE.HemisphereLight(0x9fe8ec, 0x0a1a24, 0.7));
+{ const d = new THREE.DirectionalLight(0xfff1dc, 1.4); d.position.set(8, 20, 12); scene.add(d); }
+function bumpTex(n, kind){
+  // textura de relieve procedural (cepillado o grano) convertida a mapa de normales
+  const c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d'), h = new Float32Array(n*n);
+  for (let j=0;j<n;j++) for (let i=0;i<n;i++){ const k = j*n+i; h[k] = kind === 'brush' ? Math.random()*.6 + .4*Math.sin(j*.9) : Math.random(); }
+  if (kind !== 'brush') for (let p=0;p<2;p++) for (let k=0;k<n*n;k++) h[k] = (h[k] + h[(k+1)%(n*n)] + h[(k+n)%(n*n)] + h[(k+n*n-1)%(n*n)]) / 4;
+  const im = x.createImageData(n, n);
+  for (let j=0;j<n;j++) for (let i=0;i<n;i++){ const k = j*n+i, dx = (h[j*n+(i+1)%n] - h[j*n+(i+n-1)%n]) * 3, dy = (h[((j+1)%n)*n+i] - h[((j+n-1)%n)*n+i]) * 3;
+    const l = Math.hypot(dx, dy, 1); im.data[k*4] = (-dx/l*.5+.5)*255; im.data[k*4+1] = (-dy/l*.5+.5)*255; im.data[k*4+2] = (1/l*.5+.5)*255; im.data[k*4+3] = 255; }
+  x.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+}
+const NB = bumpTex(128, 'brush'), NG = bumpTex(128, 'grain'); NG.repeat.set(2, 4);
+function metal(col, em=.18){ return new THREE.MeshStandardMaterial({ color:new THREE.Color(col).multiplyScalar(.55), metalness:.85, roughness:.28, normalMap:NB, normalScale:new THREE.Vector2(.35,.35), emissive:new THREE.Color(col), emissiveIntensity:em }); }
+function glassFloor(y, z, r, col){
+  const m = new THREE.Mesh(new THREE.CircleGeometry(r, 96), new THREE.MeshStandardMaterial({ color:0x061824, metalness:.7, roughness:.18, emissive:new THREE.Color(col), emissiveIntensity:.04, transparent:true, opacity:.92 }));
+  m.rotation.x = -Math.PI/2; m.position.set(0, y-.02, z); scene.add(m);
+  const pl = new THREE.PointLight(col, 18, r*2.2, 1.6); pl.position.set(0, y+5, z); scene.add(pl);
+}
 const camera = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, 0.05, 400);
 const rig = new THREE.Group(); rig.add(camera); scene.add(rig);
 camera.position.set(0, 14, 60);
@@ -139,6 +163,7 @@ composer.addPass(new OutputPass());
 }
 // pisos de luz por nivel
 function floor(y, z, r, col){
+  glassFloor(y, z, r, col);
   const g = new THREE.RingGeometry(r*0.2, r, 96, 1);
   const m = new THREE.MeshBasicMaterial({ color:col, transparent:true, opacity:.07, side:THREE.DoubleSide, depthWrite:false });
   const mesh = new THREE.Mesh(g, m); mesh.rotation.x = -Math.PI/2; mesh.position.set(0,y,z); scene.add(mesh);
@@ -205,7 +230,7 @@ floor(-1.6, 0, 14, 0x51C4CA);
 const core = new THREE.Group(); scene.add(core);
 {
   const ico = new THREE.Mesh(new THREE.IcosahedronGeometry(1.6, 1), new THREE.MeshBasicMaterial({ color:0x51C4CA, wireframe:true, transparent:true, opacity:.7 }));
-  const orb = new THREE.Mesh(new THREE.SphereGeometry(0.85, 48, 48), new THREE.MeshBasicMaterial({ color:0xbff6f8 }));
+  const orb = new THREE.Mesh(new THREE.SphereGeometry(0.85, 64, 64), new THREE.MeshPhysicalMaterial({ color:0xbff6f8, metalness:.1, roughness:.05, clearcoat:1, iridescence:1, iridescenceIOR:1.6, emissive:0x51C4CA, emissiveIntensity:1.6 }));
   const halo = new THREE.Mesh(new THREE.SphereGeometry(1.15, 48, 48), new THREE.MeshBasicMaterial({ color:0x51C4CA, transparent:true, opacity:.15 }));
   core.add(ico, orb, halo); core.userData.ico = ico; core.position.y = 0.8;
   const lab = panel({ w:4.2, h:1.1, color:C.teal, title:'Hub de Dirección', alpha:.05 }); lab.position.set(0, 3.3, 0); scene.add(lab); bobbers.push({ m:lab, bill:true });
@@ -271,9 +296,9 @@ function buildLibrary(){
     unit.position.set(LIB.x + Math.sin(ang) * R, LIB.y, LIB.z + 4 - Math.cos(ang) * R);
     unit.lookAt(LIB.x, LIB.y, LIB.z + 4); library.add(unit);
     const W = 3.2, rows = 3, rowH = 1.75;
-    const frameMat = new THREE.MeshBasicMaterial({ color:new THREE.Color(col), transparent:true, opacity:.4 });
-    for (let r = 0; r <= rows; r++){ const b = new THREE.Mesh(new THREE.BoxGeometry(W, 0.05, 1), frameMat); b.position.set(0, r * rowH, 0); unit.add(b); }
-    [-W/2, W/2].forEach(x0 => { const s = new THREE.Mesh(new THREE.BoxGeometry(0.05, rows * rowH, 1), frameMat); s.position.set(x0, rows * rowH / 2, 0); unit.add(s); });
+    const frameMat = metal(col);
+    for (let r = 0; r <= rows; r++){ const b = new THREE.Mesh(new THREE.BoxGeometry(W, 0.07, 1), frameMat); b.position.set(0, r * rowH, 0); unit.add(b); }
+    [-W/2, W/2].forEach(x0 => { const s = new THREE.Mesh(new THREE.BoxGeometry(0.08, rows * rowH, 1), frameMat); s.position.set(x0, rows * rowH / 2, 0); unit.add(s); });
     const back = new THREE.Mesh(new THREE.PlaneGeometry(W, rows * rowH), new THREE.MeshBasicMaterial({ color:new THREE.Color(col), transparent:true, opacity:.06, depthWrite:false }));
     back.position.set(0, rows * rowH / 2, -0.5); unit.add(back);
     const lab = panel({ w:3.4, h:1, color:col, title:cli, kicker: books.length ? `${books.length} ficha${books.length === 1 ? '' : 's'}` : (liveState === 'on' ? 'Sin fichas' : 'Entra con tu cuenta del Hub'), alpha:.05, dim:!books.length });
@@ -281,8 +306,11 @@ function buildLibrary(){
     const per = 9;
     books.slice(0, per * rows).forEach((bk, j) => {
       const r = rows - 1 - Math.floor(j / per), k = j % per, h = 1.15 + ((bk.title.length * 7) % 5) * 0.08;
-      const mats = new Array(6).fill(0).map(() => new THREE.MeshBasicMaterial({ color:new THREE.Color(col).multiplyScalar(.45) }));
-      mats[4] = new THREE.MeshBasicMaterial({ map:spineTex(bk.title, bk.live ? C.yel : col, bk.when) });
+      const cover = new THREE.MeshStandardMaterial({ color:new THREE.Color(col).multiplyScalar(.35), roughness:.7, metalness:.05, normalMap:NG, normalScale:new THREE.Vector2(.6,.6) });
+      const pages = new THREE.MeshStandardMaterial({ color:0xd9d2c2, roughness:.9 });
+      const sp = spineTex(bk.title, bk.live ? C.yel : col, bk.when);
+      const mats = [pages, pages, pages, pages, null, cover];
+      mats[4] = new THREE.MeshStandardMaterial({ map:sp, emissiveMap:sp, emissive:0xffffff, emissiveIntensity:.55, roughness:.6, normalMap:NG, normalScale:new THREE.Vector2(.3,.3) });
       const book = new THREE.Mesh(new THREE.BoxGeometry(0.3, h, 0.8), mats);
       book.position.set(-W/2 + 0.28 + k * 0.33, r * rowH + h / 2 + 0.03, 0.05);
       book.userData.act = () => openBook(bk); clickables.push(book); unit.add(book);
@@ -440,7 +468,9 @@ renderer.domElement.addEventListener('pointerup', e => { if (down && Math.hypot(
 renderer.domElement.addEventListener('pointermove', e => { const o = hit(e.clientX, e.clientY); if (o !== hover){ if (hover) hover.scale.setScalar(1); hover = o; if (o) o.scale.setScalar(1.06); renderer.domElement.style.cursor = o ? 'pointer' : 'grab'; } });
 
 // ---------- Meta Quest (WebXR) ----------
-document.body.appendChild(VRButton.createButton(renderer));
+document.body.appendChild(VRButton.createButton(renderer, { optionalFeatures:['local-floor','bounded-floor','hand-tracking','layers'] }));
+const handFactory = new XRHandModelFactory();
+for (let i=0;i<2;i++){ const hand = renderer.xr.getHand(i); hand.add(handFactory.createHandModel(hand, 'spheres')); rig.add(hand); }
 const tmp = new THREE.Matrix4();
 const ctls = [];
 // menú de muñeca: aparece en el control izquierdo cuando lo volteas a ver
@@ -458,7 +488,16 @@ for (let i=0;i<2;i++){
   ctl.addEventListener('connected', e => { st.gp = e.data.gamepad || null; st.hand = !!e.data.hand; st.side = e.data.handedness; if (st.side === 'left') { ctl.add(wrist); line.visible = false; } });
   ctl.addEventListener('disconnected', () => { st.gp = null; });
   // gatillo o pellizco: abrir lo que apunta el rayo
-  ctl.addEventListener('selectstart', () => fire(st));
+  ctl.addEventListener('selectstart', () => {
+    if (!st.hand) return fire(st);
+    // con las manos: pellizco corto abre; pellizco sostenido agarra (o escala si la otra mano ya tiene algo)
+    st.pinchT = performance.now(); clearTimeout(st.pinchTimer);
+    st.pinchTimer = setTimeout(() => { st.pinchTimer = null; ctl.dispatchEvent({ type:'squeezestart' }); }, 350);
+  });
+  ctl.addEventListener('selectend', () => {
+    if (!st.hand) return;
+    if (st.pinchTimer){ clearTimeout(st.pinchTimer); st.pinchTimer = null; fire(st); } else ctl.dispatchEvent({ type:'squeezeend' });
+  });
   // agarre: tomar una tarjeta o libro, moverla y soltarla para que regrese sola a su lugar
   ctl.addEventListener('squeezestart', () => {
     const other = ctls.find(c => c !== st && c.grab);
