@@ -219,7 +219,7 @@ function redraw(m, patch){ Object.assign(m.userData.opts, patch); m.material.map
 
 // ---------- niveles ----------
 const L = {
-  palace:{ pos:new THREE.Vector3(0,4.5,17), tgt:new THREE.Vector3(0,0.8,0), crumbs:['Mind Polar Palace'], hint:'Arrastra para girar. Toca «Seguimientos comerciales» para bajar a la biblioteca de clientes.' },
+  palace:{ pos:new THREE.Vector3(0,3.4,11.5), tgt:new THREE.Vector3(0,1.4,0), crumbs:['Mind Polar Palace'], hint:'Arrastra para girar. Toca «Seguimientos comerciales» para bajar a la biblioteca de clientes.' },
   biblioteca:{ pos:new THREE.Vector3(0,-3.8,-11), tgt:new THREE.Vector3(0,-7.4,-32), crumbs:['Mind Polar Palace','Seguimientos comerciales'], hint:'Cada estante es un cliente y cada libro una ficha, del más reciente al más viejo. Toca un libro para abrirlo.', up:'palace' },
   ficha:{ pos:new THREE.Vector3(-3,-10.6,-47.5), tgt:new THREE.Vector3(1.8,-16,-64), crumbs:['Mind Polar Palace','Seguimientos comerciales','Ficha'], hint:'Cada plano es un área. El haz une lo que tocó la ficha. Abajo, las demás fichas del mismo cliente.', up:'biblioteca' }
 };
@@ -231,10 +231,36 @@ floor(-1.6, 0, 14, 0x51C4CA);
 const core = new THREE.Group(); scene.add(core);
 {
   const ico = new THREE.Mesh(new THREE.IcosahedronGeometry(1.6, 1), new THREE.MeshBasicMaterial({ color:0x51C4CA, wireframe:true, transparent:true, opacity:.7 }));
-  const orb = new THREE.Mesh(new THREE.SphereGeometry(0.85, 64, 64), new THREE.MeshPhysicalMaterial({ color:0xbff6f8, metalness:.1, roughness:.05, clearcoat:1, iridescence:1, iridescenceIOR:1.6, emissive:0x51C4CA, emissiveIntensity:1.6 }));
-  const halo = new THREE.Mesh(new THREE.SphereGeometry(1.15, 48, 48), new THREE.MeshBasicMaterial({ color:0x51C4CA, transparent:true, opacity:.15 }));
+  // esfera núcleo con el logotipo de Polar envuelto (dos veces, para verlo desde cualquier lado)
+  const lc = document.createElement('canvas'); lc.width = 2048; lc.height = 1024; const lx = lc.getContext('2d');
+  const lg = lx.createLinearGradient(0,0,0,1024); lg.addColorStop(0,'#0a2a36'); lg.addColorStop(.5,'#0e3644'); lg.addColorStop(1,'#071c25'); lx.fillStyle = lg; lx.fillRect(0,0,2048,1024);
+  const ltex = new THREE.CanvasTexture(lc); ltex.colorSpace = THREE.SRGBColorSpace; ltex.anisotropy = 8;
+  const li = new Image(); li.onload = () => { const w = 700, h = w * li.height / li.width; lx.filter = 'brightness(1.6)'; [162, 1186].forEach(x0 => lx.drawImage(li, x0, 512 - h/2, w, h)); lx.filter = 'none'; ltex.needsUpdate = true; }; li.src = 'img/logo.png';
+  const orb = new THREE.Mesh(new THREE.SphereGeometry(0.95, 96, 64), new THREE.MeshPhysicalMaterial({ map:ltex, metalness:.05, roughness:.12, clearcoat:1, clearcoatRoughness:.05, emissive:0xffffff, emissiveMap:ltex, emissiveIntensity:.9 }));
+  orb.userData.grabRoot = core; core.userData.orb = orb;
+  const halo = new THREE.Mesh(new THREE.SphereGeometry(1.15, 48, 48), new THREE.MeshBasicMaterial({ color:0x51C4CA, transparent:true, opacity:.06, depthWrite:false }));
   core.add(ico, orb, halo); core.userData.ico = ico; core.position.y = 0.8;
   const lab = panel({ w:4.2, h:1.1, color:C.teal, title:'Hub de Dirección', alpha:.05 }); lab.position.set(0, 3.3, 0); scene.add(lab); bobbers.push({ m:lab, bill:true });
+}
+// iglú de cristal: bloques de hielo translúcidos que cierran el palacio
+{
+  const R = 14.5, cy = -1.6, blocks = [];
+  for (let i = 0; i < 11; i++){
+    const ph = (i + 0.5) / 11 * Math.PI / 2, rr = R * Math.cos(ph), n = Math.max(3, Math.round(2 * Math.PI * rr / 2.1));
+    for (let k = 0; k < n; k++){ const th = (k + (i % 2) * .5) / n * Math.PI * 2; blocks.push([rr * Math.sin(th), cy + R * Math.sin(ph), rr * Math.cos(th), Math.min(2.0, 2 * Math.PI * rr / n - .12)]); }
+  }
+  const geo = new THREE.BoxGeometry(1, 1.32, 0.42);
+  const mat = new THREE.MeshStandardMaterial({ color:0xcff6ff, metalness:.25, roughness:.06, transparent:true, opacity:.09, emissive:0x51C4CA, emissiveIntensity:.03, normalMap:NG, normalScale:new THREE.Vector2(.5,.5), depthWrite:false, side:THREE.DoubleSide });
+  const im = new THREE.InstancedMesh(geo, mat, blocks.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), o3 = new THREE.Object3D();
+  blocks.forEach(([x, y, z, w], i) => { o3.position.set(x, y, z); o3.lookAt(0, cy, 0); o3.scale.set(w, 1, 1); o3.updateMatrix(); im.setMatrixAt(i, o3.matrix); });
+  scene.add(im);
+  // juntas de los bloques: solo las aristas de la cara interior, en una sola geometría de líneas
+  const eg = new THREE.EdgesGeometry(new THREE.PlaneGeometry(1, 1.32)), ep = eg.attributes.position, pts = [], v = new THREE.Vector3();
+  for (let i = 0; i < blocks.length; i++){ im.getMatrixAt(i, m4); for (let j = 0; j < ep.count; j++){ v.fromBufferAttribute(ep, j); v.z = 0.22; v.applyMatrix4(m4); pts.push(v.x, v.y, v.z); } }
+  const lg2 = new THREE.BufferGeometry(); lg2.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  scene.add(new THREE.LineSegments(lg2, new THREE.LineBasicMaterial({ color:0x9fe8ec, transparent:true, opacity:.22 })));
+  const cap = new THREE.Mesh(new THREE.CircleGeometry(1.6, 32), mat); cap.rotation.x = Math.PI/2; cap.position.set(0, cy + R - .1, 0); scene.add(cap);
+  const inner = new THREE.PointLight(0x9fe8ec, 30, 30, 1.4); inner.position.set(0, 9, 0); scene.add(inner);
 }
 const ring = new THREE.Group(); scene.add(ring);
 FRENTES.forEach((f, i) => {
@@ -519,7 +545,7 @@ for (let i=0;i<2;i++){
     if (other){ const a = new THREE.Vector3(), b = new THREE.Vector3(); st.ctl.getWorldPosition(a); other.ctl.getWorldPosition(b);
       st.scaleOf = { o:other.grab, d0:a.distanceTo(b), s0:other.grab.scale.x, other }; return; }
     const h = aimAll(st); if (!h) return;
-    const o = h.object; const k = returning.findIndex(r => r.o === o); let home;
+    const o = h.object.userData.grabRoot || h.object; const k = returning.findIndex(r => r.o === o); let home;
     if (k >= 0) { home = returning[k].home; returning.splice(k, 1); } else home = { parent:o.parent, pos:o.position.clone(), quat:o.quaternion.clone(), scale:o.scale.clone() };
     o.userData.grabbed = true; o.userData.home = home; ctl.attach(o); st.grab = o;
   });
@@ -541,7 +567,7 @@ function settle(dt){
 }
 function aimAll(st){
   // cualquier tarjeta, plano, ficha o libro visible (no el menú de la muñeca)
-  const list = []; scene.traverse(o => { if (o.isMesh && (o.userData.opts || o.userData.act) && o.parent !== wrist) { let v = true, p = o; while (p) { if (!p.visible) { v = false; break; } p = p.parent; } if (v) list.push(o); } });
+  const list = []; scene.traverse(o => { if (o.isMesh && (o.userData.opts || o.userData.act || o.userData.grabRoot) && o.parent !== wrist) { let v = true, p = o; while (p) { if (!p.visible) { v = false; break; } p = p.parent; } if (v) list.push(o); } });
   tmp.identity().extractRotation(st.ctl.matrixWorld);
   ray.ray.origin.setFromMatrixPosition(st.ctl.matrixWorld); ray.ray.direction.set(0,0,-1).applyMatrix4(tmp);
   return ray.intersectObjects(list, false)[0] || null;
@@ -605,7 +631,7 @@ renderer.setAnimationLoop((ms) => {
   const t = ms/1000, dt = Math.min(0.05, (ms - lastMs)/1000 || 0); lastMs = ms;
   if (renderer.xr.isPresenting) xrInput(dt);
   settle(dt);
-  core.userData.ico.rotation.y = t*.25; core.userData.ico.rotation.x = t*.1;
+  core.userData.ico.rotation.y = t*.25; core.userData.ico.rotation.x = t*.1; if (!reduce && !core.userData.grabbed) core.userData.orb.rotation.y = t*.3;
   if (!reduce) ring.rotation.y = t*.035;
   for (const b of bobbers){
     if (b.m.userData.grabbed) continue;
