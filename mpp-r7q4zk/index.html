@@ -440,9 +440,9 @@ const wrist = new THREE.Group(); wrist.position.set(0, 0.06, -0.02); wrist.rotat
 
 for (let i=0;i<2;i++){
   const ctl = renderer.xr.getController(i);
-  const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0), new THREE.Vector3(0,0,-1)]), new THREE.LineBasicMaterial({ color:0x51C4CA }));
+  const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0), new THREE.Vector3(0,0,-1)]), new THREE.LineBasicMaterial({ color:0x51C4CA, transparent:true, opacity:.6 }));
   line.scale.z = 12; ctl.add(line);
-  const dot = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 16), new THREE.MeshBasicMaterial({ color:0xE8E038 })); dot.visible = false; scene.add(dot);
+  const dot = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 12), new THREE.MeshBasicMaterial({ color:0xE8E038, depthTest:false })); dot.renderOrder = 10; dot.visible = false; scene.add(dot);
   const st = { ctl, line, dot, gp:null, hover:null, prev:[], cool:0 };
   ctl.addEventListener('connected', e => { st.gp = e.data.gamepad || null; st.hand = !!e.data.hand; st.side = e.data.handedness; if (st.side === 'left') { ctl.add(wrist); line.visible = false; } });
   ctl.addEventListener('disconnected', () => { st.gp = null; });
@@ -464,8 +464,8 @@ function xrInput(dt){
   { const cam = renderer.xr.getCamera(), cp = new THREE.Vector3(), wp = new THREE.Vector3(), n = new THREE.Vector3(0,0,1); cam.getWorldPosition(cp); wrist.getWorldPosition(wp); n.applyQuaternion(wrist.getWorldQuaternion(new THREE.Quaternion())); wrist.visible = !!wrist.parent && n.dot(cp.sub(wp).normalize()) > 0.35; }
   for (const st of ctls){
     const h = aim(st);
-    st.line.scale.z = h ? h.distance : 12; st.dot.visible = !!h; if (h) st.dot.position.copy(h.point);
-    if (h?.object !== st.hover){ if (st.hover) st.hover.scale.setScalar(1); st.hover = h?.object || null; if (st.hover) st.hover.scale.setScalar(1.08); }
+    st.line.scale.z = h ? h.distance : 12; st.dot.visible = !!h; if (h) { st.dot.position.copy(h.point); st.dot.scale.setScalar(Math.max(0.003, h.distance * 0.006)); }
+    if (h?.object !== st.hover){ if (st.hover) st.hover.scale.setScalar(1); st.hover = h?.object || null; if (st.hover) st.hover.scale.setScalar(st.hover.parent === wrist ? 1.18 : 1.06); }
     const gp = st.gp; if (!gp) continue;
     const b = gp.buttons.map(x => x.pressed);
     if (b[0] && !st.prev[0]) fire(st);
