@@ -16,6 +16,9 @@ canvas{display:block;touch-action:none}
 #crumbs span.now{color:#E8E038;padding:6px 2px}
 #login,#back{pointer-events:auto;min-height:44px;padding:0 16px;border-radius:12px;border:1.5px solid #51C4CA;background:rgba(7,23,34,.6);color:#EAF6F8;font:700 15px Manrope,sans-serif;cursor:pointer;display:none}
 #login{display:block}
+#nav{position:fixed;left:50%;bottom:72px;transform:translateX(-50%);display:flex;gap:8px;padding:6px;border-radius:16px;background:rgba(7,23,34,.75);border:1.5px solid rgba(81,196,202,.5)}
+#nav button{min-height:44px;padding:0 18px;border-radius:12px;border:0;background:transparent;color:#EAF6F8;font:800 15px Manrope,sans-serif;cursor:pointer}
+#nav button[aria-current]{background:#51C4CA;color:#071722}
 #hint{position:fixed;left:16px;bottom:16px;font-size:14px;color:#8fb8c2;max-width:60ch;pointer-events:none}
 #toast{position:fixed;left:50%;bottom:70px;transform:translateX(-50%);background:rgba(7,23,34,.85);border:1.5px solid #E8E038;color:#EAF6F8;padding:10px 16px;border-radius:12px;font-weight:700;font-size:15px;opacity:0;transition:opacity .3s;pointer-events:none}
 #intro{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:radial-gradient(ellipse at 50% 45%,rgba(14,49,64,.85),#071722 70%);text-align:center;padding:24px;transition:opacity 1.2s}
@@ -24,7 +27,7 @@ canvas{display:block;touch-action:none}
 #enter{min-height:52px;padding:0 28px;border-radius:999px;border:0;background:#51C4CA;color:#071722;font:800 17px Manrope,sans-serif;cursor:pointer}
 #load{font-size:14px;color:#8fb8c2}
 button:focus-visible{outline:2px solid #E8E038;outline-offset:2px}
-#tag{position:fixed;right:16px;bottom:72px;font-size:13px;color:#8fb8c2;pointer-events:none;text-align:right}
+#tag{position:fixed;right:16px;bottom:130px;max-width:30ch;font-size:13px;color:#8fb8c2;pointer-events:none;text-align:right}
 </style>
 </head>
 <body>
@@ -35,6 +38,7 @@ button:focus-visible{outline:2px solid #E8E038;outline-offset:2px}
 <div id="load">Preparando el palacio</div>
 </div>
 <div id="hud"><div id="crumbs"></div><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end"><button id="login">Entrar con tu cuenta del Hub</button><button id="back">Volver</button></div></div>
+<nav id="nav"><button data-l="palace">Palacio</button><button data-l="biblioteca">Biblioteca</button><button data-l="ficha">Ficha abierta</button></nav>
 <div id="hint"></div>
 <div id="toast"></div>
 <div id="tag">Prototipo · historial de Adium tomado del proyecto; con tu cuenta del Hub se suman las fichas en vivo</div>
@@ -379,7 +383,8 @@ function ui(){
     if (i < lv.crumbs.length-1){ const b = document.createElement('button'); b.textContent = c; b.onclick = () => go(order[i]); crumbsEl.append(b); const s = document.createElement('span'); s.textContent = '›'; crumbsEl.append(s); }
     else { const s = document.createElement('span'); s.className = 'now'; s.textContent = c; crumbsEl.append(s); }
   });
-  backEl.style.display = lv.up ? 'block' : 'none'; hintEl.textContent = lv.hint;
+  backEl.style.display = lv.up ? 'block' : 'none';
+  document.querySelectorAll('#nav button').forEach(b => b.toggleAttribute('aria-current', b.dataset.l === level)); hintEl.textContent = lv.hint;
 }
 function go(to, dur=2600){
   level = to; ui(); const lv = L[to];
@@ -389,6 +394,7 @@ function go(to, dur=2600){
   controls.enabled = false;
 }
 backEl.onclick = () => go(L[level].up);
+document.querySelectorAll('#nav button').forEach(b => b.onclick = () => go(b.dataset.l));
 let toastT; function toast(t){ const el = document.getElementById('toast'); el.textContent = t; el.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(()=> el.style.opacity = 0, 2200); }
 
 // ---------- puntero ----------
