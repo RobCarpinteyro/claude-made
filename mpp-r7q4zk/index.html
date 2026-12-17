@@ -111,7 +111,7 @@ const ADIUM = [
 const renderer = new THREE.WebGLRenderer({ antialias:true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
-renderer.xr.enabled = true;
+renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor');
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
@@ -188,6 +188,7 @@ const L = {
   biblioteca:{ pos:new THREE.Vector3(0,-3.8,-11), tgt:new THREE.Vector3(0,-7.4,-32), crumbs:['Mind Polar Palace','Seguimientos comerciales'], hint:'Cada estante es un cliente y cada libro una ficha, del más reciente al más viejo. Toca un libro para abrirlo.', up:'palace' },
   ficha:{ pos:new THREE.Vector3(-3,-10.6,-47.5), tgt:new THREE.Vector3(1.8,-16,-64), crumbs:['Mind Polar Palace','Seguimientos comerciales','Ficha'], hint:'Cada plano es un área. El haz une lo que tocó la ficha. Abajo, las demás fichas del mismo cliente.', up:'biblioteca' }
 };
+const FLOOR = { palace:-1.6, biblioteca:-9.5, ficha:-17.8 };
 const bobbers = [];
 
 // Nivel 1: el palacio
@@ -309,7 +310,7 @@ function placeHere(){
   const anchor = cp.clone().addScaledVector(d, 8); anchor.y = cp.y - 0.6;
   FR.position.copy(anchor); FR.lookAt(cp.x, anchor.y, cp.z); FR.scale.setScalar(0.75);
   FR.translateX(-1.4); FR.translateY(1.2); FR.translateZ(1.5);
-  L.ficha.pos = cp.clone(); L.ficha.tgt = anchor.clone();
+  L.ficha.pos = cp.clone(); L.ficha.tgt = anchor.clone(); FLOOR.ficha = null;
 }
 const CONTACTOS = { Adium:'Laura Zamora · Vanessa Mendoza · Daniel Salinas · Susana Nieto · Vero' };
 
@@ -342,7 +343,7 @@ function openBook(bk, nav=true){
     if (!renderer.xr.isPresenting && !reduce){ flight = { p0:camera.position.clone(), t0:controls.target.clone(), p1:camera.position.clone(), t1:L.ficha.tgt.clone(), s:performance.now(), d:900 }; controls.enabled = false; }
     return;
   }
-  FR.position.copy(A3); FR.rotation.set(0,0,0); FR.scale.setScalar(1); L.ficha.pos = DEF_FICHA.pos.clone(); L.ficha.tgt = DEF_FICHA.tgt.clone();
+  FR.position.copy(A3); FR.rotation.set(0,0,0); FR.scale.setScalar(1); FLOOR.ficha = -17.8; L.ficha.pos = DEF_FICHA.pos.clone(); L.ficha.tgt = DEF_FICHA.tgt.clone();
   if (level !== 'ficha') go('ficha'); else ui();
 }
 
@@ -408,7 +409,10 @@ function ui(){
 }
 function go(to, dur=2600){
   level = to; ui(); const lv = L[to];
-  if (renderer.xr.isPresenting){ rig.position.copy(lv.pos).sub(new THREE.Vector3(0,1.6,0)); rig.lookAt(lv.tgt.x, rig.position.y, lv.tgt.z); rig.rotateY(Math.PI); return; }
+  if (renderer.xr.isPresenting){
+    // en el visor: te paramos sobre el piso de cada nivel, a tu altura real
+    const fy = FLOOR[to] ?? (lv.pos.y - 1.6), p = lv.pos.clone().lerp(lv.tgt, to === 'palace' ? 0.35 : 0.3);
+    rig.position.set(p.x, fy, p.z); rig.rotation.set(0,0,0); rig.lookAt(lv.tgt.x, fy, lv.tgt.z); rig.rotateY(Math.PI); return; }
   if (reduce){ camera.position.copy(lv.pos); controls.target.copy(lv.tgt); return; }
   flight = { p0:camera.position.clone(), t0:controls.target.clone(), p1:lv.pos.clone(), t1:lv.tgt.clone(), s:performance.now(), d:dur };
   controls.enabled = false;
