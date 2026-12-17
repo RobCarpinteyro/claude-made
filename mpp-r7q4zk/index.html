@@ -136,9 +136,10 @@ function bumpTex(n, kind){
 }
 const NB = bumpTex(128, 'brush'), NG = bumpTex(128, 'grain'); NG.repeat.set(2, 4);
 function metal(col, em=.18){ return new THREE.MeshStandardMaterial({ color:new THREE.Color(col).multiplyScalar(.55), metalness:.85, roughness:.28, normalMap:NB, normalScale:new THREE.Vector2(.35,.35), emissive:new THREE.Color(col), emissiveIntensity:em }); }
+const FLOORS = [];
 function glassFloor(y, z, r, col){
   const m = new THREE.Mesh(new THREE.CircleGeometry(r, 96), new THREE.MeshStandardMaterial({ color:0x061824, metalness:.7, roughness:.18, emissive:new THREE.Color(col), emissiveIntensity:.04, transparent:true, opacity:.92 }));
-  m.rotation.x = -Math.PI/2; m.position.set(0, y-.02, z); scene.add(m);
+  m.rotation.x = -Math.PI/2; m.position.set(0, y-.02, z); scene.add(m); FLOORS.push(m);
   const pl = new THREE.PointLight(col, 18, r*2.2, 1.6); pl.position.set(0, y+5, z); scene.add(pl);
 }
 const camera = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, 0.05, 400);
@@ -489,8 +490,8 @@ const tmp = new THREE.Matrix4();
 const ctls = [];
 // menú de muñeca: aparece en el control izquierdo cuando lo volteas a ver
 const wrist = new THREE.Group(); wrist.position.set(0, 0.06, -0.02); wrist.rotation.x = -Math.PI/2.6;
-[['Palacio', C.teal, () => go('palace')], ['Biblioteca', C.mag, () => go('biblioteca')], ['Ficha de Adium', C.yel, () => openBook(curated[0])], ['Regresar', '#9fb8c0', () => L[level].up && go(L[level].up)]].forEach(([t, c, act], i) => {
-  const p = panel({ w:0.16, h:0.045, px:2400, color:c, title:t, alpha:.35, act }); p.position.set(0, 0.075 - i*0.05, 0); wrist.add(p);
+[['Girar a la izquierda', '#9fb8c0', () => rig.rotateY(Math.PI/6)], ['Girar a la derecha', '#9fb8c0', () => rig.rotateY(-Math.PI/6)], ['Palacio', C.teal, () => go('palace')], ['Biblioteca', C.mag, () => go('biblioteca')], ['Ficha de Adium', C.yel, () => openBook(curated[0])], ['Regresar', '#9fb8c0', () => L[level].up && go(L[level].up)]].forEach(([t, c, act], i) => {
+  const p = panel({ w:0.16, h:0.045, px:2400, color:c, title:t, alpha:.35, act }); p.position.set(0, 0.125 - i*0.05, 0); wrist.add(p);
 });
 
 for (let i=0;i<2;i++){
@@ -552,14 +553,22 @@ function aim(st){
 }
 function fire(st){
   if (performance.now() < st.cool) return; st.cool = performance.now() + 350;
-  const h = aim(st); if (h && h.object.visible !== false && (h.object.parent !== wrist || wrist.visible)) h.object.userData.act(); else if (L[level].up) go(L[level].up);
+  const h = aim(st); if (h && h.object.visible !== false && (h.object.parent !== wrist || wrist.visible)) return h.object.userData.act();
+  const f = ray.intersectObjects(FLOORS, false)[0];
+  if (f){ // teletransporte: apunta al piso y aprieta (o pellizca) para ir ahí
+    const cam = renderer.xr.getCamera(), cp = new THREE.Vector3(); cam.getWorldPosition(cp);
+    rig.position.x += f.point.x - cp.x; rig.position.z += f.point.z - cp.z; rig.position.y = f.point.y + .02; return; }
+  if (L[level].up) go(L[level].up); else if (L[level].up) go(L[level].up);
 }
 let turnLock = false;
 function xrInput(dt){
   { const cam = renderer.xr.getCamera(), cp = new THREE.Vector3(), wp = new THREE.Vector3(), n = new THREE.Vector3(0,0,1); cam.getWorldPosition(cp); wrist.getWorldPosition(wp); n.applyQuaternion(wrist.getWorldQuaternion(new THREE.Quaternion())); wrist.visible = !!wrist.parent && n.dot(cp.sub(wp).normalize()) > 0.35; }
   for (const st of ctls){
     const h = aim(st);
-    st.line.scale.z = h ? h.distance : 12; st.dot.visible = !!h; if (h) { st.dot.position.copy(h.point); st.dot.scale.setScalar(Math.max(0.003, h.distance * 0.006)); }
+    const fl = h ? null : ray.intersectObjects(FLOORS, false)[0];
+    st.line.scale.z = h ? h.distance : fl ? fl.distance : 12; st.dot.visible = !!(h || fl);
+    if (h) { st.dot.position.copy(h.point); st.dot.scale.setScalar(Math.max(0.003, h.distance * 0.006)); }
+    else if (fl) { st.dot.position.copy(fl.point); st.dot.scale.set(.25, .02, .25); }
     if (h?.object !== st.hover){ if (st.hover) st.hover.scale.setScalar(1); st.hover = h?.object || null; if (st.hover) st.hover.scale.setScalar(st.hover.parent === wrist ? 1.18 : 1.06); }
     if (st.scaleOf){ const a = new THREE.Vector3(), b = new THREE.Vector3(); st.ctl.getWorldPosition(a); st.scaleOf.other.ctl.getWorldPosition(b);
       const k = THREE.MathUtils.clamp(st.scaleOf.s0 * a.distanceTo(b) / Math.max(0.02, st.scaleOf.d0), 0.05, 8); st.scaleOf.o.scale.setScalar(k); }
@@ -623,7 +632,7 @@ document.fonts.load('800 52px Manrope').then(() => document.fonts.load('500 30px
   scene.traverse(o => { if (o.isMesh && o.userData.opts) redraw(o, {}); });
   buildLibrary(); openBook(curated[0], false);
   enter.disabled = false; enter.textContent = 'Entrar al palacio';
-  document.getElementById('load').textContent = 'En Meta Quest: toca «ENTER VR». Gatillo abre, agarre toma y suelta (con los dos agarres la agrandas o achicas), B/Y regresa, palanca vuela y gira.';
+  document.getElementById('load').textContent = 'En Meta Quest: toca «ENTER VR». Gatillo abre o te teletransporta al piso, agarre toma y suelta (con los dos agarres la agrandas o achicas), B/Y regresa, palanca vuela y gira.';
 });
 enter.onclick = () => { const i = document.getElementById('intro'); i.style.opacity = 0; setTimeout(()=> i.remove(), 1200); go('palace', reduce ? 0 : 4200); };
 ui();
