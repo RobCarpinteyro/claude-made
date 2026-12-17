@@ -395,21 +395,56 @@ let toastT; function toast(t){ const el = document.getElementById('toast'); el.t
 const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(); let down = null, hover = null;
 function hit(cx, cy){ ptr.set(cx/innerWidth*2-1, -(cy/innerHeight)*2+1); ray.setFromCamera(ptr, camera); return ray.intersectObjects(clickables, false)[0]?.object; }
 renderer.domElement.addEventListener('pointerdown', e => down = { x:e.clientX, y:e.clientY });
-renderer.domElement.addEventListener('pointerup', e => { if (down && Math.hypot(e.clientX-down.x, e.clientY-down.y) < 6){ const o = hit(e.clientX, e.clientY); if (o) o.userData.act(); } down = null; });
+renderer.domElement.addEventListener('pointerup', e => { if (down && Math.hypot(e.clientX-down.x, e.clientY-down.y) < 18){ const o = hit(e.clientX, e.clientY); if (o) o.userData.act(); } down = null; });
 renderer.domElement.addEventListener('pointermove', e => { const o = hit(e.clientX, e.clientY); if (o !== hover){ if (hover) hover.scale.setScalar(1); hover = o; if (o) o.scale.setScalar(1.06); renderer.domElement.style.cursor = o ? 'pointer' : 'grab'; } });
 
 // ---------- Meta Quest (WebXR) ----------
 document.body.appendChild(VRButton.createButton(renderer));
 const tmp = new THREE.Matrix4();
+const ctls = [];
 for (let i=0;i<2;i++){
   const ctl = renderer.xr.getController(i);
   const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0), new THREE.Vector3(0,0,-1)]), new THREE.LineBasicMaterial({ color:0x51C4CA }));
-  line.scale.z = 12; ctl.add(line); rig.add(ctl);
-  ctl.addEventListener('select', () => {
-    tmp.identity().extractRotation(ctl.matrixWorld);
-    ray.ray.origin.setFromMatrixPosition(ctl.matrixWorld); ray.ray.direction.set(0,0,-1).applyMatrix4(tmp);
-    const o = ray.intersectObjects(clickables, false)[0]?.object; if (o) o.userData.act(); else if (L[level].up) go(L[level].up);
-  });
+  line.scale.z = 12; ctl.add(line);
+  const dot = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 16), new THREE.MeshBasicMaterial({ color:0xE8E038 })); dot.visible = false; scene.add(dot);
+  const st = { ctl, line, dot, gp:null, hover:null, prev:[], cool:0 };
+  ctl.addEventListener('connected', e => { st.gp = e.data.gamepad || null; st.hand = !!e.data.hand; });
+  ctl.addEventListener('disconnected', () => { st.gp = null; });
+  // gatillo o pellizco: abrir lo que apunta el rayo
+  ctl.addEventListener('selectstart', () => fire(st));
+  rig.add(ctl); ctls.push(st);
+}
+function aim(st){
+  tmp.identity().extractRotation(st.ctl.matrixWorld);
+  ray.ray.origin.setFromMatrixPosition(st.ctl.matrixWorld); ray.ray.direction.set(0,0,-1).applyMatrix4(tmp);
+  ray.far = 200; return ray.intersectObjects(clickables, false)[0] || null;
+}
+function fire(st){
+  if (performance.now() < st.cool) return; st.cool = performance.now() + 350;
+  const h = aim(st); if (h) h.object.userData.act(); else if (L[level].up) go(L[level].up);
+}
+let turnLock = false;
+function xrInput(dt){
+  for (const st of ctls){
+    const h = aim(st);
+    st.line.scale.z = h ? h.distance : 12; st.dot.visible = !!h; if (h) st.dot.position.copy(h.point);
+    if (h?.object !== st.hover){ if (st.hover) st.hover.scale.setScalar(1); st.hover = h?.object || null; if (st.hover) st.hover.scale.setScalar(1.08); }
+    const gp = st.gp; if (!gp) continue;
+    const b = gp.buttons.map(x => x.pressed);
+    if (b[0] && !st.prev[0]) fire(st);
+    // B / Y o el agarre lateral: regresar un nivel
+    if ((b[1] && !st.prev[1]) || (b[5] && !st.prev[5])) { if (L[level].up && performance.now() > st.cool) { st.cool = performance.now() + 350; go(L[level].up); } }
+    st.prev = b;
+    const ax = gp.axes.length >= 4 ? [gp.axes[2], gp.axes[3]] : [gp.axes[0] || 0, gp.axes[1] || 0];
+    const hand = st.ctl.userData.handedness;
+    // palanca: adelante/atrás para volar hacia donde miras, izquierda/derecha para girar
+    if (Math.abs(ax[1]) > 0.2){
+      const cam = renderer.xr.getCamera(); const dir = new THREE.Vector3(); cam.getWorldDirection(dir);
+      rig.position.addScaledVector(dir, -ax[1] * dt * 6);
+    }
+    if (Math.abs(ax[0]) > 0.7 && !turnLock){ turnLock = st; rig.rotateY(ax[0] > 0 ? -Math.PI/6 : Math.PI/6); }
+    else if (Math.abs(ax[0]) < 0.3 && turnLock === st) turnLock = false;
+  }
 }
 renderer.xr.addEventListener('sessionstart', () => go(level));
 renderer.xr.addEventListener('sessionend', () => { rig.position.set(0,0,0); rig.rotation.set(0,0,0); go(level, 10); });
@@ -417,8 +452,10 @@ renderer.xr.addEventListener('sessionend', () => { rig.position.set(0,0,0); rig.
 // ---------- ciclo ----------
 const ease = t => t<.5 ? 4*t*t*t : 1-((-2*t+2)**3)/2;
 const tmpV = new THREE.Vector3();
+let lastMs = 0;
 renderer.setAnimationLoop((ms) => {
-  const t = ms/1000;
+  const t = ms/1000, dt = Math.min(0.05, (ms - lastMs)/1000 || 0); lastMs = ms;
+  if (renderer.xr.isPresenting) xrInput(dt);
   core.userData.ico.rotation.y = t*.25; core.userData.ico.rotation.x = t*.1;
   if (!reduce) ring.rotation.y = t*.035;
   for (const b of bobbers){
@@ -445,7 +482,7 @@ document.fonts.load('800 52px Manrope').then(() => document.fonts.load('500 30px
   scene.traverse(o => { if (o.isMesh && o.userData.opts) redraw(o, {}); });
   buildLibrary(); openBook(curated[0], false);
   enter.disabled = false; enter.textContent = 'Entrar al palacio';
-  document.getElementById('load').textContent = 'En Meta Quest: abre esta página en el navegador del visor y toca «ENTER VR».';
+  document.getElementById('load').textContent = 'En Meta Quest: toca «ENTER VR». Gatillo abre, B/Y regresa, palanca vuela y gira.';
 });
 enter.onclick = () => { const i = document.getElementById('intro'); i.style.opacity = 0; setTimeout(()=> i.remove(), 1200); go('palace', reduce ? 0 : 4200); };
 ui();
