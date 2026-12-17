@@ -363,14 +363,14 @@ async function hubLogin(){
     if (!a.currentUser) await auth.signInWithPopup(a, new auth.GoogleAuthProvider());
     fs.onSnapshot(fs.collection(db, 'hub_seguimiento'), qs => {
       const out = []; qs.forEach(d => { const v = d.data(); if (d.id.startsWith('rel_') && v.tipo === 'relacion') out.push(fromRel(d.id, v)); else if (d.id.startsWith('pry_') && v.tipo === 'proyecto') out.push(fromPry(d.id, v)); });
-      liveBooks = out; liveState = 'on'; buildLibrary(); btn.textContent = `En vivo · ${out.length} fichas del Hub`; btn.disabled = true;
-    }, err => { btn.textContent = 'Entrar con tu cuenta del Hub'; toast(err.code === 'permission-denied' ? 'Esa cuenta no tiene acceso al Hub' : 'No pude leer el Hub: ' + err.code); });
+      liveBooks = out; liveState = 'on'; buildLibrary(); const nd = qs.size; btn.textContent = `En vivo · ${out.length} fichas de ${nd} documentos · ${a.currentUser?.email || ''}`; btn.disabled = true;
+    }, err => { btn.disabled = false; btn.textContent = 'Sin acceso al Hub (' + (a.currentUser?.email || '') + ' · ' + err.code + ')'; console.error('hub_seguimiento', err); });
   } catch (e) {
-    btn.textContent = 'Entrar con tu cuenta del Hub';
-    toast(String(e.code).includes('unauthorized-domain') ? 'Falta autorizar este dominio en Firebase' : 'No se pudo entrar: ' + (e.code || e.message));
+    btn.textContent = 'No entró: ' + (e.code || e.message); console.error('login', e);
   }
 }
 document.getElementById('login').onclick = hubLogin;
+try { if (Object.keys(localStorage).some(k => k.startsWith('firebase:authUser'))) hubLogin(); } catch (e) {}
 
 // ---------- navegación ----------
 let level = 'palace', flight = null;
