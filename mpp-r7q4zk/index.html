@@ -407,7 +407,7 @@ function fromPry(id, d){
 }
 const FB = { apiKey:'AIzaSyBJ46GKEF_mO2OCIMpLuaL5EICcTbQmBCc', authDomain:'polaradminhub.firebaseapp.com', projectId:'polaradminhub', storageBucket:'polaradminhub.firebasestorage.app', messagingSenderId:'945654038172', appId:'1:945654038172:web:e3320a02691b3eba5d7759' };
 let fbMods = null;
-async function hubLogin(){
+async function hubLogin(silent){
   const btn = document.getElementById('login');
   try {
     btn.textContent = 'Conectando…';
@@ -419,7 +419,8 @@ async function hubLogin(){
       const fa = app.initializeApp(FB); fbMods = { auth, fs, a:auth.getAuth(fa), db:fs.getFirestore(fa) };
     }
     const { auth, fs, a, db } = fbMods;
-    if (!a.currentUser) await auth.signInWithPopup(a, new auth.GoogleAuthProvider());
+    await a.authStateReady();
+    if (!a.currentUser){ if (silent){ btn.textContent = 'Entrar con tu cuenta del Hub'; return; } await auth.signInWithPopup(a, new auth.GoogleAuthProvider()); }
     fs.onSnapshot(fs.collection(db, 'hub_seguimiento'), qs => {
       const out = []; qs.forEach(d => { const v = d.data(); if (d.id.startsWith('rel_') && v.tipo === 'relacion') out.push(fromRel(d.id, v)); else if (d.id.startsWith('pry_') && v.tipo === 'proyecto') out.push(fromPry(d.id, v)); });
       liveBooks = out; liveState = 'on'; buildLibrary(); const nd = qs.size; btn.textContent = `En vivo · ${out.length} fichas de ${nd} documentos · ${a.currentUser?.email || ''}`; btn.disabled = true;
@@ -428,8 +429,8 @@ async function hubLogin(){
     btn.textContent = 'No entró: ' + (e.code || e.message); console.error('login', e);
   }
 }
-document.getElementById('login').onclick = hubLogin;
-try { if (Object.keys(localStorage).some(k => k.startsWith('firebase:authUser'))) hubLogin(); } catch (e) {}
+document.getElementById('login').onclick = () => hubLogin(false);
+hubLogin(true); // si ya entraste antes en este navegador, se conecta solo
 
 // ---------- navegación ----------
 let level = 'palace', flight = null;
