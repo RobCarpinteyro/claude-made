@@ -448,7 +448,28 @@ for (let i=0;i<2;i++){
   ctl.addEventListener('disconnected', () => { st.gp = null; });
   // gatillo o pellizco: abrir lo que apunta el rayo
   ctl.addEventListener('selectstart', () => fire(st));
+  // agarre: tomar una tarjeta o libro, moverla y soltarla para que regrese sola a su lugar
+  ctl.addEventListener('squeezestart', () => {
+    const h = aim(st); if (!h || h.object.parent === wrist) return;
+    const o = h.object; const k = returning.findIndex(r => r.o === o); let home;
+    if (k >= 0) { home = returning[k].home; returning.splice(k, 1); } else home = { parent:o.parent, pos:o.position.clone(), quat:o.quaternion.clone(), scale:o.scale.clone() };
+    o.userData.grabbed = true; o.userData.home = home; ctl.attach(o); st.grab = o;
+  });
+  ctl.addEventListener('squeezeend', () => release(st));
   rig.add(ctl); ctls.push(st);
+}
+const returning = [];
+function release(st){
+  const o = st.grab; if (!o) return; st.grab = null;
+  const hm = o.userData.home; hm.parent.attach(o);
+  returning.push({ o, home:hm, p0:o.position.clone(), q0:o.quaternion.clone(), s0:o.scale.clone(), t:0 });
+}
+function settle(dt){
+  for (let i = returning.length - 1; i >= 0; i--){
+    const r = returning[i]; r.t = Math.min(1, r.t + dt / 0.8); const e = 1 - (1 - r.t) ** 3;
+    r.o.position.lerpVectors(r.p0, r.home.pos, e); r.o.quaternion.slerpQuaternions(r.q0, r.home.quat, e); r.o.scale.lerpVectors(r.s0, r.home.scale, e);
+    if (r.t >= 1){ r.o.userData.grabbed = false; returning.splice(i, 1); }
+  }
 }
 function aim(st){
   tmp.identity().extractRotation(st.ctl.matrixWorld);
@@ -470,10 +491,15 @@ function xrInput(dt){
     const b = gp.buttons.map(x => x.pressed);
     if (b[0] && !st.prev[0]) fire(st);
     // B / Y o el agarre lateral: regresar un nivel
-    if ((b[1] && !st.prev[1]) || (b[5] && !st.prev[5])) { if (L[level].up && performance.now() > st.cool) { st.cool = performance.now() + 350; go(L[level].up); } }
+    if (b[5] && !st.prev[5]) { if (L[level].up && performance.now() > st.cool) { st.cool = performance.now() + 350; go(L[level].up); } }
     st.prev = b;
     const ax = gp.axes.length >= 4 ? [gp.axes[2], gp.axes[3]] : [gp.axes[0] || 0, gp.axes[1] || 0];
-    const hand = st.ctl.userData.handedness;
+    if (st.grab){
+      // con algo agarrado: palanca adelante/atrás lo acerca o aleja, a los lados lo gira
+      if (Math.abs(ax[1]) > 0.2) st.grab.position.z = Math.min(-0.15, st.grab.position.z + ax[1] * dt * 3);
+      if (Math.abs(ax[0]) > 0.2) st.grab.rotateY(ax[0] * dt * 2.5);
+      continue;
+    }
     // palanca: adelante/atrás para volar hacia donde miras, izquierda/derecha para girar
     if (Math.abs(ax[1]) > 0.2){
       const cam = renderer.xr.getCamera(); const dir = new THREE.Vector3(); cam.getWorldDirection(dir);
@@ -493,9 +519,11 @@ let lastMs = 0;
 renderer.setAnimationLoop((ms) => {
   const t = ms/1000, dt = Math.min(0.05, (ms - lastMs)/1000 || 0); lastMs = ms;
   if (renderer.xr.isPresenting) xrInput(dt);
+  settle(dt);
   core.userData.ico.rotation.y = t*.25; core.userData.ico.rotation.x = t*.1;
   if (!reduce) ring.rotation.y = t*.035;
   for (const b of bobbers){
+    if (b.m.userData.grabbed) continue;
     if (b.base !== undefined && !reduce) b.m.position.y = b.base + Math.sin(t*.8 + b.ph)*.12;
     if (b.spin && !reduce) b.spin.rotation.y = t*.4;
     if (b.bill){ const cam = renderer.xr.isPresenting ? renderer.xr.getCamera() : camera; cam.getWorldPosition(tmpV); b.m.lookAt(tmpV.x, b.m.getWorldPosition(new THREE.Vector3()).y, tmpV.z); }
@@ -519,7 +547,7 @@ document.fonts.load('800 52px Manrope').then(() => document.fonts.load('500 30px
   scene.traverse(o => { if (o.isMesh && o.userData.opts) redraw(o, {}); });
   buildLibrary(); openBook(curated[0], false);
   enter.disabled = false; enter.textContent = 'Entrar al palacio';
-  document.getElementById('load').textContent = 'En Meta Quest: toca «ENTER VR». Gatillo abre, B/Y regresa, palanca vuela y gira.';
+  document.getElementById('load').textContent = 'En Meta Quest: toca «ENTER VR». Gatillo abre, agarre toma y suelta, B/Y regresa, palanca vuela y gira.';
 });
 enter.onclick = () => { const i = document.getElementById('intro'); i.style.opacity = 0; setTimeout(()=> i.remove(), 1200); go('palace', reduce ? 0 : 4200); };
 ui();
