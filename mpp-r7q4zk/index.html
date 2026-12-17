@@ -268,14 +268,22 @@ const ETAPAS = { pitch:['Pitch','cre'], cotizacion:['Cotización','fin'], propue
 const curated = ADIUM.map((p, i) => ({ ...p, title:p.name, id:'adium_' + i, client:'Adium', kind:'Proyecto', ord:i }));
 let liveBooks = [], liveState = 'off';
 function spineTex(title, color, sub){
-  const cv = document.createElement('canvas'); cv.width = 128; cv.height = 640; const x = cv.getContext('2d');
-  x.fillStyle = '#0b2230'; x.fillRect(0,0,128,640); x.fillStyle = rgba(color, .18); x.fillRect(0,0,128,640); x.strokeStyle = color; x.lineWidth = 6; x.strokeRect(3,3,122,634);
-  x.fillStyle = color; x.fillRect(0,40,128,8); x.fillRect(0,592,128,8);
-  x.save(); x.translate(64, 320); x.rotate(-Math.PI/2); x.fillStyle = '#C9DDE2'; x.font = '800 40px Manrope'; x.textAlign = 'center';
-  const t = title.length > 24 ? title.slice(0, 23) + '…' : title; x.fillText(t, 0, sub ? -4 : 12);
-  if (sub){ x.font = '600 26px Manrope'; x.fillStyle = 'rgba(201,221,226,.75)'; x.fillText(sub.slice(0, 30), 0, 34); }
-  x.restore(); const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; return tx;
+  // lomo de energía: forma de libro real (cabezada, nervios, tejuelo) hecha de luz
+  const cv = document.createElement('canvas'); cv.width = 160; cv.height = 800; const x = cv.getContext('2d'), W = 160, H = 800;
+  const g = x.createLinearGradient(0,0,W,0); g.addColorStop(0, rgba(color,.10)); g.addColorStop(.5, rgba(color,.32)); g.addColorStop(1, rgba(color,.10));
+  x.fillStyle = g; x.fillRect(0,0,W,H);
+  for (let yy = 0; yy < H; yy += 5){ x.fillStyle = 'rgba(255,255,255,.035)'; x.fillRect(0,yy,W,1); }
+  x.shadowColor = color; x.shadowBlur = 14; x.fillStyle = color;
+  x.fillRect(0,14,W,6); x.fillRect(0,H-20,W,6);                       // cabezada y pie
+  [70, 112, H-150, H-108].forEach(y0 => { x.fillRect(8,y0,W-16,5); x.globalAlpha = .45; x.fillRect(8,y0+9,W-16,2); x.globalAlpha = 1; }); // nervios
+  x.shadowBlur = 0; x.strokeStyle = rgba(color,.9); x.lineWidth = 3; x.strokeRect(22, 150, W-44, H-330);   // tejuelo
+  x.save(); x.translate(W/2, 150 + (H-330)/2); x.rotate(-Math.PI/2);
+  x.textAlign = 'center'; x.shadowColor = color; x.shadowBlur = 10; x.fillStyle = '#F4FBFC'; x.font = '800 40px Manrope';
+  const t = title.length > 22 ? title.slice(0, 21) + '…' : title; x.fillText(t, 0, sub ? -2 : 14);
+  if (sub){ x.shadowBlur = 0; x.font = '700 24px Manrope'; x.fillStyle = rgba(color,1); x.fillText(sub.slice(0, 26), 0, 32); }
+  x.restore(); const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8; return tx;
 }
+const TIPO = { Relación:{ c:'#7FE7FF', label:'Personas' }, Proyecto:{ c:'#FFC94D', label:'Proyectos' } };
 function clientOf(name){
   const n = norm(name); const b = BASE_CLIENTES.find(c => c.keys.some(k => n.includes(k))); return b ? b.name : (String(name || '').trim() || 'Sin cliente');
 }
@@ -295,7 +303,7 @@ function buildLibrary(){
     const unit = new THREE.Group();
     unit.position.set(LIB.x + Math.sin(ang) * R, LIB.y, LIB.z + 4 - Math.cos(ang) * R);
     unit.lookAt(LIB.x, LIB.y, LIB.z + 4); library.add(unit);
-    const W = 3.2, rows = 3, rowH = 1.75;
+    const W = 3.4, rows = 2, rowH = 1.9;
     const frameMat = metal(col);
     for (let r = 0; r <= rows; r++){ const b = new THREE.Mesh(new THREE.BoxGeometry(W, 0.07, 1), frameMat); b.position.set(0, r * rowH, 0); unit.add(b); }
     [-W/2, W/2].forEach(x0 => { const s = new THREE.Mesh(new THREE.BoxGeometry(0.08, rows * rowH, 1), frameMat); s.position.set(x0, rows * rowH / 2, 0); unit.add(s); });
@@ -303,17 +311,22 @@ function buildLibrary(){
     back.position.set(0, rows * rowH / 2, -0.5); unit.add(back);
     const lab = panel({ w:3.4, h:1, color:col, title:cli, kicker: books.length ? `${books.length} ficha${books.length === 1 ? '' : 's'}` : (liveState === 'on' ? 'Sin fichas' : 'Entra con tu cuenta del Hub'), alpha:.05, dim:!books.length });
     lab.position.set(0, rows * rowH + 0.65, 0); unit.add(lab);
-    const per = 9;
-    books.slice(0, per * rows).forEach((bk, j) => {
-      const r = rows - 1 - Math.floor(j / per), k = j % per, h = 1.15 + ((bk.title.length * 7) % 5) * 0.08;
-      const cover = new THREE.MeshStandardMaterial({ color:new THREE.Color(col).multiplyScalar(.35), roughness:.7, metalness:.05, normalMap:NG, normalScale:new THREE.Vector2(.6,.6) });
-      const pages = new THREE.MeshStandardMaterial({ color:0xd9d2c2, roughness:.9 });
-      const sp = spineTex(bk.title, bk.live ? C.yel : col, bk.when);
-      const mats = [pages, pages, pages, pages, null, cover];
-      mats[4] = new THREE.MeshStandardMaterial({ map:sp, emissiveMap:sp, emissive:0xffffff, emissiveIntensity:.55, roughness:.6, normalMap:NG, normalScale:new THREE.Vector2(.3,.3) });
-      const book = new THREE.Mesh(new THREE.BoxGeometry(0.3, h, 0.8), mats);
-      book.position.set(-W/2 + 0.28 + k * 0.33, r * rowH + h / 2 + 0.03, 0.05);
-      book.userData.act = () => openBook(bk); clickables.push(book); unit.add(book);
+    // repisa de arriba: personas; repisa de abajo: proyectos
+    [['Relación', 1], ['Proyecto', 0]].forEach(([tipo, r]) => {
+      const tp = TIPO[tipo], list = books.filter(b => b.kind === tipo);
+      const tag = panel({ w:1.1, h:0.3, px:700, color:tp.c, title:`${tp.label} · ${list.length}`, alpha:.12 }); tag.position.set(W/2 - 0.62, r * rowH + rowH - 0.22, 0.52); unit.add(tag);
+      let cx = -W/2 + 0.12;
+      for (const bk of list){
+        const th = 0.2 + ((bk.title.length * 13) % 7) * 0.025, h = 1.15 + ((bk.title.length * 7) % 5) * 0.07;
+        if (cx + th > W/2 - 0.1) break;
+        const sp = spineTex(bk.title, tp.c, bk.when);
+        const glow = (o) => new THREE.MeshBasicMaterial({ color:new THREE.Color(tp.c), transparent:true, opacity:o, depthWrite:false, blending:THREE.AdditiveBlending });
+        const spine = new THREE.MeshBasicMaterial({ map:sp, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, side:THREE.DoubleSide });
+        const book = new THREE.Mesh(new THREE.BoxGeometry(th, h, 0.8), [glow(.05), glow(.05), glow(.18), glow(.05), spine, glow(.04)]);
+        book.add(new THREE.LineSegments(new THREE.EdgesGeometry(book.geometry), new THREE.LineBasicMaterial({ color:new THREE.Color(tp.c), transparent:true, opacity:.75 })));
+        book.position.set(cx + th/2, r * rowH + h / 2 + 0.04, 0.05); cx += th + 0.03;
+        book.userData.act = () => openBook(bk); clickables.push(book); unit.add(book);
+      }
     });
   });
 }
