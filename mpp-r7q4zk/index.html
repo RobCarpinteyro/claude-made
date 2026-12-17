@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Mind Polar Palace</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;height:100%;background:#071722;color:#EAF6F8;font-family:Manrope,system-ui,sans-serif;overflow:hidden}
+canvas{display:block;touch-action:none}
+#hud{position:fixed;left:16px;right:16px;top:14px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;pointer-events:none}
+#crumbs{display:flex;flex-wrap:wrap;gap:6px;font-size:14px;font-weight:700;color:#8fb8c2;pointer-events:auto}
+#crumbs button{background:none;border:0;color:#51C4CA;font:inherit;cursor:pointer;padding:6px 2px;min-height:32px}
+#crumbs span.now{color:#E8E038;padding:6px 2px}
+#login,#back{pointer-events:auto;min-height:44px;padding:0 16px;border-radius:12px;border:1.5px solid #51C4CA;background:rgba(7,23,34,.6);color:#EAF6F8;font:700 15px Manrope,sans-serif;cursor:pointer;display:none}
+#login{display:block}
+#hint{position:fixed;left:16px;bottom:16px;font-size:14px;color:#8fb8c2;max-width:60ch;pointer-events:none}
+#toast{position:fixed;left:50%;bottom:70px;transform:translateX(-50%);background:rgba(7,23,34,.85);border:1.5px solid #E8E038;color:#EAF6F8;padding:10px 16px;border-radius:12px;font-weight:700;font-size:15px;opacity:0;transition:opacity .3s;pointer-events:none}
+#intro{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:radial-gradient(ellipse at 50% 45%,rgba(14,49,64,.85),#071722 70%);text-align:center;padding:24px;transition:opacity 1.2s}
+#intro h1{margin:0;font-size:clamp(40px,8vw,96px);line-height:1;font-weight:800;letter-spacing:-.02em;background:linear-gradient(180deg,#fff,#51C4CA);-webkit-background-clip:text;background-clip:text;color:transparent}
+#intro p{margin:0;font-size:17px;color:#b9d3d9;max-width:46ch}
+#enter{min-height:52px;padding:0 28px;border-radius:999px;border:0;background:#51C4CA;color:#071722;font:800 17px Manrope,sans-serif;cursor:pointer}
+#load{font-size:14px;color:#8fb8c2}
+button:focus-visible{outline:2px solid #E8E038;outline-offset:2px}
+#tag{position:fixed;right:16px;bottom:72px;font-size:13px;color:#8fb8c2;pointer-events:none;text-align:right}
+</style>
+</head>
+<body>
+<div id="intro">
+<h1>Mind Polar Palace</h1>
+<p>La puerta de entrada al Hub de Dirección. Entra al mapa, baja a un frente, a un cliente y hasta la historia de cada proyecto.</p>
+<button id="enter" disabled>Cargando…</button>
+<div id="load">Preparando el palacio</div>
+</div>
+<div id="hud"><div id="crumbs"></div><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end"><button id="login">Entrar con tu cuenta del Hub</button><button id="back">Volver</button></div></div>
+<div id="hint"></div>
+<div id="toast"></div>
+<div id="tag">Prototipo · historial de Adium tomado del proyecto; con tu cuenta del Hub se suman las fichas en vivo</div>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { VRButton } from 'three/addons/webxr/VRButton.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+const C = { teal:'#51C4CA', mag:'#EC0F8F', yel:'#E8E038', red:'#D82030', green:'#3DDC84', vio:'#A77BFF', orange:'#FF8A3D', blue:'#3D8BFD', night:'#071722' };
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ---------- datos ----------
+const FRENTES = [
+  { name:'Seguimientos comerciales', mod:'Seguimiento', c:C.mag, go:'biblioteca' },
+  { name:'Weser Pharma Summits 2027', mod:'Cotizaciones y Logística', c:C.orange },
+  { name:'Video de hibernación', mod:'Creatividad y Producción', c:C.vio },
+  { name:'Hub administrativo y facturas', mod:'Administración y finanzas', c:C.teal },
+  { name:'Radar y contenidos', mod:'Contenidos', c:C.blue },
+  { name:'Cotizaciones y Trineo', mod:'Cotizaciones y Compras', c:C.yel },
+  { name:'Ruta 2027 y productos', mod:'Estrategia y prospección', c:C.green },
+  { name:'Premios / PR 2026', mod:'Marca', c:C.red }
+];
+const AREAS = [
+  { k:'dir', label:'Dirección', c:C.green },
+  { k:'com', label:'Comercial', c:C.mag },
+  { k:'pr', label:'Comunicación y PR', c:C.teal },
+  { k:'cre', label:'Creatividad', c:C.vio },
+  { k:'prod', label:'Producción y logística', c:C.orange },
+  { k:'fin', label:'Finanzas', c:C.yel }
+];
+const ADIUM = [
+  { name:'Licitaciones Uro 2027', when:'Dic 2026', status:'Esperando al cliente', stc:C.yel,
+    a:{ dir:['Seducción Adium 27','Presentación para Susana Nieto (Compras). La junta del 14 dic se canceló y está por reagendar.'],
+        com:['Vanessa avisa a Compras','16 dic por WhatsApp: las licitaciones de Uro arrancan entre esta semana y la primera de enero; consulta a Compras y avisa.'],
+        pr:['Laura Zamora, One Team 2026','Recibió el premio el 10 dic. Ayuda con su LinkedIn como cortesía; sesión por agendar.'] },
+    next:'Asegurar que Compras invite a Polar a la licitación de Uro.' },
+  { name:'Eventos de noviembre', when:'25 y 26 nov 2026', status:'Cerrado (ilustrativo)', stc:C.teal,
+    a:{ cre:['Regalo: pluma y libreta','Lo habitual para los médicos en eventos de Adium.'],
+        prod:['Querétaro y Satélite','Holiday Inn Querétaro (25 nov): sede, alimentos y 4 habitaciones. Fiesta Americana Satélite (26 nov): 45 personas, cena emplatada.'],
+        fin:['$64,526 y $77,575','Querétaro: finiquito pagado. Satélite: $77,575, con cena de $26,100. Fee visible de 10% en hospedaje y alimentos.'] },
+    next:'Confirmar que las dos facturas quedaron cobradas (ilustrativo).' },
+  { name:'Temporada de premios 2026', when:'Nov a dic 2026', status:'Entregado', stc:C.teal,
+    a:{ pr:['Comunicado interno','Cinco reconocimientos: cuatro Oros en 28 Women\u2019s Health y Mejor Audiovisual en Aspid Latinoamérica.'],
+        cre:['Posts para redes','«Adium temporada» en 4:5 y 9:16, más «plato fuerte» y «mesa servida» para Aspid.'] },
+    next:'El comunicado aún espera la cita del vocero de Adium.' },
+  { name:'Top Gin Resident 2026', when:'2026', status:'Entregado', stc:C.teal,
+    a:{ cre:['La Forja del Criterio','Experiencia formativa para fortalecer el criterio clínico de nuevos especialistas.'],
+        prod:['48 residentes','De 14 estados y 21 hospitales.'],
+        pr:['Oro','Formación médica reglada, 28 Women\u2019s Health.'] },
+    next:'Proyecto cerrado y premiado.' },
+  { name:'El Rostro Invisible', when:'2026 · D-Expert Tour', status:'Entregado', stc:C.teal,
+    a:{ cre:['El caso servido en la mesa','Proyección 3D sobre mantel y vajilla, tres historias de pacientes y tres canciones originales.'],
+        prod:['Tres ciudades','Encuentros con médicos en Guadalajara, Monterrey y Ciudad de México.'],
+        pr:['Dos Oros y un Aspid','Oros en 28 Women\u2019s Health y Mejor Audiovisual en Aspid. «El Rostro de Alejandra» también ganó Oro.'] },
+    next:'Proyecto cerrado y premiado.' },
+  { name:'Giras de Uro', when:'Hace unos dos años', status:'Cerrado', stc:C.teal,
+    a:{ prod:['Giras de la línea Uro','Polar hizo las giras de Vanessa Mendoza.'],
+        com:['Relación con Vanessa','Le gusta cómo trabaja Polar, pero el año pasado no invitaron a Polar a la licitación.'] },
+    next:'Base para retomar la relación en 2027.' }
+];
+
+// ---------- escena ----------
+const renderer = new THREE.WebGLRenderer({ antialias:true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.xr.enabled = true;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(C.night);
+scene.fog = new THREE.FogExp2(0x071722, 0.022);
+const camera = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, 0.05, 400);
+const rig = new THREE.Group(); rig.add(camera); scene.add(rig);
+camera.position.set(0, 14, 60);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.dampingFactor = 0.06; controls.maxDistance = 40; controls.minDistance = 2;
+controls.target.set(0, 0, 0);
+
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.85, 0.55, 0.62);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
+// polvo de hielo
+{
+  const n = 2600, g = new THREE.BufferGeometry(), p = new Float32Array(n*3);
+  for (let i=0;i<n;i++){ p[i*3]=(Math.random()-.5)*160; p[i*3+1]=(Math.random()-.5)*60; p[i*3+2]=(Math.random()-.7)*180; }
+  g.setAttribute('position', new THREE.BufferAttribute(p,3));
+  scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color:0x9fe8ec, size:0.08, transparent:true, opacity:.7 })));
+}
+// pisos de luz por nivel
+function floor(y, z, r, col){
+  const g = new THREE.RingGeometry(r*0.2, r, 96, 1);
+  const m = new THREE.MeshBasicMaterial({ color:col, transparent:true, opacity:.07, side:THREE.DoubleSide, depthWrite:false });
+  const mesh = new THREE.Mesh(g, m); mesh.rotation.x = -Math.PI/2; mesh.position.set(0,y,z); scene.add(mesh);
+  const grid = new THREE.PolarGridHelper(r, 16, 8, 64, col, col);
+  grid.material.transparent = true; grid.material.opacity = .12; grid.position.set(0,y+.01,z); scene.add(grid);
+}
+
+// ---------- texto en paneles ----------
+function wrap(ctx, text, maxW){
+  const words = text.split(' '), lines = []; let line = '';
+  for (const w of words){ const t = line ? line+' '+w : w; if (ctx.measureText(t).width > maxW && line){ lines.push(line); line = w; } else line = t; }
+  if (line) lines.push(line); return lines;
+}
+function rgba(hex, a){ const v = parseInt(hex.slice(1),16); return `rgba(${v>>16},${(v>>8)&255},${v&255},${a})`; }
+function panelTexture({ w, h, color, title, kicker, body, bodySize=34, alpha=.18, dim=false, chip }){
+  const s = 220, cv = document.createElement('canvas'); cv.width = Math.round(w*s); cv.height = Math.round(h*s);
+  const x = cv.getContext('2d'), W = cv.width, H = cv.height, pad = 44;
+  x.fillStyle = rgba(color, alpha); x.beginPath(); x.roundRect(4,4,W-8,H-8,36); x.fill();
+  for (let yy=0; yy<H; yy+=6){ x.fillStyle='rgba(255,255,255,.025)'; x.fillRect(0,yy,W,2); }
+  x.lineWidth = 5; x.strokeStyle = rgba(color, dim ? .35 : .95); x.beginPath(); x.roundRect(4,4,W-8,H-8,36); x.stroke();
+  let y = pad;
+  if (kicker){ x.font = '700 30px Manrope'; x.fillStyle = dim ? 'rgba(234,246,248,.45)' : rgba(color,1); x.fillText(kicker, pad, y+26); y += 50; }
+  if (title){ x.font = '800 52px Manrope'; x.fillStyle = dim ? 'rgba(234,246,248,.5)' : '#FFFFFF';
+    for (const l of wrap(x, title, W-pad*2)){ x.fillText(l, pad, y+46); y += 60; } y += 8; }
+  if (chip){ x.font = '800 28px Manrope'; const tw = x.measureText(chip.t).width; x.fillStyle = chip.c; x.beginPath(); x.roundRect(pad, y, tw+32, 44, 22); x.fill(); x.fillStyle = C.night; x.fillText(chip.t, pad+16, y+31); y += 62; }
+  if (body){ x.font = `500 ${bodySize}px Manrope`; x.fillStyle = dim ? 'rgba(234,246,248,.45)' : 'rgba(234,246,248,.92)';
+    for (const para of [].concat(body)){
+      if (para.head){ x.font = `800 ${bodySize}px Manrope`; x.fillStyle = para.c || C.teal; for (const l of wrap(x, para.head, W-pad*2)){ x.fillText(l, pad, y+bodySize); y += bodySize*1.3; } x.font = `500 ${bodySize}px Manrope`; x.fillStyle='rgba(234,246,248,.92)'; continue; }
+      for (const l of wrap(x, para, W-pad*2)){ if (y > H-pad) break; x.fillText(l, pad, y+bodySize); y += bodySize*1.35; } y += bodySize*.5; }
+  }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+const clickables = [];
+function panel(opts){
+  const geo = new THREE.PlaneGeometry(opts.w, opts.h);
+  const mat = new THREE.MeshBasicMaterial({ map:panelTexture(opts), transparent:true, side:THREE.DoubleSide, depthWrite:false });
+  const m = new THREE.Mesh(geo, mat);
+  m.userData.opts = opts;
+  if (opts.act){ m.userData.act = opts.act; clickables.push(m); }
+  return m;
+}
+function redraw(m, patch){ Object.assign(m.userData.opts, patch); m.material.map.dispose(); m.material.map = panelTexture(m.userData.opts); m.material.needsUpdate = true; }
+
+// ---------- niveles ----------
+const L = {
+  palace:{ pos:new THREE.Vector3(0,4.5,17), tgt:new THREE.Vector3(0,0.8,0), crumbs:['Mind Polar Palace'], hint:'Arrastra para girar. Toca «Seguimientos comerciales» para bajar a la biblioteca de clientes.' },
+  biblioteca:{ pos:new THREE.Vector3(0,-3.8,-11), tgt:new THREE.Vector3(0,-7.4,-32), crumbs:['Mind Polar Palace','Seguimientos comerciales'], hint:'Cada estante es un cliente y cada libro una ficha, del más reciente al más viejo. Toca un libro para abrirlo.', up:'palace' },
+  ficha:{ pos:new THREE.Vector3(-3,-10.6,-47.5), tgt:new THREE.Vector3(1.8,-16,-64), crumbs:['Mind Polar Palace','Seguimientos comerciales','Ficha'], hint:'Cada plano es un área. El haz une lo que tocó la ficha. Abajo, las demás fichas del mismo cliente.', up:'biblioteca' }
+};
+const bobbers = [];
+
+// Nivel 1: el palacio
+floor(-1.6, 0, 14, 0x51C4CA);
+const core = new THREE.Group(); scene.add(core);
+{
+  const ico = new THREE.Mesh(new THREE.IcosahedronGeometry(1.6, 1), new THREE.MeshBasicMaterial({ color:0x51C4CA, wireframe:true, transparent:true, opacity:.7 }));
+  const orb = new THREE.Mesh(new THREE.SphereGeometry(0.85, 48, 48), new THREE.MeshBasicMaterial({ color:0xbff6f8 }));
+  const halo = new THREE.Mesh(new THREE.SphereGeometry(1.15, 48, 48), new THREE.MeshBasicMaterial({ color:0x51C4CA, transparent:true, opacity:.15 }));
+  core.add(ico, orb, halo); core.userData.ico = ico; core.position.y = 0.8;
+  const lab = panel({ w:4.2, h:1.1, color:C.teal, title:'Hub de Dirección', alpha:.05 }); lab.position.set(0, 3.3, 0); scene.add(lab); bobbers.push({ m:lab, bill:true });
+}
+const ring = new THREE.Group(); scene.add(ring);
+FRENTES.forEach((f, i) => {
+  const a = i/FRENTES.length*Math.PI*2, r = 7.2;
+  const p = panel({ w:3.4, h:1.9, color:f.c, kicker:f.mod, title:f.name, alpha:.22, act:()=> f.go ? go(f.go) : toast(`${f.name}: se conecta en la siguiente fase`) });
+  p.position.set(Math.sin(a)*r, 0.8 + (i%2?0.5:-0.3), Math.cos(a)*r);
+  ring.add(p); bobbers.push({ m:p, bill:true, base:p.position.y, ph:i });
+  const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0.8,0), p.position.clone()]);
+  ring.add(new THREE.Line(g, new THREE.LineBasicMaterial({ color:f.c, transparent:true, opacity:.35 })));
+});
+
+// Nivel 2: biblioteca holográfica (cada cliente es un estante; cada ficha, un libro)
+floor(-9.5, -32, 12, 0xEC0F8F);
+{
+  const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0,-1.6,0), new THREE.Vector3(0,-4,-12), new THREE.Vector3(0,-7,-24), new THREE.Vector3(0,-9.5,-32)]);
+  scene.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 80, 0.03, 8), new THREE.MeshBasicMaterial({ color:0xEC0F8F, transparent:true, opacity:.25 })));
+  const c2 = new THREE.CatmullRomCurve3([new THREE.Vector3(0,-9.5,-32), new THREE.Vector3(0,-12,-44), new THREE.Vector3(1,-16,-58)]);
+  const tl = panel({ w:7, h:1, color:C.mag, title:'Biblioteca de clientes', alpha:0 }); tl.position.set(0,-2.6,-38.5); scene.add(tl);
+}
+const LIB = new THREE.Vector3(0, -9.5, -32);
+const library = new THREE.Group(); scene.add(library);
+const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const BASE_CLIENTES = [
+  { name:'Adium', c:C.teal, keys:['adium','asofarma'] },
+  { name:'Carnot', c:C.mag, keys:['carnot','techsphere'] },
+  { name:'Weser Pharma', c:C.orange, keys:['weser'] },
+  { name:'Alpharma', c:C.green, keys:['alpharma','losil','psicofarma'] },
+  { name:'28 Women\u2019s Health', c:C.vio, keys:['28 women','twentyeight','28wh'] }
+];
+const PALETA = [C.blue, C.yel, C.red, C.teal, C.mag];
+const ETAPAS = { pitch:['Pitch','cre'], cotizacion:['Cotización','fin'], propuesta:['Propuesta enviada','com'], go:['Go extraoficial','dir'], aprobado:['Aprobado · OC','prod'], cerrado:['Cerrado','fin'], perdido:['No se dio','dir'] };
+const curated = ADIUM.map((p, i) => ({ ...p, title:p.name, id:'adium_' + i, client:'Adium', kind:'Proyecto', ord:i }));
+let liveBooks = [], liveState = 'off';
+function spineTex(title, color, sub){
+  const cv = document.createElement('canvas'); cv.width = 128; cv.height = 640; const x = cv.getContext('2d');
+  x.fillStyle = rgba(color, .28); x.fillRect(0,0,128,640); x.strokeStyle = color; x.lineWidth = 6; x.strokeRect(3,3,122,634);
+  x.fillStyle = color; x.fillRect(0,40,128,8); x.fillRect(0,592,128,8);
+  x.save(); x.translate(64, 320); x.rotate(-Math.PI/2); x.fillStyle = '#FFFFFF'; x.font = '800 38px Manrope'; x.textAlign = 'center';
+  const t = title.length > 24 ? title.slice(0, 23) + '…' : title; x.fillText(t, 0, sub ? -4 : 12);
+  if (sub){ x.font = '600 26px Manrope'; x.fillStyle = 'rgba(234,246,248,.8)'; x.fillText(sub.slice(0, 30), 0, 34); }
+  x.restore(); const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; return tx;
+}
+function clientOf(name){
+  const n = norm(name); const b = BASE_CLIENTES.find(c => c.keys.some(k => n.includes(k))); return b ? b.name : (String(name || '').trim() || 'Sin cliente');
+}
+function booksByClient(){
+  const all = [...curated, ...liveBooks], map = new Map();
+  BASE_CLIENTES.forEach(c => map.set(c.name, []));
+  all.forEach(b => { if (!map.has(b.client)) map.set(b.client, []); map.get(b.client).push(b); });
+  for (const [k, arr] of map) arr.sort((a, b) => String(b.sort || '').localeCompare(String(a.sort || '')) || (a.ord ?? 0) - (b.ord ?? 0));
+  return [...map.entries()].slice(0, 9);
+}
+function buildLibrary(){
+  for (let i = library.children.length - 1; i >= 0; i--){ const o = library.children[i]; library.remove(o); o.traverse(q => { const k = clickables.indexOf(q); if (k >= 0) clickables.splice(k, 1); }); }
+  const shelves = booksByClient(), n = shelves.length, R = 9.5;
+  shelves.forEach(([cli, books], i) => {
+    const base = BASE_CLIENTES.find(c => c.name === cli), col = base ? base.c : PALETA[i % PALETA.length];
+    const slot = i === 0 ? 0 : (i % 2 ? (i + 1) / 2 : -i / 2), ang = slot * (Math.PI * 1.05 / Math.max(n - 1, 1));
+    const unit = new THREE.Group();
+    unit.position.set(LIB.x + Math.sin(ang) * R, LIB.y, LIB.z + 4 - Math.cos(ang) * R);
+    unit.lookAt(LIB.x, LIB.y, LIB.z + 4); library.add(unit);
+    const W = 3.2, rows = 3, rowH = 1.75;
+    const frameMat = new THREE.MeshBasicMaterial({ color:new THREE.Color(col), transparent:true, opacity:.4 });
+    for (let r = 0; r <= rows; r++){ const b = new THREE.Mesh(new THREE.BoxGeometry(W, 0.05, 1), frameMat); b.position.set(0, r * rowH, 0); unit.add(b); }
+    [-W/2, W/2].forEach(x0 => { const s = new THREE.Mesh(new THREE.BoxGeometry(0.05, rows * rowH, 1), frameMat); s.position.set(x0, rows * rowH / 2, 0); unit.add(s); });
+    const back = new THREE.Mesh(new THREE.PlaneGeometry(W, rows * rowH), new THREE.MeshBasicMaterial({ color:new THREE.Color(col), transparent:true, opacity:.06, depthWrite:false }));
+    back.position.set(0, rows * rowH / 2, -0.5); unit.add(back);
+    const lab = panel({ w:3.4, h:1, color:col, title:cli, kicker: books.length ? `${books.length} ficha${books.length === 1 ? '' : 's'}` : (liveState === 'on' ? 'Sin fichas' : 'Entra con tu cuenta del Hub'), alpha:.05, dim:!books.length });
+    lab.position.set(0, rows * rowH + 0.65, 0); unit.add(lab);
+    const per = 9;
+    books.slice(0, per * rows).forEach((bk, j) => {
+      const r = rows - 1 - Math.floor(j / per), k = j % per, h = 1.15 + ((bk.title.length * 7) % 5) * 0.08;
+      const mats = new Array(6).fill(0).map(() => new THREE.MeshBasicMaterial({ color:new THREE.Color(col).multiplyScalar(.45) }));
+      mats[4] = new THREE.MeshBasicMaterial({ map:spineTex(bk.title, bk.live ? C.yel : col, bk.when) });
+      const book = new THREE.Mesh(new THREE.BoxGeometry(0.3, h, 0.8), mats);
+      book.position.set(-W/2 + 0.28 + k * 0.33, r * rowH + h / 2 + 0.03, 0.05);
+      book.userData.act = () => openBook(bk); clickables.push(book); unit.add(book);
+    });
+  });
+}
+
+// Nivel 3: la ficha abierta (holograma de áreas en el eje Z)
+const A3 = new THREE.Vector3(0,-14,-62);
+floor(-17.8, -62, 13, 0x51C4CA);
+const stack = new THREE.Group(); stack.position.copy(A3); scene.add(stack);
+const planes = AREAS.map((ar, i) => {
+  const p = panel({ w:5.2, h:2.6, color:ar.c, kicker:ar.label, title:'', body:'', alpha:.16 });
+  p.position.set(i*0.7, 2.4 - i*1.25, -i*2.0); stack.add(p); return p;
+});
+const beam = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color:0xffffff, transparent:true, opacity:.9 })); stack.add(beam);
+const nodes = AREAS.map(ar => { const s = new THREE.Mesh(new THREE.SphereGeometry(0.11, 24, 24), new THREE.MeshBasicMaterial({ color:new THREE.Color(ar.c) })); stack.add(s); return s; });
+const ficha = panel({ w:3.9, h:5.4, color:'#FFFFFF', title:'', alpha:.06 });
+ficha.position.set(A3.x+8.6, A3.y+0.2, A3.z-1.5); ficha.rotation.y = -0.45; scene.add(ficha);
+const entrada = panel({ w:3.6, h:4.6, color:C.mag, kicker:'Entrada única · ilustrativo', title:'Vanessa Mendoza · Uro', alpha:.16, bodySize:30,
+  body:['«Las licitaciones de Uro arrancan entre esta semana y la primera de enero. Ya pregunté en Compras y te aviso. ¿Me recuerdas qué hicimos la última vez?»',
+    {head:'Qué pide', c:C.mag}, 'Recordar el último proyecto y la licitación 2027.', {head:'Área', c:C.mag}, 'Comercial · Licitaciones Uro 2027'] });
+entrada.position.set(A3.x-7.6, A3.y+0.2, A3.z-2.2); entrada.rotation.y = 0.45; scene.add(entrada);
+const head = panel({ w:7, h:1.5, color:C.teal, kicker:'', title:'', alpha:0 });
+head.position.set(A3.x+1.6, A3.y+4.9, A3.z-1); scene.add(head);
+const shelfTiles = new THREE.Group(); scene.add(shelfTiles);
+const CONTACTOS = { Adium:'Laura Zamora · Vanessa Mendoza · Daniel Salinas · Susana Nieto · Vero' };
+
+function openBook(bk, nav=true){
+  const list = booksByClient().find(([c]) => c === bk.client)?.[1] || [bk];
+  for (let i = shelfTiles.children.length - 1; i >= 0; i--){ const o = shelfTiles.children[i]; shelfTiles.remove(o); const k = clickables.indexOf(o); if (k >= 0) clickables.splice(k, 1); }
+  list.slice(0, 7).forEach((b, i) => {
+    const t = panel({ w:2.0, h:0.95, color: b.id === bk.id ? C.yel : '#9fb8c0', title:b.title, kicker:b.when || b.kind, alpha: b.id === bk.id ? .3 : .06, dim: b.id !== bk.id, act:()=> openBook(b) });
+    t.position.set(A3.x - 4.6 + i*2.2, A3.y - 3.6, A3.z + 1.2 - i*0.9); t.rotation.x = -0.25; shelfTiles.add(t);
+  });
+  redraw(head, { kicker: CONTACTOS[bk.client] || (bk.live ? 'Datos en vivo del Hub' : ''), title: bk.client });
+  entrada.visible = bk.id === 'adium_0';
+  const pts = [];
+  planes.forEach((pl, k) => {
+    const ar = AREAS[k], it = bk.a[ar.k];
+    redraw(pl, { kicker:ar.label, title: it ? it[0] : 'Sin movimiento', body: it ? it[1] : '', alpha: it ? .22 : .05, dim: !it, bodySize:30 });
+    const nd = nodes[k]; nd.position.set(pl.position.x - 2.25, pl.position.y + 0.95, pl.position.z + 0.01); nd.visible = !!it;
+    pts.push(nd.position.clone());
+  });
+  beam.geometry.dispose(); beam.geometry = new THREE.BufferGeometry().setFromPoints(pts);
+  const depth = AREAS.filter(ar => bk.a[ar.k]).length, body = [`${bk.kind} · toca ${depth} de 6 áreas.`];
+  AREAS.forEach(ar => { if (bk.a[ar.k]) { body.push({ head: ar.label, c: ar.c }); body.push(bk.a[ar.k][0]); } });
+  body.push({ head:'En qué quedó', c:C.yel }); body.push(bk.next || 'Sin siguiente paso registrado.');
+  redraw(ficha, { kicker:bk.when || '', title:bk.title, chip:{ t:bk.status || bk.kind, c:bk.stc || C.teal }, body, bodySize:28 });
+  L.ficha.crumbs = ['Mind Polar Palace','Seguimientos comerciales', bk.client, bk.title];
+  if (!nav) return; if (level !== 'ficha') go('ficha'); else ui();
+}
+
+// ---------- datos en vivo del Hub (hub_seguimiento) ----------
+function fromRel(id, d){
+  const t = (d.toques || []).slice().sort((a, b) => String(b.f || '').localeCompare(String(a.f || '')));
+  const u = t[0], a = {};
+  if (u) a.com = [`${u.canal || 'Toque'} · ${u.f || ''}`, [u.que, u.reaccion ? '(' + u.reaccion + ')' : ''].filter(Boolean).join(' ')];
+  if (d.idea) a.dir = ['Idea', String(d.idea)];
+  if (d.notas) a.pr = ['Notas', String(d.notas).slice(0, 260)];
+  return { id, live:true, kind:'Relación', client:clientOf(d.empresa), title:String(d.contacto || 'Contacto'), when: u?.f || '', sort: u?.f || d.proximo || '',
+    status: d.estado === 'activo' ? 'Activo' : (d.estado || 'Relación'), stc: d.estado === 'activo' ? C.mag : C.teal, a,
+    next: d.proximo ? `Próximo toque: ${d.proximo}${d.canal ? ' por ' + d.canal : ''}.` : '' };
+}
+function fromPry(id, d){
+  const h = (d.historial || []).slice().sort((a, b) => String(a.f || '').localeCompare(String(b.f || ''))), a = {};
+  h.forEach(x => { const e = ETAPAS[x.etapa]; if (e) a[e[1]] = [`${e[0]} · ${x.f || ''}`, [x.nota, x.desde ? 'Desde ' + x.desde : ''].filter(Boolean).join('. ') || `Pasó a ${e[0].toLowerCase()}.`]; });
+  const e = ETAPAS[d.etapa]; if (e && !a[e[1]]) a[e[1]] = [e[0], 'Etapa actual del proyecto.'];
+  const last = h[h.length - 1];
+  return { id, live:true, kind:'Proyecto', client:clientOf(d.cliente), title:String(d.nombre || d.evento || 'Proyecto'), when: last?.f || String(d.anio || ''), sort: last?.f || String(d.anio || ''),
+    status: e ? e[0] : 'Proyecto', stc: d.etapa === 'cerrado' ? C.teal : d.etapa === 'perdido' ? C.red : C.yel, a,
+    next: String(d.siguiente || d.nota || (e ? '' : '')) };
+}
+const FB = { apiKey:'AIzaSyBJ46GKEF_mO2OCIMpLuaL5EICcTbQmBCc', authDomain:'polaradminhub.firebaseapp.com', projectId:'polaradminhub', storageBucket:'polaradminhub.firebasestorage.app', messagingSenderId:'945654038172', appId:'1:945654038172:web:e3320a02691b3eba5d7759' };
+let fbMods = null;
+async function hubLogin(){
+  const btn = document.getElementById('login');
+  try {
+    btn.textContent = 'Conectando…';
+    if (!fbMods){
+      const [app, auth, fs] = await Promise.all([
+        import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js'),
+        import('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js'),
+        import('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js')]);
+      const fa = app.initializeApp(FB); fbMods = { auth, fs, a:auth.getAuth(fa), db:fs.getFirestore(fa) };
+    }
+    const { auth, fs, a, db } = fbMods;
+    if (!a.currentUser) await auth.signInWithPopup(a, new auth.GoogleAuthProvider());
+    fs.onSnapshot(fs.collection(db, 'hub_seguimiento'), qs => {
+      const out = []; qs.forEach(d => { const v = d.data(); if (d.id.startsWith('rel_') && v.tipo === 'relacion') out.push(fromRel(d.id, v)); else if (d.id.startsWith('pry_') && v.tipo === 'proyecto') out.push(fromPry(d.id, v)); });
+      liveBooks = out; liveState = 'on'; buildLibrary(); btn.textContent = `En vivo · ${out.length} fichas del Hub`; btn.disabled = true;
+    }, err => { btn.textContent = 'Entrar con tu cuenta del Hub'; toast(err.code === 'permission-denied' ? 'Esa cuenta no tiene acceso al Hub' : 'No pude leer el Hub: ' + err.code); });
+  } catch (e) {
+    btn.textContent = 'Entrar con tu cuenta del Hub';
+    toast(String(e.code).includes('unauthorized-domain') ? 'Falta autorizar este dominio en Firebase' : 'No se pudo entrar: ' + (e.code || e.message));
+  }
+}
+document.getElementById('login').onclick = hubLogin;
+
+// ---------- navegación ----------
+let level = 'palace', flight = null;
+const crumbsEl = document.getElementById('crumbs'), backEl = document.getElementById('back'), hintEl = document.getElementById('hint');
+const order = ['palace','biblioteca','ficha'];
+function ui(){
+  const lv = L[level];
+  crumbsEl.innerHTML = '';
+  lv.crumbs.forEach((c, i) => {
+    if (i < lv.crumbs.length-1){ const b = document.createElement('button'); b.textContent = c; b.onclick = () => go(order[i]); crumbsEl.append(b); const s = document.createElement('span'); s.textContent = '›'; crumbsEl.append(s); }
+    else { const s = document.createElement('span'); s.className = 'now'; s.textContent = c; crumbsEl.append(s); }
+  });
+  backEl.style.display = lv.up ? 'block' : 'none'; hintEl.textContent = lv.hint;
+}
+function go(to, dur=2600){
+  level = to; ui(); const lv = L[to];
+  if (renderer.xr.isPresenting){ rig.position.copy(lv.pos).sub(new THREE.Vector3(0,1.6,0)); rig.lookAt(lv.tgt.x, rig.position.y, lv.tgt.z); rig.rotateY(Math.PI); return; }
+  if (reduce){ camera.position.copy(lv.pos); controls.target.copy(lv.tgt); return; }
+  flight = { p0:camera.position.clone(), t0:controls.target.clone(), p1:lv.pos.clone(), t1:lv.tgt.clone(), s:performance.now(), d:dur };
+  controls.enabled = false;
+}
+backEl.onclick = () => go(L[level].up);
+let toastT; function toast(t){ const el = document.getElementById('toast'); el.textContent = t; el.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(()=> el.style.opacity = 0, 2200); }
+
+// ---------- puntero ----------
+const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(); let down = null, hover = null;
+function hit(cx, cy){ ptr.set(cx/innerWidth*2-1, -(cy/innerHeight)*2+1); ray.setFromCamera(ptr, camera); return ray.intersectObjects(clickables, false)[0]?.object; }
+renderer.domElement.addEventListener('pointerdown', e => down = { x:e.clientX, y:e.clientY });
+renderer.domElement.addEventListener('pointerup', e => { if (down && Math.hypot(e.clientX-down.x, e.clientY-down.y) < 6){ const o = hit(e.clientX, e.clientY); if (o) o.userData.act(); } down = null; });
+renderer.domElement.addEventListener('pointermove', e => { const o = hit(e.clientX, e.clientY); if (o !== hover){ if (hover) hover.scale.setScalar(1); hover = o; if (o) o.scale.setScalar(1.06); renderer.domElement.style.cursor = o ? 'pointer' : 'grab'; } });
+
+// ---------- Meta Quest (WebXR) ----------
+document.body.appendChild(VRButton.createButton(renderer));
+const tmp = new THREE.Matrix4();
+for (let i=0;i<2;i++){
+  const ctl = renderer.xr.getController(i);
+  const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0), new THREE.Vector3(0,0,-1)]), new THREE.LineBasicMaterial({ color:0x51C4CA }));
+  line.scale.z = 12; ctl.add(line); rig.add(ctl);
+  ctl.addEventListener('select', () => {
+    tmp.identity().extractRotation(ctl.matrixWorld);
+    ray.ray.origin.setFromMatrixPosition(ctl.matrixWorld); ray.ray.direction.set(0,0,-1).applyMatrix4(tmp);
+    const o = ray.intersectObjects(clickables, false)[0]?.object; if (o) o.userData.act(); else if (L[level].up) go(L[level].up);
+  });
+}
+renderer.xr.addEventListener('sessionstart', () => go(level));
+renderer.xr.addEventListener('sessionend', () => { rig.position.set(0,0,0); rig.rotation.set(0,0,0); go(level, 10); });
+
+// ---------- ciclo ----------
+const ease = t => t<.5 ? 4*t*t*t : 1-((-2*t+2)**3)/2;
+const tmpV = new THREE.Vector3();
+renderer.setAnimationLoop((ms) => {
+  const t = ms/1000;
+  core.userData.ico.rotation.y = t*.25; core.userData.ico.rotation.x = t*.1;
+  if (!reduce) ring.rotation.y = t*.035;
+  for (const b of bobbers){
+    if (b.base !== undefined && !reduce) b.m.position.y = b.base + Math.sin(t*.8 + b.ph)*.12;
+    if (b.spin && !reduce) b.spin.rotation.y = t*.4;
+    if (b.bill){ const cam = renderer.xr.isPresenting ? renderer.xr.getCamera() : camera; cam.getWorldPosition(tmpV); b.m.lookAt(tmpV.x, b.m.getWorldPosition(new THREE.Vector3()).y, tmpV.z); }
+  }
+  if (flight){
+    const k = Math.min(1, (performance.now()-flight.s)/flight.d), e = ease(k);
+    camera.position.lerpVectors(flight.p0, flight.p1, e);
+    const lift = Math.sin(k*Math.PI) * 3; camera.position.y += lift;
+    controls.target.lerpVectors(flight.t0, flight.t1, e);
+    if (k >= 1){ flight = null; controls.enabled = true; }
+  }
+  if (!renderer.xr.isPresenting){ controls.update(); composer.render(); }
+  else renderer.render(scene, camera);
+});
+addEventListener('resize', () => { camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); });
+
+// ---------- arranque ----------
+const enter = document.getElementById('enter');
+document.fonts.load('800 52px Manrope').then(() => document.fonts.load('500 30px Manrope')).catch(()=>{}).finally(() => {
+  // repinta paneles ya creados con la fuente cargada
+  scene.traverse(o => { if (o.isMesh && o.userData.opts) redraw(o, {}); });
+  buildLibrary(); openBook(curated[0], false);
+  enter.disabled = false; enter.textContent = 'Entrar al palacio';
+  document.getElementById('load').textContent = 'En Meta Quest: abre esta página en el navegador del visor y toca «ENTER VR».';
+});
+enter.onclick = () => { const i = document.getElementById('intro'); i.style.opacity = 0; setTimeout(()=> i.remove(), 1200); go('palace', reduce ? 0 : 4200); };
+ui();
+</script>
+</body>
+</html>
