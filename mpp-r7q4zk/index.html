@@ -150,7 +150,7 @@ function wrap(ctx, text, maxW){
 }
 function rgba(hex, a){ const v = parseInt(hex.slice(1),16); return `rgba(${v>>16},${(v>>8)&255},${v&255},${a})`; }
 function panelTexture({ w, h, color, title, kicker, body, bodySize=34, alpha=.18, dim=false, chip }){
-  const s = 220, cv = document.createElement('canvas'); cv.width = Math.round(w*s); cv.height = Math.round(h*s);
+  const s = arguments[0].px || 220, cv = document.createElement('canvas'); cv.width = Math.round(w*s); cv.height = Math.round(h*s);
   const x = cv.getContext('2d'), W = cv.width, H = cv.height, pad = 44;
   x.fillStyle = rgba(color, alpha); x.beginPath(); x.roundRect(4,4,W-8,H-8,36); x.fill();
   for (let yy=0; yy<H; yy+=6){ x.fillStyle='rgba(255,255,255,.025)'; x.fillRect(0,yy,W,2); }
@@ -402,13 +402,19 @@ renderer.domElement.addEventListener('pointermove', e => { const o = hit(e.clien
 document.body.appendChild(VRButton.createButton(renderer));
 const tmp = new THREE.Matrix4();
 const ctls = [];
+// menú de muñeca: aparece en el control izquierdo cuando lo volteas a ver
+const wrist = new THREE.Group(); wrist.position.set(0, 0.06, -0.02); wrist.rotation.x = -Math.PI/2.6;
+[['Palacio', C.teal, () => go('palace')], ['Biblioteca', C.mag, () => go('biblioteca')], ['Ficha de Adium', C.yel, () => openBook(curated[0])], ['Regresar', '#9fb8c0', () => L[level].up && go(L[level].up)]].forEach(([t, c, act], i) => {
+  const p = panel({ w:0.16, h:0.045, px:2400, color:c, title:t, alpha:.35, act }); p.position.set(0, 0.075 - i*0.05, 0); wrist.add(p);
+});
+
 for (let i=0;i<2;i++){
   const ctl = renderer.xr.getController(i);
   const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0), new THREE.Vector3(0,0,-1)]), new THREE.LineBasicMaterial({ color:0x51C4CA }));
   line.scale.z = 12; ctl.add(line);
   const dot = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 16), new THREE.MeshBasicMaterial({ color:0xE8E038 })); dot.visible = false; scene.add(dot);
   const st = { ctl, line, dot, gp:null, hover:null, prev:[], cool:0 };
-  ctl.addEventListener('connected', e => { st.gp = e.data.gamepad || null; st.hand = !!e.data.hand; });
+  ctl.addEventListener('connected', e => { st.gp = e.data.gamepad || null; st.hand = !!e.data.hand; st.side = e.data.handedness; if (st.side === 'left') { ctl.add(wrist); line.visible = false; } });
   ctl.addEventListener('disconnected', () => { st.gp = null; });
   // gatillo o pellizco: abrir lo que apunta el rayo
   ctl.addEventListener('selectstart', () => fire(st));
@@ -421,10 +427,11 @@ function aim(st){
 }
 function fire(st){
   if (performance.now() < st.cool) return; st.cool = performance.now() + 350;
-  const h = aim(st); if (h) h.object.userData.act(); else if (L[level].up) go(L[level].up);
+  const h = aim(st); if (h && h.object.visible !== false && (h.object.parent !== wrist || wrist.visible)) h.object.userData.act(); else if (L[level].up) go(L[level].up);
 }
 let turnLock = false;
 function xrInput(dt){
+  { const cam = renderer.xr.getCamera(), cp = new THREE.Vector3(), wp = new THREE.Vector3(), n = new THREE.Vector3(0,0,1); cam.getWorldPosition(cp); wrist.getWorldPosition(wp); n.applyQuaternion(wrist.getWorldQuaternion(new THREE.Quaternion())); wrist.visible = !!wrist.parent && n.dot(cp.sub(wp).normalize()) > 0.35; }
   for (const st of ctls){
     const h = aim(st);
     st.line.scale.z = h ? h.distance : 12; st.dot.visible = !!h; if (h) st.dot.position.copy(h.point);
