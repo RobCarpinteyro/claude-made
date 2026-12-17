@@ -126,7 +126,7 @@ controls.target.set(0, 0, 0);
 
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.85, 0.55, 0.62);
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.7, 0.5, 0.86);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 
@@ -234,11 +234,11 @@ const curated = ADIUM.map((p, i) => ({ ...p, title:p.name, id:'adium_' + i, clie
 let liveBooks = [], liveState = 'off';
 function spineTex(title, color, sub){
   const cv = document.createElement('canvas'); cv.width = 128; cv.height = 640; const x = cv.getContext('2d');
-  x.fillStyle = rgba(color, .28); x.fillRect(0,0,128,640); x.strokeStyle = color; x.lineWidth = 6; x.strokeRect(3,3,122,634);
+  x.fillStyle = '#0b2230'; x.fillRect(0,0,128,640); x.fillStyle = rgba(color, .18); x.fillRect(0,0,128,640); x.strokeStyle = color; x.lineWidth = 6; x.strokeRect(3,3,122,634);
   x.fillStyle = color; x.fillRect(0,40,128,8); x.fillRect(0,592,128,8);
-  x.save(); x.translate(64, 320); x.rotate(-Math.PI/2); x.fillStyle = '#FFFFFF'; x.font = '800 38px Manrope'; x.textAlign = 'center';
+  x.save(); x.translate(64, 320); x.rotate(-Math.PI/2); x.fillStyle = '#C9DDE2'; x.font = '800 40px Manrope'; x.textAlign = 'center';
   const t = title.length > 24 ? title.slice(0, 23) + '…' : title; x.fillText(t, 0, sub ? -4 : 12);
-  if (sub){ x.font = '600 26px Manrope'; x.fillStyle = 'rgba(234,246,248,.8)'; x.fillText(sub.slice(0, 30), 0, 34); }
+  if (sub){ x.font = '600 26px Manrope'; x.fillStyle = 'rgba(201,221,226,.75)'; x.fillText(sub.slice(0, 30), 0, 34); }
   x.restore(); const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; return tx;
 }
 function clientOf(name){
@@ -299,6 +299,18 @@ entrada.position.set(A3.x-7.6, A3.y+0.2, A3.z-2.2); entrada.rotation.y = 0.45; s
 const head = panel({ w:7, h:1.5, color:C.teal, kicker:'', title:'', alpha:0 });
 head.position.set(A3.x+1.6, A3.y+4.9, A3.z-1); scene.add(head);
 const shelfTiles = new THREE.Group(); scene.add(shelfTiles);
+const FR = new THREE.Group(); FR.position.copy(A3); scene.add(FR);
+[stack, ficha, entrada, head, shelfTiles].forEach(o => FR.attach(o));
+const DEF_FICHA = { pos:L.ficha.pos.clone(), tgt:L.ficha.tgt.clone() };
+function placeHere(){
+  // abre la ficha holográfica frente a donde estás parado
+  const cam = renderer.xr.isPresenting ? renderer.xr.getCamera() : camera, cp = new THREE.Vector3(), d = new THREE.Vector3();
+  cam.getWorldPosition(cp); cam.getWorldDirection(d); d.y = 0; d.normalize();
+  const anchor = cp.clone().addScaledVector(d, 8); anchor.y = cp.y - 0.6;
+  FR.position.copy(anchor); FR.lookAt(cp.x, anchor.y, cp.z); FR.scale.setScalar(0.75);
+  FR.translateX(-1.4); FR.translateY(1.2); FR.translateZ(1.5);
+  L.ficha.pos = cp.clone(); L.ficha.tgt = anchor.clone();
+}
 const CONTACTOS = { Adium:'Laura Zamora · Vanessa Mendoza · Daniel Salinas · Susana Nieto · Vero' };
 
 function openBook(bk, nav=true){
@@ -323,7 +335,15 @@ function openBook(bk, nav=true){
   body.push({ head:'En qué quedó', c:C.yel }); body.push(bk.next || 'Sin siguiente paso registrado.');
   redraw(ficha, { kicker:bk.when || '', title:bk.title, chip:{ t:bk.status || bk.kind, c:bk.stc || C.teal }, body, bodySize:28 });
   L.ficha.crumbs = ['Mind Polar Palace','Seguimientos comerciales', bk.client, bk.title];
-  if (!nav) return; if (level !== 'ficha') go('ficha'); else ui();
+  if (!nav) return;
+  if (level === 'biblioteca' || (level === 'ficha' && FR.scale.x !== 1)) {
+    if (level === 'biblioteca') placeHere();
+    level = 'ficha'; ui();
+    if (!renderer.xr.isPresenting && !reduce){ flight = { p0:camera.position.clone(), t0:controls.target.clone(), p1:camera.position.clone(), t1:L.ficha.tgt.clone(), s:performance.now(), d:900 }; controls.enabled = false; }
+    return;
+  }
+  FR.position.copy(A3); FR.rotation.set(0,0,0); FR.scale.setScalar(1); L.ficha.pos = DEF_FICHA.pos.clone(); L.ficha.tgt = DEF_FICHA.tgt.clone();
+  if (level !== 'ficha') go('ficha'); else ui();
 }
 
 // ---------- datos en vivo del Hub (hub_seguimiento) ----------
