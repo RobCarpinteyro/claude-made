@@ -38,7 +38,7 @@ button:focus-visible{outline:2px solid #E8E038;outline-offset:2px}
 <div id="load">Preparando el palacio</div>
 </div>
 <div id="hud"><div id="crumbs"></div><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end"><button id="login">Entrar con tu cuenta del Hub</button><button id="back">Volver</button></div></div>
-<nav id="nav"><button data-l="palace">Palacio</button><button data-l="biblioteca">Biblioteca</button><button data-l="boveda">Bóveda</button><button data-l="laboratorio">Laboratorio</button><button data-l="ficha">Ficha abierta</button></nav>
+<nav id="nav"><button data-l="palace">Palacio</button><button data-l="biblioteca">Biblioteca</button><button data-l="boveda">Bóveda</button><button data-l="laboratorio">Laboratorio</button><button data-l="premios">Premios</button><button data-l="ficha">Ficha abierta</button></nav>
 <div id="hint"></div>
 <div id="toast"></div>
 <div id="tag">Prototipo · historial de Adium tomado del proyecto; con tu cuenta del Hub se suman las fichas en vivo</div>
@@ -69,7 +69,7 @@ const FRENTES = [
   { name:'Radar y contenidos', mod:'Contenidos', c:C.blue },
   { name:'Cotizaciones y Trineo', mod:'Cotizaciones y Compras', c:C.yel },
   { name:'Ruta 2027 y productos', mod:'Estrategia y prospección', c:C.green },
-  { name:'Premios / PR 2026', mod:'Marca', c:C.red }
+  { name:'Premios / PR 2026', mod:'Marca', c:C.red, go:'premios' }
 ];
 const AREAS = [
   { k:'dir', label:'Dirección', c:C.green },
@@ -225,9 +225,10 @@ const L = {
   biblioteca:{ pos:new THREE.Vector3(0,-7.9,-31.4), tgt:new THREE.Vector3(0,-7.95,-32.4), crumbs:['Mind Polar Palace','Seguimientos comerciales'], hint:'Cada estante es un cliente y cada libro una ficha, del más reciente al más viejo. Toca un libro para abrirlo.', up:'palace' },
   boveda:{ pos:new THREE.Vector3(-31,-6.2,-1.5), tgt:new THREE.Vector3(-42,-6.8,-7), crumbs:['Mind Polar Palace','La Bóveda'], hint:'Administración y finanzas. Sala en diseño: aquí vivirán facturas, flujo y paquetes.', up:'palace' },
   laboratorio:{ pos:new THREE.Vector3(30.5,-6.4,-2), tgt:new THREE.Vector3(36.5,-7.4,-4), crumbs:['Mind Polar Palace','El Laboratorio'], hint:'Creatividad y producción. Sala en diseño: aquí se crea lo creativo.', up:'palace' },
+  premios:{ pos:new THREE.Vector3(0,-7.9,39.5), tgt:new THREE.Vector3(0,-8.1,33), crumbs:['Mind Polar Palace','Sala de Premios'], hint:'Reconocimientos: 28 Women\u2019s Health arriba y Aspid abajo. Toca un libro para abrirlo.', up:'palace' },
   ficha:{ pos:new THREE.Vector3(-3,-10.6,-47.5), tgt:new THREE.Vector3(1.8,-16,-64), crumbs:['Mind Polar Palace','Seguimientos comerciales','Ficha'], hint:'Cada plano es un área. El haz une lo que tocó la ficha. Abajo, las demás fichas del mismo cliente.', up:'biblioteca' }
 };
-const FLOOR = { palace:-1.6, biblioteca:-9.5, boveda:-9.5, laboratorio:-9.5, ficha:-17.8 };
+const FLOOR = { palace:-1.6, biblioteca:-9.5, boveda:-9.5, laboratorio:-9.5, premios:-9.5, ficha:-17.8 };
 const bobbers = [];
 
 // Nivel 1: el palacio
@@ -251,7 +252,8 @@ const VILLA = {
   palace:{ c:new THREE.Vector3(0, -1.6, 0), R:14.5 },
   biblioteca:{ c:new THREE.Vector3(0, -9.5, -32), R:13.5 },
   boveda:{ c:new THREE.Vector3(-36, -9.5, -4), R:11 },
-  laboratorio:{ c:new THREE.Vector3(36, -9.5, -4), R:11 }
+  laboratorio:{ c:new THREE.Vector3(36, -9.5, -4), R:11 },
+  premios:{ c:new THREE.Vector3(0, -9.5, 36), R:11 }
 };
 const doorTo = (from, to) => Math.atan2(to.x - from.x, to.z - from.z);
 const FROST = (() => {
@@ -284,12 +286,12 @@ function igloo(c, R, doors, rings = 12, seg = 2){
 }
 {
   const V = VILLA;
-  igloo(V.palace.c, V.palace.R, [doorTo(V.palace.c, V.biblioteca.c), doorTo(V.palace.c, V.boveda.c), doorTo(V.palace.c, V.laboratorio.c)], 12, 2);
-  ['biblioteca','boveda','laboratorio'].forEach(k => igloo(V[k].c, V[k].R, [doorTo(V[k].c, V.palace.c)], 9, 1));
+  igloo(V.palace.c, V.palace.R, [doorTo(V.palace.c, V.biblioteca.c), doorTo(V.palace.c, V.boveda.c), doorTo(V.palace.c, V.laboratorio.c), doorTo(V.palace.c, V.premios.c)], 12, 2);
+  ['biblioteca','boveda','laboratorio','premios'].forEach(k => igloo(V[k].c, V[k].R, [doorTo(V[k].c, V.palace.c)], 9, 1));
   // caminos: escalones de hielo con luz guía, de la puerta del palacio a la de cada iglú
   const step = new THREE.MeshStandardMaterial({ color:0xa9d9e4, roughness:.25, metalness:.1, emissive:0x51C4CA, emissiveIntensity:.08, normalMap:NG });
-  const COL = { biblioteca:C.mag, boveda:C.yel, laboratorio:C.vio };
-  ['biblioteca','boveda','laboratorio'].forEach(k => {
+  const COL = { biblioteca:C.mag, boveda:C.yel, laboratorio:C.vio, premios:'#E5B53A' };
+  ['biblioteca','boveda','laboratorio','premios'].forEach(k => {
     const a = V.palace.c, b = V[k].c, d1 = doorTo(a, b), d2 = doorTo(b, a);
     const p0 = a.clone().add(new THREE.Vector3(Math.sin(d1), 0, Math.cos(d1)).multiplyScalar(V.palace.R + 4.2));
     const p2 = b.clone().add(new THREE.Vector3(Math.sin(d2), 0, Math.cos(d2)).multiplyScalar(V[k].R + 4.2));
@@ -302,6 +304,7 @@ function igloo(c, R, doors, rings = 12, seg = 2){
       scene.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 80, .035, 6), new THREE.MeshBasicMaterial({ color:new THREE.Color(COL[k]), transparent:true, opacity:.8 }))); });
   });
 }
+floor(-9.5, 36, 9.5, 0xE5B53A, 0);
 // salas nuevas (en diseño): la bóveda y el laboratorio
 const spinners = [];
 {
@@ -358,6 +361,7 @@ const spinners = [];
   tier(-62, 13.5, -17.8);
   tier(-4, 15, -9.5, undefined, -36);
   tier(-4, 15, -9.5, undefined, 36);
+  tier(36, 14, -9.5);
   // mar polar y témpanos
   const NS = NG.clone(); NS.wrapS = NS.wrapT = THREE.RepeatWrapping; NS.repeat.set(60, 60);
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), new THREE.MeshStandardMaterial({ color:0x05202b, metalness:.85, roughness:.22, normalMap:NS, normalScale:new THREE.Vector2(.35,.35) }));
@@ -388,10 +392,9 @@ const LIB = new THREE.Vector3(0, -9.5, -32);
 const library = new THREE.Group(); scene.add(library);
 const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const BASE_CLIENTES = [
-  { name:'Adium', c:'#FFA62B', logo:'img/logo-adium.png', keys:['adium','asofarma'] },
-  { name:'Carnot', c:'#2F7DE1', c2:'#3DBE6A', logo:'img/logo-carnot.png', keys:['carnot','techsphere'] },
+  { name:'Adium', c:'#FFA62B', keys:['adium','asofarma'] },
+  { name:'Carnot', c:'#2F7DE1', c2:'#3DBE6A', keys:['carnot','techsphere'] },
   { name:'Licon', c:'#E5383B', keys:['licon'] },
-  { name:'Beacon', c:'#E5383B', keys:['beacon'] },
   { name:'Weser Pharma', c:'#2F7DE1', keys:['weser'] },
   { name:'Ferrer', c:'#8E9AA3', keys:['ferrer'] },
   { name:'Canacintra', c:'#8E9AA3', keys:['canacintra'] },
@@ -418,18 +421,90 @@ function spineTex(title, color, sub, band, edge){
   if (sub){ x.font = '700 28px Manrope'; x.globalAlpha = .8; x.fillText(sub.slice(0, 24), 0, 38); x.globalAlpha = 1; }
   x.restore(); const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8; return tx;
 }
+const LOGOS = { adium:'adium', carnot:'carnot', licon:'licon', exeltis:'exeltis', seegene:'seegene', infonavit:'infonavit', pricetravel:'pricetravel', isuzu:'isuzu', dongfeng:'dongfeng', chedraui:'chedraui', 'viajes palacio':'viajes-palacio' };
+const logoOf = cli => { const n = norm(cli); const k = Object.keys(LOGOS).find(k => n.includes(k)); return k ? `img/logo-${LOGOS[k]}.png` : null; };
+const archivado = b => b.archivado || /cerrad|entregad|no se dio|archiv/i.test(String(b.status || ''));
 const TIPO = { Relación:{ c:'#7FE7FF', label:'Personas' }, Proyecto:{ c:'#FFC94D', label:'Proyectos' } };
 function clientOf(name){
   const n = norm(name); const b = BASE_CLIENTES.find(c => c.keys.some(k => n.includes(k))); return b ? b.name : (String(name || '').trim() || 'Sin cliente');
 }
 function booksByClient(){
-  const all = [...curated, ...liveBooks], map = new Map();
-  BASE_CLIENTES.forEach(c => map.set(c.name, []));
+  const all = [...curated, ...liveBooks].filter(b => !enPremios(b)), map = new Map();
+  BASE_CLIENTES.filter(c => c.name !== PREM28).forEach(c => map.set(c.name, []));
   all.forEach(b => { if (!map.has(b.client)) map.set(b.client, []); map.get(b.client).push(b); });
   for (const [k, arr] of map) arr.sort((a, b) => String(b.sort || '').localeCompare(String(a.sort || '')) || (a.ord ?? 0) - (b.ord ?? 0));
   return [...map.entries()].slice(0, 9);
 }
+// sala de Premios: reacomodo propio del palacio (no cambia nada en el Hub)
+const PREM28 = '28 Women\u2019s Health';
+const SALA = { adium_2:'28' };   // Temporada de premios 2026 → repisa de 28 Women's Health
+const enPremios = b => !!SALA[b.id] || b.client === PREM28 || /aspid/i.test(b.title || '');
+const premiosG = new THREE.Group(); scene.add(premiosG);
+function buildPremios(){
+  for (let i = premiosG.children.length - 1; i >= 0; i--){ const o = premiosG.children[i]; premiosG.remove(o); o.traverse(q => { const k = clickables.indexOf(q); if (k >= 0) clickables.splice(k, 1); }); }
+  const all = [...curated, ...liveBooks].filter(enPremios), c = VILLA.premios.c, col = '#E5B53A';
+  const rowsDef = [['28 Women\u2019s Health', '#8C5CF5', 1, b => !/aspid/i.test(b.title || '') || SALA[b.id] === '28'], ['Aspid', '#E5383B', 0, b => /aspid/i.test(b.title || '') && SALA[b.id] !== '28']];
+  const unit = new THREE.Group(), back = doorTo(c, VILLA.palace.c) + Math.PI; unit.position.set(c.x + Math.sin(back) * 6.5, c.y, c.z + Math.cos(back) * 6.5); unit.lookAt(c.x, c.y, c.z); premiosG.add(unit);
+  const W = 4.4, rowH = 1.5, frame = metal(col);
+  for (let r = 0; r <= 2; r++){ const b = new THREE.Mesh(new THREE.BoxGeometry(W, .07, 1), frame); b.position.set(0, r * rowH, 0); unit.add(b); }
+  [-W/2, W/2].forEach(x0 => { const sd = new THREE.Mesh(new THREE.BoxGeometry(.08, 2 * rowH, 1), frame); sd.position.set(x0, rowH, 0); unit.add(sd); });
+  rowsDef.forEach(([label, bc, r, fil]) => {
+    const list = all.filter(fil); const tag = panel({ w:1.7, h:.3, px:700, color:bc, title:`${label} · ${list.length}`, alpha:.3 }); tag.position.set(W/2 - .82, r * rowH + rowH - .22, .52); unit.add(tag);
+    let cx = -W/2 + .12;
+    for (const bk of list){ const th = .26, h = 1.25; if (cx + th > W/2 - .1) break;
+      const sp = spineTex(bk.title, bc, bk.when, col);
+      const side = new THREE.MeshStandardMaterial({ color:new THREE.Color(bc).multiplyScalar(.35), roughness:.5, metalness:.2 }), pages = new THREE.MeshStandardMaterial({ color:0xd9e4e6, roughness:.8 });
+      const book = new THREE.Mesh(new THREE.BoxGeometry(th, h, .8), [side, side, pages, pages, new THREE.MeshBasicMaterial({ map:sp, toneMapped:false }), pages]);
+      book.position.set(cx + th/2, r * rowH + h/2 + .04, .05); cx += th + .03; book.userData.act = () => openBook(bk); clickables.push(book); unit.add(book); }
+  });
+  const t = panel({ w:5.4, h:1.4, color:col, kicker:'Reconocimientos', title:'Sala de Premios', alpha:.18 }); t.position.set(c.x, c.y + 6.4, c.z); t.lookAt(VILLA.palace.c.x, c.y + 6.4, VILLA.palace.c.z); premiosG.add(t);
+  // vitrina con los trofeos reales (fotos de los posts Aspid 2026)
+  const TROF = [['img/aspid-partido.jpg','Oro · Formación médica','El Partido de la Evidencia · Carnot'],
+                ['img/aspid-tres.jpg','Premios Aspid 2026','Sumamos otros tres a la cuenta'],
+                ['img/aspid-plato.jpg','Mejor Audiovisual','El Rostro Invisible · Adium'],
+                ['img/aspid-hub.jpg','Mejor formación fuerza de ventas','Strategy Hub Salud Femenina · Carnot']];
+  const front = doorTo(c, VILLA.palace.c);
+  TROF.forEach(([src, k, ti], i) => {
+    const a = front + Math.PI + (i - 1.5) * 0.62 + Math.PI, R = 5.6;
+    const g = new THREE.Group(); g.position.set(c.x + Math.sin(a) * R, c.y, c.z + Math.cos(a) * R); g.lookAt(c.x, c.y, c.z); premiosG.add(g);
+    const ped = new THREE.Mesh(new THREE.CylinderGeometry(.55, .65, .9, 32), metal('#2a2230', .5)); ped.position.y = .45; g.add(ped);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(.6, .03, 8, 40), metal(col, .2)); rim.rotation.x = Math.PI / 2; rim.position.y = .9; g.add(rim);
+    const tx = new THREE.TextureLoader().load(src); tx.colorSpace = THREE.SRGBColorSpace;
+    const h = 2.1, w = src.includes('tres') ? h * .8 : h * .5625;
+    const pic = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map:tx, toneMapped:false }));
+    pic.position.set(0, .95 + h / 2 + .05, 0); g.add(pic);
+    const fr = new THREE.Mesh(new THREE.BoxGeometry(w + .1, h + .1, .05), metal(col, .25)); fr.position.set(0, pic.position.y, -.04); g.add(fr);
+    const glass = new THREE.Mesh(new THREE.BoxGeometry(w + .3, h + .3, .5), new THREE.MeshPhysicalMaterial({ color:0xffffff, transparent:true, opacity:.08, roughness:.05, metalness:0, depthWrite:false }));
+    glass.position.set(0, pic.position.y, .05); g.add(glass);
+    const tg = panel({ w:1.9, h:.42, px:700, color:'#E5383B', kicker:k, title:ti, alpha:.5 }); tg.position.set(0, .55, .7); tg.rotation.x = -.35; g.add(tg);
+    const sp = new THREE.SpotLight(0xffd9a0, 6, 6, .5, .6); sp.position.set(0, 4.2, 1.2); sp.target = pic; g.add(sp);
+  });
+  // ambiente de fiesta: confeti, serpentinas, globos, copas y luces cálidas
+  const CONF = ['#FFA62B','#E5383B','#8C5CF5','#2F7DE1','#3DBE6A','#E5B53A','#ff5fa2'];
+  const nC = 420, conf = new THREE.InstancedMesh(new THREE.PlaneGeometry(.07, .04), new THREE.MeshStandardMaterial({ side:THREE.DoubleSide, roughness:.6, metalness:.3 }), nC);
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), cc = new THREE.Color();
+  for (let i = 0; i < nC; i++){ const r = Math.sqrt(Math.random()) * 9, t = Math.random() * Math.PI * 2;
+    e.set(-Math.PI / 2 + (Math.random() - .5) * .5, Math.random() * 6.3, 0); q.setFromEuler(e);
+    m4.compose(new THREE.Vector3(c.x + Math.cos(t) * r, c.y + .015 + Math.random() * .01, c.z + Math.sin(t) * r), q, new THREE.Vector3(1, 1, 1));
+    conf.setMatrixAt(i, m4); conf.setColorAt(i, cc.set(CONF[i % CONF.length])); }
+  premiosG.add(conf);
+  for (let i = 0; i < 14; i++){ const pts = [], t0 = Math.random() * 6.3, r0 = 1.5 + Math.random() * 7;
+    for (let k = 0; k < 8; k++) pts.push(new THREE.Vector3(c.x + Math.cos(t0 + k * .12) * (r0 + Math.sin(k) * .25), c.y + .03, c.z + Math.sin(t0 + k * .12) * (r0 + Math.sin(k) * .25)));
+    const tb = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, .02, 5), new THREE.MeshStandardMaterial({ color:CONF[i % CONF.length], roughness:.5 })); premiosG.add(tb); }
+  for (let i = 0; i < 12; i++){ const t = i / 12 * Math.PI * 2 + .2, r = 7.2 + (i % 3) * .5, y = c.y + 3.2 + (i % 4) * .55;
+    const bal = new THREE.Mesh(new THREE.SphereGeometry(.32, 20, 16), new THREE.MeshPhysicalMaterial({ color:CONF[i % CONF.length], roughness:.25, clearcoat:1, clearcoatRoughness:.1 }));
+    bal.scale.set(1, 1.18, 1); bal.position.set(c.x + Math.cos(t) * r, y, c.z + Math.sin(t) * r); premiosG.add(bal);
+    const str = new THREE.Mesh(new THREE.CylinderGeometry(.004, .004, y - c.y - .3, 4), new THREE.MeshBasicMaterial({ color:0xdddddd })); str.position.set(bal.position.x, (y + c.y) / 2 - .2, bal.position.z); premiosG.add(str);
+    spinners.push({ o:bal, ax:'bob', v:.6 + i * .07, y0:y }); }
+  const glassM = new THREE.MeshPhysicalMaterial({ color:0xffffff, transparent:true, opacity:.35, roughness:.05, transmission:.6, depthWrite:false });
+  const flute = new THREE.LatheGeometry([[0,0],[.06,0],[.06,.01],[.01,.02],[.008,.16],[.035,.2],[.04,.34],[.038,.36]].map(([x,y]) => new THREE.Vector2(x, y)), 16);
+  const table = new THREE.Mesh(new THREE.CylinderGeometry(.9, .9, .05, 40), metal('#2a2230', .4)); table.position.set(c.x, c.y + .95, c.z); premiosG.add(table);
+  const leg = new THREE.Mesh(new THREE.CylinderGeometry(.06, .25, .95, 16), metal(col, .3)); leg.position.set(c.x, c.y + .47, c.z); premiosG.add(leg);
+  for (let i = 0; i < 7; i++){ const t = i / 7 * Math.PI * 2, fl = new THREE.Mesh(flute, glassM); fl.position.set(c.x + Math.cos(t) * .55, c.y + .98, c.z + Math.sin(t) * .55); if (i === 3) { fl.rotation.z = Math.PI / 2; fl.position.y += .04; } premiosG.add(fl); }
+  [[-3,'#ff9a3c'],[0,'#ff5fa2'],[3,'#ffd36b']].forEach(([dx, hc], i) => { const L = new THREE.PointLight(hc, 9, 11, 1.6); L.position.set(c.x + dx, c.y + 4.2, c.z + (i - 1) * 2); premiosG.add(L); });
+}
 function buildLibrary(){
+  try { buildPremios(); } catch (e) { console.error(e); }
   for (let i = library.children.length - 1; i >= 0; i--){ const o = library.children[i]; library.remove(o); o.traverse(q => { const k = clickables.indexOf(q); if (k >= 0) clickables.splice(k, 1); }); }
   const shelves = booksByClient(), n = shelves.length, R = 9.5;
   shelves.forEach(([cli, books], i) => {
@@ -438,24 +513,30 @@ function buildLibrary(){
     const unit = new THREE.Group();
     unit.position.set(LIB.x + Math.sin(ang) * R, LIB.y, LIB.z + 4 - Math.cos(ang) * R);
     unit.lookAt(LIB.x, LIB.y, LIB.z + 4); library.add(unit);
-    const W = 3.4, rows = 2, rowH = 1.9;
+    const W = 3.4, rows = 3, rowH = 1.5;
     const frameMat = metal(col);
     for (let r = 0; r <= rows; r++){ const b = new THREE.Mesh(new THREE.BoxGeometry(W, 0.07, 1), frameMat); b.position.set(0, r * rowH, 0); unit.add(b); }
     [-W/2, W/2].forEach(x0 => { const s = new THREE.Mesh(new THREE.BoxGeometry(0.08, rows * rowH, 1), frameMat); s.position.set(x0, rows * rowH / 2, 0); unit.add(s); });
     const back = new THREE.Mesh(new THREE.PlaneGeometry(W, rows * rowH), new THREE.MeshBasicMaterial({ color:new THREE.Color(col), transparent:true, opacity:.06, depthWrite:false }));
     back.position.set(0, rows * rowH / 2, -0.5); unit.add(back);
-    const lab = panel({ w:3.4, h:1, color:col, title:cli, kicker: books.length ? `${books.length} ficha${books.length === 1 ? '' : 's'}` : (liveState === 'on' ? 'Sin fichas' : 'Entra con tu cuenta del Hub'), alpha:.05, dim:!books.length });
-    lab.position.set(0, rows * rowH + 0.65, 0); unit.add(lab);
-    if (base?.logo){ // logotipo oficial del cliente arriba del librero
-      const lt = new THREE.TextureLoader().load(base.logo, t => { const a = t.image.width / t.image.height, hh = Math.min(.75, 2.8 / a); lg.scale.set(hh * a, hh, 1); }); lt.colorSpace = THREE.SRGBColorSpace; lt.anisotropy = 8;
-      const lg = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map:lt, transparent:true, depthWrite:false, toneMapped:false })); lg.position.set(0, rows * rowH + 1.6, 0); unit.add(lg); }
+    const cnt = books.length ? `${books.length} ficha${books.length === 1 ? '' : 's'}` : (liveState === 'on' ? 'Sin fichas' : 'Entra con tu cuenta del Hub');
+    const logo = logoOf(cli);
+    if (logo){ // logotipo oficial brillante y, debajo, cuántas fichas tiene
+      const lt = new THREE.TextureLoader().load(logo, t => { const a = t.image.width / t.image.height, hh = Math.min(.62, 2.6 / a); lg.scale.set(hh * a, hh, 1); }); lt.colorSpace = THREE.SRGBColorSpace; lt.anisotropy = 8;
+      const lg = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map:lt, transparent:true, depthWrite:false, color:new THREE.Color(1.6, 1.6, 1.6) })); lg.position.set(0, rows * rowH + 0.62, 0.05); unit.add(lg);
+      const c = panel({ w:1.6, h:.36, px:600, color:col, title:cnt, alpha:.3, dim:!books.length }); c.position.set(0, rows * rowH + 0.14, 0.3); unit.add(c);
+    } else {
+      const lab = panel({ w:3.4, h:1, color:col, title:cli, kicker:cnt, alpha:.05, dim:!books.length });
+      lab.position.set(0, rows * rowH + 0.65, 0); unit.add(lab);
+    }
     // repisa de arriba: personas; repisa de abajo: proyectos
-    [['Relación', 1], ['Proyecto', 0]].forEach(([tipo, r]) => {
-      const tp = TIPO[tipo], list = books.filter(b => b.kind === tipo);
-      const tag = panel({ w:1.1, h:0.3, px:700, color:tp.c, title:`${tp.label} · ${list.length}`, alpha:.12 }); tag.position.set(W/2 - 0.62, r * rowH + rowH - 0.22, 0.52); unit.add(tag);
+    // tres repisas: personas arriba, proyectos vivos en medio y proyectos archivados abajo
+    [[TIPO.Relación, 'Personas', 2, b => b.kind === 'Relación'], [TIPO.Proyecto, 'Proyectos vivos', 1, b => b.kind === 'Proyecto' && !archivado(b)], [{ c:'#8E9AA3' }, 'Archivados', 0, b => b.kind === 'Proyecto' && archivado(b)]].forEach(([tp, label, r, fil]) => {
+      const list = books.filter(fil);
+      const tag = panel({ w:1.3, h:0.3, px:700, color:tp.c, title:`${label} · ${list.length}`, alpha:.12 }); tag.position.set(W/2 - 0.62, r * rowH + rowH - 0.22, 0.52); unit.add(tag);
       let cx = -W/2 + 0.12;
       for (const bk of list){
-        const th = 0.26, h = 1.4;   // todos los libros del mismo tamaño
+        const th = 0.26, h = 1.25;   // todos los libros del mismo tamaño
         if (cx + th > W/2 - 0.1) break;
         const sp = spineTex(bk.title, col, bk.when, tp.c, base?.c2);
         const side = new THREE.MeshStandardMaterial({ color:new THREE.Color(col).multiplyScalar(.35), roughness:.5, metalness:.2, emissive:new THREE.Color(col), emissiveIntensity:.06 });
@@ -474,20 +555,32 @@ function buildLibrary(){
 const A3 = new THREE.Vector3(0,-14,-62);
 floor(-17.8, -62, 13, 0x51C4CA);
 const stack = new THREE.Group(); stack.position.copy(A3); scene.add(stack);
+// tarjetas con volumen: placa de vidrio oscuro con grosor detrás del texto y su propio botón para cerrarla
+function cardify(p, col){
+  const { w, h } = p.userData.opts;
+  const slab = new THREE.Mesh(new RoundedBoxGeometry(w + .08, h + .08, .14, 3, .06), new THREE.MeshPhysicalMaterial({ color:0x0a1c24, roughness:.25, metalness:.1, clearcoat:1, clearcoatRoughness:.1, transparent:true, opacity:.88, emissive:new THREE.Color(col), emissiveIntensity:.05 }));
+  slab.position.z = -.09; slab.renderOrder = -1; p.add(slab);
+  const edge = new THREE.LineSegments(new THREE.EdgesGeometry(new RoundedBoxGeometry(w + .1, h + .1, .16, 2, .06), 30), new THREE.LineBasicMaterial({ color:new THREE.Color(col), transparent:true, opacity:.55 })); edge.position.z = -.09; p.add(edge);
+  const x = panel({ w:.42, h:.42, px:500, color:'#ff5a6e', title:'✕', alpha:.5, act:() => { if (p.visible) p.visible = false; } });
+  x.position.set(w/2 - .32, h/2 - .3, .03); p.add(x);
+  return p;
+}
+// planos de áreas: rejilla de 3×2 por encima del piso, escalonada en profundidad para que no se tapen
 const planes = AREAS.map((ar, i) => {
-  const p = panel({ w:5.2, h:2.6, color:ar.c, kicker:ar.label, title:'', body:'', alpha:.16 });
-  p.position.set(i*0.7, 2.4 - i*1.25, -i*2.0); stack.add(p); return p;
+  const p = panel({ w:4.2, h:2.4, color:ar.c, kicker:ar.label, title:'', body:'', alpha:.16 });
+  const col = i % 3, row = Math.floor(i / 3);
+  p.position.set((col - 1) * 4.5, 2.2 - row * 2.7, -col * 0.35 - row * 0.5); stack.add(p); cardify(p, ar.c); return p;
 });
 const beam = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color:0xffffff, transparent:true, opacity:.9 })); stack.add(beam);
 const nodes = AREAS.map(ar => { const s = new THREE.Mesh(new THREE.SphereGeometry(0.11, 24, 24), new THREE.MeshBasicMaterial({ color:new THREE.Color(ar.c) })); stack.add(s); return s; });
 const ficha = panel({ w:3.9, h:5.4, color:'#FFFFFF', title:'', alpha:.06 });
-ficha.position.set(A3.x+8.6, A3.y+0.2, A3.z-1.5); ficha.rotation.y = -0.45; scene.add(ficha);
+ficha.position.set(A3.x+9.2, A3.y+0.9, A3.z-.6); ficha.rotation.y = -0.4; scene.add(ficha); cardify(ficha, C.teal);
 const entrada = panel({ w:3.6, h:4.6, color:C.mag, kicker:'Entrada única · ilustrativo', title:'Vanessa Mendoza · Uro', alpha:.16, bodySize:30,
   body:['«Las licitaciones de Uro arrancan entre esta semana y la primera de enero. Ya pregunté en Compras y te aviso. ¿Me recuerdas qué hicimos la última vez?»',
     {head:'Qué pide', c:C.mag}, 'Recordar el último proyecto y la licitación 2027.', {head:'Área', c:C.mag}, 'Comercial · Licitaciones Uro 2027'] });
-entrada.position.set(A3.x-7.6, A3.y+0.2, A3.z-2.2); entrada.rotation.y = 0.45; scene.add(entrada);
+entrada.position.set(A3.x-9.2, A3.y+0.6, A3.z-.6); entrada.rotation.y = 0.4; scene.add(entrada); cardify(entrada, C.mag);
 const ctxP = panel({ w:4.6, h:7, color:C.teal, kicker:'Contexto', title:'', alpha:.14, bodySize:34 });
-ctxP.position.set(A3.x-7.9, A3.y+0.6, A3.z-2.2); ctxP.rotation.y = 0.45; ctxP.visible = false; scene.add(ctxP);
+ctxP.position.set(A3.x-9.2, A3.y+0.9, A3.z-.6); ctxP.rotation.y = 0.4; ctxP.visible = false; scene.add(ctxP); cardify(ctxP, C.teal);
 const head = panel({ w:7, h:1.5, color:C.teal, kicker:'', title:'', alpha:0 });
 const closeX = panel({ w:1.5, h:.7, color:'#ff5a6e', title:'✕ Cerrar', alpha:.35, act:() => closeFicha() }); closeX.position.set(4.4, .1, .02); head.add(closeX);
 // fijar la ficha en el Hub de Dirección (el palacio) como proyecto a la mano
@@ -508,7 +601,7 @@ function buildPins(){
     pinGroup.add(t); bobbers.push({ m:t, bill:true, base:4.2, ph:i * .7 });
   });
 }
-head.position.set(A3.x+1.6, A3.y+4.9, A3.z-1); scene.add(head);
+head.position.set(A3.x, A3.y+4.6, A3.z-.4); scene.add(head);
 const shelfTiles = new THREE.Group(); scene.add(shelfTiles);
 const FR = new THREE.Group(); FR.position.copy(A3); scene.add(FR);
 [stack, ficha, entrada, ctxP, head, shelfTiles].forEach(o => FR.attach(o));
@@ -517,10 +610,10 @@ function placeHere(){
   // abre la ficha holográfica frente a donde estás parado
   const cam = renderer.xr.isPresenting ? renderer.xr.getCamera() : camera, cp = new THREE.Vector3(), d = new THREE.Vector3();
   cam.getWorldPosition(cp); cam.getWorldDirection(d); d.y = 0; d.normalize();
-  const sc = 0.2, anchor = cp.clone().addScaledVector(d, 3.2); anchor.y = cp.y;
+  const sc = 0.16, anchor = cp.clone().addScaledVector(d, 3.3); anchor.y = cp.y;
   FR.position.copy(anchor); FR.lookAt(cp.x, anchor.y, cp.z); FR.scale.setScalar(sc);
-  FR.translateX(-1.6*sc); FR.translateY(0.6*sc); FR.translateZ(1.0*sc);
-  library.visible = false;
+  FR.translateY(-1.5*sc);
+  // la biblioteca sigue visible: puedes tocar otro libro y la ficha cambia sola
   L.ficha.pos = cp.clone(); L.ficha.tgt = anchor.clone(); FLOOR.ficha = null;
 }
 const CONTACTOS = { Adium:'Laura Zamora · Vanessa Mendoza · Daniel Salinas · Susana Nieto · Vero' };
@@ -534,6 +627,9 @@ function openBook(bk, nav=true){
     t.position.set(A3.x - 4.6 + i*2.2, A3.y - 3.0, A3.z + 1.2 - i*0.9); t.rotation.x = -0.25; shelfTiles.add(t);
   });
   redraw(head, { kicker: CONTACTOS[bk.client] || (bk.live ? 'Datos en vivo del Hub' : ''), title: bk.client });
+  const isRel = bk.kind === 'Relación';
+  shelfTiles.visible = false;                          // solo la ficha que abriste, sin las demás del cliente
+  stack.visible = !isRel; planes.forEach(p => p.visible = true); ficha.visible = true;
   entrada.visible = bk.id === 'adium_0';
   ctxP.visible = !!bk.ctx;
   if (bk.ctx) redraw(ctxP, { kicker: bk.kind === 'Relación' ? 'Plan de contacto' : 'Historia del proyecto', title: bk.ctx.title, body: bk.ctx.body, bodySize:32, alpha:.14 });
@@ -541,7 +637,7 @@ function openBook(bk, nav=true){
   planes.forEach((pl, k) => {
     const ar = AREAS[k], it = bk.a[ar.k];
     redraw(pl, { kicker:ar.label, title: it ? it[0] : 'Sin movimiento', body: it ? it[1] : '', alpha: it ? .22 : .05, dim: !it, bodySize:30 });
-    const nd = nodes[k]; nd.position.set(pl.position.x - 2.25, pl.position.y + 0.95, pl.position.z + 0.01); nd.visible = !!it;
+    const nd = nodes[k]; nd.position.set(pl.position.x - 1.85, pl.position.y + 0.85, pl.position.z + 0.01); nd.visible = !!it;
     pts.push(nd.position.clone());
   });
   beam.geometry.dispose(); beam.geometry = new THREE.BufferGeometry().setFromPoints(pts);
@@ -551,8 +647,9 @@ function openBook(bk, nav=true){
   redraw(ficha, { kicker:bk.when || '', title:bk.title, chip:{ t:bk.status || bk.kind, c:bk.stc || C.teal }, body, bodySize:28, img:bk.img, imgH:.36, kpi: bk.img ? null : bk.kpi });
   L.ficha.crumbs = ['Mind Polar Palace','Seguimientos comerciales', bk.client, bk.title];
   if (!nav) return;
-  if (level === 'biblioteca' || (level === 'ficha' && FR.scale.x !== 1)) {
-    if (level === 'biblioteca') placeHere();
+  if (level === 'biblioteca' || level === 'premios' || (level === 'ficha' && FR.scale.x !== 1)) {
+    if (level !== 'ficha') fichaFrom = level;
+    placeHere();
     level = 'ficha'; ui();
     if (!renderer.xr.isPresenting && !reduce){ flight = { p0:camera.position.clone(), t0:controls.target.clone(), p1:camera.position.clone(), t1:L.ficha.tgt.clone(), s:performance.now(), d:900 }; controls.enabled = false; }
     return;
@@ -653,7 +750,7 @@ Si te interrumpe, para y escucha. Si no entendiste, pregunta.
 Las cantidades de Polar son en pesos mexicanos: el signo $ se lee «pesos», nunca «dólares». Solo di «dólares» si la cifra dice USD o dólares.
 Para cualquier cifra, nombre, factura, pago o fecha, usa SIEMPRE la herramienta consultar_hub y espera su respuesta; nunca inventes. Mientras consultas, di algo breve como «déjame ver».
 Ahora vives dentro de Mind Polar Palace: eres la esfera con el logo de Polar al centro del iglú principal, en una aldea de iglús sobre un iceberg. Las salas son: el Palacio (centro), la Biblioteca (seguimientos comerciales: cada cliente es un estante y cada ficha un libro), la Bóveda (administración y finanzas, en diseño) y el Laboratorio (creatividad, en diseño). Si te pide ir a una sala o ver algo, usa abrir_seccion: seguimiento lo lleva a la Biblioteca; banco, facturas, te_deben, por_pagar, impuestos, conciliacion o administracion lo llevan a la Bóveda; tablero lo regresa al Palacio.
-En la biblioteca hay ${fichas} fichas vivas del Hub cargadas.`;
+En la biblioteca hay ${fichas} fichas vivas del Hub cargadas. Cuando sale del palacio, tú lo acompañas como una esfera pequeña junto a él.`;
 }
 function poloEnviar(o){ if (POLO.dc && POLO.dc.readyState === 'open') POLO.dc.send(JSON.stringify(o)); }
 async function poloHerramienta(nombre, args){
@@ -726,8 +823,39 @@ function colgarPolo(){
   POLO.vivo = false;
   try { POLO.dc && POLO.dc.close(); } catch {} try { POLO.pc && POLO.pc.close(); } catch {} try { POLO.ac && POLO.ac.close(); } catch {}
   if (POLO.mic) POLO.mic.getTracks().forEach(t => t.stop());
-  POLO.pc = POLO.dc = POLO.mic = POLO.an = POLO.ac = null; POLO.nivel = 0;
+  POLO.pc = POLO.dc = POLO.mic = POLO.an = POLO.ac = null; POLO.nivel = 0; if (POLO.mudo){ POLO.mudo = false; try { [bMute, pMute].forEach(b => redraw(b, { title:'🎙 Silenciar', color:C.yel })); } catch {} }
   poloEstado('Tócame para hablar', '');
+}
+// Polo te acompaña: fuera del palacio, una esfera pequeñita flota junto a ti con botones para silenciar y colgar
+const buddy = new THREE.Group(); buddy.visible = false; scene.add(buddy);
+const bOrb = new THREE.Mesh(new THREE.SphereGeometry(.09, 48, 32), core.userData.orb.material); buddy.add(bOrb);
+const bIco = new THREE.Mesh(new THREE.IcosahedronGeometry(.15, 1), new THREE.MeshBasicMaterial({ color:0x51C4CA, wireframe:true, transparent:true, opacity:.35 })); buddy.add(bIco);
+bOrb.userData.act = () => { if (buddy.visible && !POLO.vivo) llamarPolo(); }; clickables.push(bOrb);
+const bMute = panel({ w:.26, h:.09, px:1400, color:C.yel, title:'🎙 Silenciar', alpha:.4, act:() => { if (buddy.visible && POLO.vivo) poloMudo(); } }); bMute.position.set(-.16, -.17, 0); buddy.add(bMute);
+const bHang = panel({ w:.22, h:.09, px:1400, color:'#ff5a6e', title:'✕ Colgar', alpha:.4, act:() => { if (buddy.visible && POLO.vivo) colgarPolo(); } }); bHang.position.set(.14, -.17, 0); buddy.add(bHang);
+const pMute = panel({ w:1.3, h:.42, color:C.yel, title:'🎙 Silenciar', alpha:.4, act:() => { if (POLO.vivo && level === 'palace') poloMudo(); } }); pMute.position.set(-.75, -.62, .02); poloTag.add(pMute);
+const pHang = panel({ w:1.1, h:.42, color:'#ff5a6e', title:'✕ Colgar', alpha:.4, act:() => { if (POLO.vivo && level === 'palace') colgarPolo(); } }); pHang.position.set(.75, -.62, .02); poloTag.add(pHang);
+function poloMudo(){
+  POLO.mudo = !POLO.mudo; if (POLO.mic) POLO.mic.getAudioTracks().forEach(t => t.enabled = !POLO.mudo);
+  if (POLO.mudo) poloEnviar({ type:'input_audio_buffer.clear' });
+  [bMute, pMute].forEach(b => redraw(b, { title: POLO.mudo ? '🔇 Activar' : '🎙 Silenciar', color: POLO.mudo ? '#9fb8c0' : C.yel }));
+  poloEstado(POLO.mudo ? 'Micrófono apagado' : 'Te escucho', '');
+}
+const bOff = new THREE.Vector3(), bQ = new THREE.Quaternion(), bP = new THREE.Vector3();
+function buddyUpdate(t){
+  const show = level !== 'palace';
+  pMute.visible = pHang.visible = POLO.vivo && !show;
+  if (!show){ // al volver al palacio, la esfera pequeña regresa volando al centro y se funde con la grande
+    if (buddy.visible){ const c = new THREE.Vector3(); core.userData.orb.getWorldPosition(c); buddy.position.lerp(c, .12); buddy.scale.multiplyScalar(1.06);
+      if (buddy.position.distanceTo(c) < .4){ buddy.visible = false; buddy.scale.setScalar(1); buddy.userData.init = false; } }
+    return; }
+  buddy.visible = true;
+  bMute.visible = bHang.visible = POLO.vivo;
+  const cam = renderer.xr.isPresenting ? renderer.xr.getCamera() : camera; cam.getWorldPosition(bP); cam.getWorldQuaternion(bQ);
+  bOff.set(renderer.xr.isPresenting ? .32 : .5, renderer.xr.isPresenting ? -.12 : -.28, renderer.xr.isPresenting ? -.75 : -1.2).applyQuaternion(bQ).add(bP);
+  if (buddy.userData.init && buddy.position.distanceTo(bOff) < 4) buddy.position.lerp(bOff, .08); else { buddy.position.copy(bOff); buddy.userData.init = true; }
+  buddy.position.y += Math.sin(t * 1.6) * .0015; buddy.lookAt(bP);
+  const lv = POLO.nivel; bIco.scale.setScalar(1 + lv * .6); bIco.rotation.y = t * .5; bIco.material.opacity = .25 + lv * .6; bOrb.rotation.y = t * .4;
 }
 function poloNivel(){
   if (!POLO.an) { POLO.nivel *= .9; return POLO.nivel; }
@@ -773,11 +901,12 @@ function go(to, dur=2600){
   flight = { p0:camera.position.clone(), t0:controls.target.clone(), p1:lv.pos.clone(), t1:lv.tgt.clone(), s:performance.now(), d:dur };
   controls.enabled = false;
 }
+let fichaFrom = 'biblioteca';
 function fichaPlaced(){ return level === 'ficha' && FR.scale.x !== 1; }
 function closeFicha(){
   // regresa cada plano que moviste a su lugar y cierra la ficha
   FR.traverse(o => { if (o.userData.pos0){ o.position.copy(o.userData.pos0); o.quaternion.copy(o.userData.quat0); o.scale.copy(o.userData.scl0); delete o.userData.pos0; } });
-  if (fichaPlaced()){ FR.position.copy(A3); FR.rotation.set(0,0,0); FR.scale.setScalar(1); FLOOR.ficha = -17.8; L.ficha.pos = DEF_FICHA.pos.clone(); L.ficha.tgt = DEF_FICHA.tgt.clone(); level = 'biblioteca'; ui(); return; }
+  if (fichaPlaced()){ FR.position.copy(A3); FR.rotation.set(0,0,0); FR.scale.setScalar(1); FLOOR.ficha = -17.8; L.ficha.pos = DEF_FICHA.pos.clone(); L.ficha.tgt = DEF_FICHA.tgt.clone(); level = fichaFrom || 'biblioteca'; ui(); return; }
   go(L[level].up || 'palace');
 }
 function goUp(){ if (level === 'ficha') return closeFicha(); if (L[level].up) go(L[level].up); }
@@ -890,7 +1019,7 @@ const tmp = new THREE.Matrix4();
 const ctls = [];
 // menú de muñeca: aparece en el control izquierdo cuando lo volteas a ver
 const wrist = new THREE.Group(); wrist.position.set(0, 0.06, -0.02); wrist.rotation.x = -Math.PI/2.6;
-[['Girar a la izquierda', '#9fb8c0', () => turnHead(Math.PI/6)], ['Girar a la derecha', '#9fb8c0', () => turnHead(-Math.PI/6)], ['Guardar todas las fichas', '#E8E038', () => storeAll()], ['Palacio', C.teal, () => go('palace')], ['Biblioteca', C.mag, () => go('biblioteca')], ['Bóveda', C.yel, () => go('boveda')], ['Laboratorio', C.vio, () => go('laboratorio')], ['Ficha de Adium', C.yel, () => openBook(curated[0])], ['Regresar / cerrar ficha', '#9fb8c0', () => goUp()]].forEach(([t, c, act], i) => {
+[['Girar a la izquierda', '#9fb8c0', () => turnHead(Math.PI/6)], ['Girar a la derecha', '#9fb8c0', () => turnHead(-Math.PI/6)], ['Guardar todas las fichas', '#E8E038', () => storeAll()], ['Palacio', C.teal, () => go('palace')], ['Biblioteca', C.mag, () => go('biblioteca')], ['Bóveda', C.yel, () => go('boveda')], ['Laboratorio', C.vio, () => go('laboratorio')], ['Premios', '#E5B53A', () => go('premios')], ['Ficha de Adium', C.yel, () => openBook(curated[0])], ['Regresar / cerrar ficha', '#9fb8c0', () => goUp()]].forEach(([t, c, act], i) => {
   const p = panel({ w:0.16, h:0.045, px:2400, color:c, title:t, alpha:.35, act }); p.position.set(0, 0.125 - i*0.05, 0); wrist.add(p);
 });
 
@@ -1022,8 +1151,8 @@ renderer.setAnimationLoop((ms) => {
   if (renderer.xr.isPresenting) xrInput(dt);
   updatePolo();
   settle(dt);
-  poloAnimar(t);
-  spinners.forEach(s => { s.o.rotation[s.ax] = t * s.v; if (s.bob !== undefined) s.o.position.y = VILLA.laboratorio.c.y + 2.3 + Math.sin(t * 1.3 + s.bob) * .15; });
+  poloAnimar(t); buddyUpdate(t);
+  spinners.forEach(s => { if (s.ax === 'bob') { s.o.position.y = s.y0 + Math.sin(t * s.v) * .12; return; } s.o.rotation[s.ax] = t * s.v; if (s.bob !== undefined) s.o.position.y = VILLA.laboratorio.c.y + 2.3 + Math.sin(t * 1.3 + s.bob) * .15; });
   core.userData.ico.rotation.y = t*.25; core.userData.ico.rotation.x = t*.1; if (!reduce && !core.userData.grabbed) core.userData.orb.rotation.y = t*.3;
   if (!reduce) ring.rotation.y = t*.035;
   for (const b of bobbers){
