@@ -185,6 +185,7 @@ function pic(src){ if (!src) return null; if (!IMGS[src]){ const im = new Image(
 function panelTexture({ w, h, color, title, kicker, body, bodySize=34, alpha=.18, dim=false, chip, img, imgH=.45, kpi }){
   const s = arguments[0].px || 220, cv = document.createElement('canvas'); cv.width = Math.round(w*s); cv.height = Math.round(h*s);
   const x = cv.getContext('2d'), W = cv.width, H = cv.height, pad = 44;
+  if (alpha >= .05){ x.fillStyle = 'rgba(3,14,20,.66)'; x.beginPath(); x.roundRect(4,4,W-8,H-8,36); x.fill(); } // fondo oscuro para que se lea sobre el hielo
   x.fillStyle = rgba(color, alpha); x.beginPath(); x.roundRect(4,4,W-8,H-8,36); x.fill();
   for (let yy=0; yy<H; yy+=6){ x.fillStyle='rgba(255,255,255,.025)'; x.fillRect(0,yy,W,2); }
   x.lineWidth = 5; x.strokeStyle = rgba(color, dim ? .35 : .95); x.beginPath(); x.roundRect(4,4,W-8,H-8,36); x.stroke();
@@ -273,7 +274,7 @@ function igloo(c, R, doors, rings = 12, seg = 2){
   doors.forEach(d => { const dir = new THREE.Vector3(Math.sin(d), 0, Math.cos(d)), perp = new THREE.Vector3(dir.z, 0, -dir.x);
     for (let s = 0; s < 4; s++){ const base = c.clone().addScaledVector(dir, R - .4 + s * 1.15);
       for (let k = 0; k <= 6; k++){ const a = k / 6 * Math.PI; o3.position.copy(base).addScaledVector(perp, Math.cos(a) * 2.3); o3.position.y = cy + Math.sin(a) * 2.3; o3.lookAt(base.x, cy, base.z); o3.rotateZ(Math.PI/2); o3.scale.set(1.12, .8, 1); o3.updateMatrix(); mtx.push(o3.matrix.clone()); } } });
-  const im = new THREE.InstancedMesh(new RoundedBoxGeometry(1, 1.32, 0.42, seg, 0.07), ICEBLOCK, mtx.length); mtx.forEach((m, i) => im.setMatrixAt(i, m)); im.renderOrder = 2; scene.add(im);
+  const im = new THREE.InstancedMesh(new RoundedBoxGeometry(1, 1.32, 0.42, seg, 0.07), ICEBLOCK, mtx.length); mtx.forEach((m, i) => im.setMatrixAt(i, m)); im.renderOrder = -1; scene.add(im);
   const eg = new THREE.EdgesGeometry(new THREE.PlaneGeometry(1, 1.32)), ep = eg.attributes.position, pts = [], v = new THREE.Vector3();
   mtx.forEach(m4 => { for (let j = 0; j < ep.count; j++){ v.fromBufferAttribute(ep, j); v.z = 0.215; v.applyMatrix4(m4); pts.push(v.x, v.y, v.z); } });
   const lg2 = new THREE.BufferGeometry(); lg2.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
@@ -387,9 +388,13 @@ const LIB = new THREE.Vector3(0, -9.5, -32);
 const library = new THREE.Group(); scene.add(library);
 const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const BASE_CLIENTES = [
-  { name:'Adium', c:C.teal, keys:['adium','asofarma'] },
-  { name:'Carnot', c:C.mag, keys:['carnot','techsphere'] },
-  { name:'Weser Pharma', c:C.orange, keys:['weser'] },
+  { name:'Adium', c:'#FFA62B', logo:'img/logo-adium.png', keys:['adium','asofarma'] },
+  { name:'Carnot', c:'#2F7DE1', c2:'#3DBE6A', logo:'img/logo-carnot.png', keys:['carnot','techsphere'] },
+  { name:'Licon', c:'#E5383B', keys:['licon'] },
+  { name:'Beacon', c:'#E5383B', keys:['beacon'] },
+  { name:'Weser Pharma', c:'#2F7DE1', keys:['weser'] },
+  { name:'Ferrer', c:'#8E9AA3', keys:['ferrer'] },
+  { name:'Canacintra', c:'#8E9AA3', keys:['canacintra'] },
   { name:'Alpharma', c:C.green, keys:['alpharma','losil','psicofarma'] },
   { name:'28 Women\u2019s Health', c:C.vio, keys:['28 women','twentyeight','28wh'] }
 ];
@@ -397,20 +402,20 @@ const PALETA = [C.blue, C.yel, C.red, C.teal, C.mag];
 const ETAPAS = { pitch:['Pitch','cre'], cotizacion:['Cotización','fin'], propuesta:['Propuesta enviada','com'], go:['Go extraoficial','dir'], aprobado:['Aprobado · OC','prod'], cerrado:['Cerrado','fin'], perdido:['No se dio','dir'] };
 const curated = ADIUM.map((p, i) => ({ ...p, title:p.name, id:'adium_' + i, client:'Adium', kind:'Proyecto', ord:i }));
 let liveBooks = [], liveState = 'off';
-function spineTex(title, color, sub){
-  // lomo de energía: forma de libro real (cabezada, nervios, tejuelo) hecha de luz
+function spineTex(title, color, sub, band, edge){
+  // lomo de libro: cuerpo oscuro, cabezada y nervios en el color del cliente y etiqueta sólida con letra de alto contraste
   const cv = document.createElement('canvas'); cv.width = 160; cv.height = 800; const x = cv.getContext('2d'), W = 160, H = 800;
-  const g = x.createLinearGradient(0,0,W,0); g.addColorStop(0, rgba(color,.10)); g.addColorStop(.5, rgba(color,.32)); g.addColorStop(1, rgba(color,.10));
-  x.fillStyle = g; x.fillRect(0,0,W,H);
-  for (let yy = 0; yy < H; yy += 5){ x.fillStyle = 'rgba(255,255,255,.035)'; x.fillRect(0,yy,W,1); }
-  x.shadowColor = color; x.shadowBlur = 14; x.fillStyle = color;
-  x.fillRect(0,14,W,6); x.fillRect(0,H-20,W,6);                       // cabezada y pie
-  [70, 112, H-150, H-108].forEach(y0 => { x.fillRect(8,y0,W-16,5); x.globalAlpha = .45; x.fillRect(8,y0+9,W-16,2); x.globalAlpha = 1; }); // nervios
-  x.shadowBlur = 0; x.strokeStyle = rgba(color,.9); x.lineWidth = 3; x.strokeRect(22, 150, W-44, H-330);   // tejuelo
-  x.save(); x.translate(W/2, 150 + (H-330)/2); x.rotate(-Math.PI/2);
-  x.textAlign = 'center'; x.shadowColor = color; x.shadowBlur = 10; x.fillStyle = '#F4FBFC'; x.font = '800 40px Manrope';
-  const t = title.length > 22 ? title.slice(0, 21) + '…' : title; x.fillText(t, 0, sub ? -2 : 14);
-  if (sub){ x.shadowBlur = 0; x.font = '700 24px Manrope'; x.fillStyle = rgba(color,1); x.fillText(sub.slice(0, 26), 0, 32); }
+  const g = x.createLinearGradient(0,0,W,0); g.addColorStop(0,'#0a161d'); g.addColorStop(.5,'#13262f'); g.addColorStop(1,'#0a161d'); x.fillStyle = g; x.fillRect(0,0,W,H);
+  x.fillStyle = band || color; x.fillRect(0,0,W,34);                               // banda superior: personas o proyectos
+  x.fillStyle = color; x.fillRect(0,40,W,8); x.fillRect(0,H-30,W,10);              // cabezada y pie
+  [80, 112, H-120, H-90].forEach(y0 => x.fillRect(10,y0,W-20,6));                  // nervios
+  x.fillStyle = color; x.beginPath(); x.roundRect(16, 150, W-32, H-300, 10); x.fill();   // etiqueta sólida del color del cliente
+  if (edge){ x.strokeStyle = edge; x.lineWidth = 10; x.stroke(); }
+  const lum = (() => { const c = new THREE.Color(color); return .2126*c.r + .7152*c.g + .0722*c.b; })(), ink = lum > .45 ? '#0b1418' : '#FFFFFF';
+  x.save(); x.translate(W/2, 150 + (H-300)/2); x.rotate(-Math.PI/2);
+  x.textAlign = 'center'; x.fillStyle = ink; x.font = '800 44px Manrope';
+  const t = title.length > 20 ? title.slice(0, 19) + '…' : title; x.fillText(t, 0, sub ? 0 : 16);
+  if (sub){ x.font = '700 28px Manrope'; x.globalAlpha = .8; x.fillText(sub.slice(0, 24), 0, 38); x.globalAlpha = 1; }
   x.restore(); const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8; return tx;
 }
 const TIPO = { Relación:{ c:'#7FE7FF', label:'Personas' }, Proyecto:{ c:'#FFC94D', label:'Proyectos' } };
@@ -428,7 +433,7 @@ function buildLibrary(){
   for (let i = library.children.length - 1; i >= 0; i--){ const o = library.children[i]; library.remove(o); o.traverse(q => { const k = clickables.indexOf(q); if (k >= 0) clickables.splice(k, 1); }); }
   const shelves = booksByClient(), n = shelves.length, R = 9.5;
   shelves.forEach(([cli, books], i) => {
-    const base = BASE_CLIENTES.find(c => c.name === cli), col = base ? base.c : PALETA[i % PALETA.length];
+    const base = BASE_CLIENTES.find(c => c.name === cli), col = base ? base.c : cli === 'Sin cliente' ? '#1a1d20' : PALETA[i % PALETA.length];
     const slot = i === 0 ? 0 : (i % 2 ? (i + 1) / 2 : -i / 2), ang = slot * (Math.PI * 1.05 / Math.max(n - 1, 1));
     const unit = new THREE.Group();
     unit.position.set(LIB.x + Math.sin(ang) * R, LIB.y, LIB.z + 4 - Math.cos(ang) * R);
@@ -441,19 +446,23 @@ function buildLibrary(){
     back.position.set(0, rows * rowH / 2, -0.5); unit.add(back);
     const lab = panel({ w:3.4, h:1, color:col, title:cli, kicker: books.length ? `${books.length} ficha${books.length === 1 ? '' : 's'}` : (liveState === 'on' ? 'Sin fichas' : 'Entra con tu cuenta del Hub'), alpha:.05, dim:!books.length });
     lab.position.set(0, rows * rowH + 0.65, 0); unit.add(lab);
+    if (base?.logo){ // logotipo oficial del cliente arriba del librero
+      const lt = new THREE.TextureLoader().load(base.logo, t => { const a = t.image.width / t.image.height, hh = Math.min(.75, 2.8 / a); lg.scale.set(hh * a, hh, 1); }); lt.colorSpace = THREE.SRGBColorSpace; lt.anisotropy = 8;
+      const lg = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map:lt, transparent:true, depthWrite:false, toneMapped:false })); lg.position.set(0, rows * rowH + 1.6, 0); unit.add(lg); }
     // repisa de arriba: personas; repisa de abajo: proyectos
     [['Relación', 1], ['Proyecto', 0]].forEach(([tipo, r]) => {
       const tp = TIPO[tipo], list = books.filter(b => b.kind === tipo);
       const tag = panel({ w:1.1, h:0.3, px:700, color:tp.c, title:`${tp.label} · ${list.length}`, alpha:.12 }); tag.position.set(W/2 - 0.62, r * rowH + rowH - 0.22, 0.52); unit.add(tag);
       let cx = -W/2 + 0.12;
       for (const bk of list){
-        const th = 0.2 + ((bk.title.length * 13) % 7) * 0.025, h = 1.15 + ((bk.title.length * 7) % 5) * 0.07;
+        const th = 0.26, h = 1.4;   // todos los libros del mismo tamaño
         if (cx + th > W/2 - 0.1) break;
-        const sp = spineTex(bk.title, tp.c, bk.when);
-        const glow = (o) => new THREE.MeshBasicMaterial({ color:new THREE.Color(tp.c), transparent:true, opacity:o, depthWrite:false, blending:THREE.AdditiveBlending });
-        const spine = new THREE.MeshBasicMaterial({ map:sp, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, side:THREE.DoubleSide });
-        const book = new THREE.Mesh(new THREE.BoxGeometry(th, h, 0.8), [glow(.05), glow(.05), glow(.18), glow(.05), spine, glow(.04)]);
-        book.add(new THREE.LineSegments(new THREE.EdgesGeometry(book.geometry), new THREE.LineBasicMaterial({ color:new THREE.Color(tp.c), transparent:true, opacity:.75 })));
+        const sp = spineTex(bk.title, col, bk.when, tp.c, base?.c2);
+        const side = new THREE.MeshStandardMaterial({ color:new THREE.Color(col).multiplyScalar(.35), roughness:.5, metalness:.2, emissive:new THREE.Color(col), emissiveIntensity:.06 });
+        const pages = new THREE.MeshStandardMaterial({ color:0xd9e4e6, roughness:.8 });
+        const spine = new THREE.MeshBasicMaterial({ map:sp, toneMapped:false });
+        const book = new THREE.Mesh(new THREE.BoxGeometry(th, h, 0.8), [side, side, pages, pages, spine, pages]);
+        book.add(new THREE.LineSegments(new THREE.EdgesGeometry(book.geometry), new THREE.LineBasicMaterial({ color:new THREE.Color(col), transparent:true, opacity:.5 })));
         book.position.set(cx + th/2, r * rowH + h / 2 + 0.04, 0.05); cx += th + 0.03;
         book.userData.act = () => openBook(bk); clickables.push(book); unit.add(book);
       }
@@ -477,6 +486,8 @@ const entrada = panel({ w:3.6, h:4.6, color:C.mag, kicker:'Entrada única · ilu
   body:['«Las licitaciones de Uro arrancan entre esta semana y la primera de enero. Ya pregunté en Compras y te aviso. ¿Me recuerdas qué hicimos la última vez?»',
     {head:'Qué pide', c:C.mag}, 'Recordar el último proyecto y la licitación 2027.', {head:'Área', c:C.mag}, 'Comercial · Licitaciones Uro 2027'] });
 entrada.position.set(A3.x-7.6, A3.y+0.2, A3.z-2.2); entrada.rotation.y = 0.45; scene.add(entrada);
+const ctxP = panel({ w:4.6, h:7, color:C.teal, kicker:'Contexto', title:'', alpha:.14, bodySize:34 });
+ctxP.position.set(A3.x-7.9, A3.y+0.6, A3.z-2.2); ctxP.rotation.y = 0.45; ctxP.visible = false; scene.add(ctxP);
 const head = panel({ w:7, h:1.5, color:C.teal, kicker:'', title:'', alpha:0 });
 const closeX = panel({ w:1.5, h:.7, color:'#ff5a6e', title:'✕ Cerrar', alpha:.35, act:() => closeFicha() }); closeX.position.set(4.4, .1, .02); head.add(closeX);
 // fijar la ficha en el Hub de Dirección (el palacio) como proyecto a la mano
@@ -500,7 +511,7 @@ function buildPins(){
 head.position.set(A3.x+1.6, A3.y+4.9, A3.z-1); scene.add(head);
 const shelfTiles = new THREE.Group(); scene.add(shelfTiles);
 const FR = new THREE.Group(); FR.position.copy(A3); scene.add(FR);
-[stack, ficha, entrada, head, shelfTiles].forEach(o => FR.attach(o));
+[stack, ficha, entrada, ctxP, head, shelfTiles].forEach(o => FR.attach(o));
 const DEF_FICHA = { pos:L.ficha.pos.clone(), tgt:L.ficha.tgt.clone() };
 function placeHere(){
   // abre la ficha holográfica frente a donde estás parado
@@ -524,6 +535,8 @@ function openBook(bk, nav=true){
   });
   redraw(head, { kicker: CONTACTOS[bk.client] || (bk.live ? 'Datos en vivo del Hub' : ''), title: bk.client });
   entrada.visible = bk.id === 'adium_0';
+  ctxP.visible = !!bk.ctx;
+  if (bk.ctx) redraw(ctxP, { kicker: bk.kind === 'Relación' ? 'Plan de contacto' : 'Historia del proyecto', title: bk.ctx.title, body: bk.ctx.body, bodySize:32, alpha:.14 });
   const pts = [];
   planes.forEach((pl, k) => {
     const ar = AREAS[k], it = bk.a[ar.k];
@@ -549,22 +562,53 @@ function openBook(bk, nav=true){
 }
 
 // ---------- datos en vivo del Hub (hub_seguimiento) ----------
+let espejoCorreos = [];
+const fechaCorta = f => { if (!f) return ''; const x = new Date(String(f).slice(0, 10) + 'T12:00:00'); return isNaN(x) ? String(f) : x.toLocaleDateString('es-MX', { day:'numeric', month:'short' }); };
+const fechaLarga = f => { if (!f) return ''; const x = new Date(String(f).slice(0, 10) + 'T12:00:00'); return isNaN(x) ? String(f) : x.toLocaleDateString('es-MX', { weekday:'long', day:'numeric', month:'long' }); };
+function correosDe(d){
+  const m = String(d.correo || '').toLowerCase(), n = norm(String(d.contacto || '')), e = norm(String(d.empresa || ''));
+  return espejoCorreos.filter(c => { const cm = String(c.correo || '').toLowerCase();
+    if (m && cm === m) return true; if (n && norm(String(c.de || '')) === n) return true;
+    if (!d.contacto && e && e.length > 3) { const dom = cm.split('@')[1] || ''; return norm(dom).includes(e.split(' ')[0]) || norm(String(c.de || '')).includes(e); }
+    return false; }).sort((a, b) => String(b.f || '').localeCompare(String(a.f || '')));
+}
 function fromRel(id, d){
   const t = (d.toques || []).slice().sort((a, b) => String(b.f || '').localeCompare(String(a.f || '')));
   const u = t[0], a = {};
   if (u) a.com = [`${u.canal || 'Toque'} · ${u.f || ''}`, [u.que, u.reaccion ? '(' + u.reaccion + ')' : ''].filter(Boolean).join(' ')];
   if (d.idea) a.dir = ['Idea', String(d.idea)];
   if (d.notas) a.pr = ['Notas', String(d.notas).slice(0, 260)];
+  // contexto: qué sigue, línea de toques y últimos correos (del espejo de correo que ya guarda el Hub)
+  const REAC = { pendiente:'esperando respuesta', bien:'respondió bien', neutral:'respondió neutral', nada:'sin respuesta', pidio:'pidió algo' };
+  const mails = correosDe(d).slice(0, 4), body = [];
+  body.push({ head:'Qué sigue', c:C.yel });
+  body.push(d.proximo ? `${fechaLarga(d.proximo)}${d.canal ? ' · por ' + d.canal : ''}${d.cadencia ? ` · cada ${d.cadencia} días` : ''}` : 'Sin próximo toque agendado.');
+  if (d.idea) body.push('Idea: ' + String(d.idea).slice(0, 180));
+  body.push({ head:`Toques (${t.length})`, c:C.mag });
+  if (!t.length) body.push('Todavía no hay toques registrados.');
+  t.slice(0, 6).forEach(x => body.push(`${fechaCorta(x.f)} · ${x.canal || 'Toque'}${x.reaccion ? ' · ' + (REAC[x.reaccion] || x.reaccion) : ''}: ${String(x.asunto ? '«' + x.asunto + '» ' : '') + String(x.que || x.texto || '').slice(0, 110)}`));
+  body.push({ head:`Últimos correos (${mails.length})`, c:C.teal });
+  if (!mails.length) body.push('No hay correos suyos en el espejo de correo del Hub.');
+  mails.forEach(m => body.push(`${fechaCorta(m.f)} · «${String(m.asunto || 'sin asunto').slice(0, 70)}» ${String(m.texto || '').replace(/\s+/g, ' ').slice(0, 120)}`));
+  if (d.notas) { body.push({ head:'Notas', c:'#9fb8c0' }); body.push(String(d.notas).slice(0, 220)); }
   return { id, live:true, kind:'Relación', client:clientOf(d.empresa), title:String(d.contacto || 'Contacto'), when: u?.f || '', sort: u?.f || d.proximo || '',
     status: d.estado === 'activo' ? 'Activo' : (d.estado || 'Relación'), stc: d.estado === 'activo' ? C.mag : C.teal, a,
-    next: d.proximo ? `Próximo toque: ${d.proximo}${d.canal ? ' por ' + d.canal : ''}.` : '' };
+    ctx:{ title:[d.contacto, d.cargo, d.empresa].filter(Boolean).join(' · '), body },
+    next: d.proximo ? `Próximo toque: ${fechaLarga(d.proximo)}${d.canal ? ' por ' + d.canal : ''}.` : '' };
 }
 function fromPry(id, d){
   const h = (d.historial || []).slice().sort((a, b) => String(a.f || '').localeCompare(String(b.f || ''))), a = {};
   h.forEach(x => { const e = ETAPAS[x.etapa]; if (e) a[e[1]] = [`${e[0]} · ${x.f || ''}`, [x.nota, x.desde ? 'Desde ' + x.desde : ''].filter(Boolean).join('. ') || `Pasó a ${e[0].toLowerCase()}.`]; });
   const e = ETAPAS[d.etapa]; if (e && !a[e[1]]) a[e[1]] = [e[0], 'Etapa actual del proyecto.'];
-  const last = h[h.length - 1];
-  return { id, live:true, kind:'Proyecto', client:clientOf(d.cliente), title:String(d.nombre || d.evento || 'Proyecto'), when: last?.f || String(d.anio || ''), sort: last?.f || String(d.anio || ''),
+  const last = h[h.length - 1], body = [];
+  body.push({ head:'Qué sigue', c:C.yel }); body.push(String(d.siguiente || d.nota || 'Sin siguiente paso registrado.').slice(0, 220));
+  body.push({ head:`Historial (${h.length})`, c:C.mag });
+  if (!h.length) body.push('Sin cambios de etapa registrados.');
+  h.slice().reverse().slice(0, 7).forEach(x => { const e = ETAPAS[x.etapa]; body.push(`${fechaCorta(x.f)} · ${e ? e[0] : (x.etapa || '')}${x.nota ? ': ' + String(x.nota).slice(0, 120) : ''}`); });
+  const mails = correosDe({ empresa:d.cliente }).slice(0, 3);
+  if (mails.length){ body.push({ head:'Correos recientes del cliente', c:C.teal }); mails.forEach(m => body.push(`${fechaCorta(m.f)} · ${String(m.de || '').slice(0, 30)} · «${String(m.asunto || '').slice(0, 70)}»`)); }
+  const ctx = { title:[d.nombre || d.evento, d.cliente].filter(Boolean).join(' · '), body };
+  return { id, live:true, kind:'Proyecto', ctx, client:clientOf(d.cliente), title:String(d.nombre || d.evento || 'Proyecto'), when: last?.f || String(d.anio || ''), sort: last?.f || String(d.anio || ''),
     status: e ? e[0] : 'Proyecto', stc: d.etapa === 'cerrado' ? C.teal : d.etapa === 'perdido' ? C.red : C.yel, a,
     next: String(d.siguiente || d.nota || (e ? '' : '')) };
 }
@@ -585,6 +629,7 @@ async function hubLogin(silent){
     await a.authStateReady();
     if (!a.currentUser){ if (silent){ btn.textContent = 'Entrar con tu cuenta del Hub'; return; } await auth.signInWithPopup(a, new auth.GoogleAuthProvider()); }
     fs.onSnapshot(fs.collection(db, 'hub_seguimiento'), qs => {
+      qs.forEach(d => { if (d.id === 'espejo') { try { espejoCorreos = (JSON.parse(d.data().json || '{}').correos) || []; } catch { espejoCorreos = []; } } });
       const out = []; qs.forEach(d => { const v = d.data(); if (d.id.startsWith('rel_') && v.tipo === 'relacion') out.push(fromRel(d.id, v)); else if (d.id.startsWith('pry_') && v.tipo === 'proyecto') out.push(fromPry(d.id, v)); });
       liveBooks = out; liveState = 'on'; buildLibrary(); buildPins(); const nd = qs.size; btn.textContent = `En vivo · ${out.length} fichas de ${nd} documentos · ${a.currentUser?.email || ''}`; btn.disabled = true;
     }, err => { btn.disabled = false; btn.textContent = 'Sin acceso al Hub (' + (a.currentUser?.email || '') + ' · ' + err.code + ')'; console.error('hub_seguimiento', err); });
