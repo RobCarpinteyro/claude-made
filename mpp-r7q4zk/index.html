@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="mpp-version" content="2026-12-18 cochera">
+<meta name="mpp-version" content="2026-12-18 taller">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Mind Polar Palace</title>
@@ -17,6 +17,13 @@ canvas{display:block;touch-action:none}
 #crumbs span.now{color:#E8E038;padding:6px 2px}
 #login,#back{pointer-events:auto;min-height:44px;padding:0 16px;border-radius:12px;border:1.5px solid #51C4CA;background:rgba(7,23,34,.6);color:#EAF6F8;font:700 15px Manrope,sans-serif;cursor:pointer;display:none}
 #login{display:block}
+#taller{position:fixed;left:14px;top:84px;width:228px;display:none;flex-direction:column;gap:8px;padding:12px;border-radius:16px;background:rgba(7,23,34,.85);border:1.5px solid rgba(255,166,43,.6);color:#EAF6F8;font:600 13px Manrope,sans-serif;z-index:5}
+#taller h4{margin:2px 0 0;font:800 12px Manrope;color:#FFA62B;letter-spacing:.04em;text-transform:uppercase}
+#taller .row{display:flex;flex-wrap:wrap;gap:6px}
+#taller button{flex:1 1 auto;padding:6px 8px;border-radius:9px;border:1.5px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#EAF6F8;font:700 12px Manrope;cursor:pointer}
+#taller button.on{border-color:#FFA62B;background:rgba(255,166,43,.25)}
+#taller .sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+#taller .tot{font:600 12px Manrope;color:#9fb8c0}
 #nav{position:fixed;left:50%;bottom:72px;transform:translateX(-50%);display:flex;gap:8px;padding:6px;border-radius:16px;background:rgba(7,23,34,.75);border:1.5px solid rgba(81,196,202,.5)}
 #nav button{min-height:44px;padding:0 18px;border-radius:12px;border:0;background:transparent;color:#EAF6F8;font:800 15px Manrope,sans-serif;cursor:pointer}
 #nav button[aria-current]{background:#51C4CA;color:#071722}
@@ -39,7 +46,8 @@ button:focus-visible{outline:2px solid #E8E038;outline-offset:2px}
 <div id="load">Preparando el palacio</div>
 </div>
 <div id="hud"><div id="crumbs"></div><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end"><button id="login">Entrar con tu cuenta del Hub</button><button id="back">Volver</button></div></div>
-<nav id="nav"><button data-l="palace">Palacio</button><button data-l="biblioteca">Biblioteca</button><button data-l="boveda">Bóveda</button><button data-l="laboratorio">Laboratorio</button><button data-l="premios">Premios</button><button data-l="estudio">Estudio</button><button data-l="cochera">Cochera</button><button data-l="ficha">Ficha abierta</button></nav>
+<div id="taller"><h4>Material</h4><div class="row" id="tMat"></div><h4>Pieza</h4><div class="row" id="tForma"></div><h4>Pieza elegida</h4><div class="row"><button id="tRot">Girar (R)</button><button id="tDup">Duplicar (D)</button><button id="tDel">Borrar (Supr)</button></div><h4>Proyecto</h4><div class="row"><button id="tCsv">Exportar CSV</button><button id="tClr">Empezar de cero</button></div><div class="tot" id="tTot"></div></div>
+<nav id="nav"><button data-l="palace">Palacio</button><button data-l="biblioteca">Biblioteca</button><button data-l="boveda">Bóveda</button><button data-l="laboratorio">Laboratorio</button><button data-l="premios">Premios</button><button data-l="estudio">Estudio</button><button data-l="cochera">Cochera</button><button data-l="taller">Taller</button><button data-l="ficha">Ficha abierta</button></nav>
 <div id="hint"></div>
 <div id="toast"></div>
 <div id="tag">Prototipo · historial de Adium tomado del proyecto; con tu cuenta del Hub se suman las fichas en vivo</div>
@@ -272,9 +280,10 @@ const L = {
   premios:{ pos:new THREE.Vector3(0,-7.9,39.5), tgt:new THREE.Vector3(0,-8.1,33), crumbs:['Mind Polar Palace','Sala de Premios'], hint:'Reconocimientos: 28 Women\u2019s Health arriba y Aspid abajo. Toca un libro para abrirlo.', up:'palace' },
   estudio:{ pos:new THREE.Vector3(-21.4,-7.4,21.4), tgt:new THREE.Vector3(-28.5,-7.0,28.5), crumbs:['Mind Polar Palace','Estudio de Polar'], hint:'Lo que hace Polar por su propia marca: el video de hibernación, las historias de Polo, posts y PR. Toca la pantalla para el video completo.', up:'palace' },
   cochera:{ pos:new THREE.Vector3(21.4,-7.2,21.4), tgt:new THREE.Vector3(28.2,-7.6,28.2), crumbs:['Mind Polar Palace','La Cochera'], hint:'El trineo lleva los entregables que mandaste con Trineo: quién los abrió, cuánto los leyó y si bajaron el PDF. Solo lectura. Toca uno para abrir su panel de Seguimiento.', up:'palace' },
+  taller:{ pos:new THREE.Vector3(-20,-4.6,-20), tgt:new THREE.Vector3(-26.5,-9.2,-26.5), crumbs:['Mind Polar Palace','El Taller'], hint:'Elige material y pieza en el panel de la izquierda y haz clic en el piso o sobre otra pieza para ponerla. Mayús + clic selecciona una pieza. R gira, D duplica, Supr borra. Medidas en metros.', up:'palace' },
   ficha:{ pos:new THREE.Vector3(-3,-10.6,-47.5), tgt:new THREE.Vector3(1.8,-16,-64), crumbs:['Mind Polar Palace','Seguimientos comerciales','Ficha'], hint:'Cada plano es un área. El haz une lo que tocó la ficha. Abajo, las demás fichas del mismo cliente.', up:'biblioteca' }
 };
-const FLOOR = { palace:-1.6, biblioteca:-9.5, boveda:-9.5, laboratorio:-9.5, premios:-9.5, estudio:-9.5, cochera:-9.5, ficha:-17.8 };
+const FLOOR = { palace:-1.6, biblioteca:-9.5, boveda:-9.5, laboratorio:-9.5, premios:-9.5, estudio:-9.5, cochera:-9.5, taller:-9.5, ficha:-17.8 };
 const bobbers = [];
 
 // Nivel 1: el palacio
@@ -301,7 +310,8 @@ const VILLA = {
   laboratorio:{ c:new THREE.Vector3(36, -9.5, -4), R:11 },
   premios:{ c:new THREE.Vector3(0, -9.5, 36), R:11 },
   estudio:{ c:new THREE.Vector3(-26, -9.5, 26), R:11 },
-  cochera:{ c:new THREE.Vector3(26, -9.5, 26), R:11 }
+  cochera:{ c:new THREE.Vector3(26, -9.5, 26), R:11 },
+  taller:{ c:new THREE.Vector3(-26, -9.5, -26), R:11 }
 };
 const doorTo = (from, to) => Math.atan2(to.x - from.x, to.z - from.z);
 const FROST = (() => {
@@ -334,12 +344,12 @@ function igloo(c, R, doors, rings = 12, seg = 2){
 }
 {
   const V = VILLA;
-  igloo(V.palace.c, V.palace.R, [doorTo(V.palace.c, V.biblioteca.c), doorTo(V.palace.c, V.boveda.c), doorTo(V.palace.c, V.laboratorio.c), doorTo(V.palace.c, V.premios.c), doorTo(V.palace.c, V.estudio.c), doorTo(V.palace.c, V.cochera.c)], 12, 2);
-  ['biblioteca','boveda','laboratorio','premios','estudio','cochera'].forEach(k => igloo(V[k].c, V[k].R, [doorTo(V[k].c, V.palace.c)], 9, 1));
+  igloo(V.palace.c, V.palace.R, [doorTo(V.palace.c, V.biblioteca.c), doorTo(V.palace.c, V.boveda.c), doorTo(V.palace.c, V.laboratorio.c), doorTo(V.palace.c, V.premios.c), doorTo(V.palace.c, V.estudio.c), doorTo(V.palace.c, V.cochera.c), doorTo(V.palace.c, V.taller.c)], 12, 2);
+  ['biblioteca','boveda','laboratorio','premios','estudio','cochera','taller'].forEach(k => igloo(V[k].c, V[k].R, [doorTo(V[k].c, V.palace.c)], 9, 1));
   // caminos: escalones de hielo con luz guía, de la puerta del palacio a la de cada iglú
   const step = new THREE.MeshStandardMaterial({ color:0xa9d9e4, roughness:.25, metalness:.1, emissive:0x51C4CA, emissiveIntensity:.08, normalMap:NG });
-  const COL = { biblioteca:C.mag, boveda:C.yel, laboratorio:C.vio, premios:'#E5B53A', estudio:'#F9258D', cochera:'#2F7DE1' };
-  ['biblioteca','boveda','laboratorio','premios','estudio','cochera'].forEach(k => {
+  const COL = { biblioteca:C.mag, boveda:C.yel, laboratorio:C.vio, premios:'#E5B53A', estudio:'#F9258D', cochera:'#2F7DE1', taller:'#FFA62B' };
+  ['biblioteca','boveda','laboratorio','premios','estudio','cochera','taller'].forEach(k => {
     const a = V.palace.c, b = V[k].c, d1 = doorTo(a, b), d2 = doorTo(b, a);
     const p0 = a.clone().add(new THREE.Vector3(Math.sin(d1), 0, Math.cos(d1)).multiplyScalar(V.palace.R + 4.2));
     const p2 = b.clone().add(new THREE.Vector3(Math.sin(d2), 0, Math.cos(d2)).multiplyScalar(V[k].R + 4.2));
@@ -1235,6 +1245,64 @@ async function trineoLive(force){
     trnSubs = Object.keys(TRN.docs).length > 0; buildCochera();
   } catch (e) { console.warn('trineo live', e); }
 }
+// ---------- El Taller: construcción por bloques con medidas reales (fase 1, en la computadora) ----------
+// Estilo propio de Polar: materiales de producción de eventos (hielo, madera, metal, tela, acrílico, LED), piezas a escala real.
+{ const T = VILLA.taller.c, MAT = {
+    'Hielo':   { c:'#bfe9f0', m:() => new THREE.MeshPhysicalMaterial({ color:0xbfe9f0, roughness:.08, transmission:.6, thickness:.4, transparent:true, opacity:.75 }) },
+    'Madera':  { c:'#b07a48', m:() => new THREE.MeshStandardMaterial({ color:0xb07a48, roughness:.7 }) },
+    'Metal':   { c:'#c9d2d8', m:() => new THREE.MeshStandardMaterial({ color:0xc9d2d8, roughness:.25, metalness:.9 }) },
+    'Tela magenta': { c:'#ED1A8E', m:() => new THREE.MeshStandardMaterial({ color:0xED1A8E, roughness:.9 }) },
+    'Acrílico turquesa': { c:'#51C4CA', m:() => new THREE.MeshPhysicalMaterial({ color:0x51C4CA, roughness:.1, clearcoat:1, transparent:true, opacity:.8 }) },
+    'LED':     { c:'#FFFFFF', m:() => new THREE.MeshStandardMaterial({ color:0xffffff, emissive:0xbfefff, emissiveIntensity:1.4 }) } };
+  const FORMA = { 'Cubo 1 m':[1, 1, 1], 'Cubo 0.5 m':[.5, .5, .5], 'Panel 2×1 m':[2, 1, .1], 'Muro 2×2.4 m':[2, 2.4, .1], 'Viga 2 m':[2, .2, .2], 'Columna 2.4 m':[.3, 2.4, .3], 'Tarima 2×1 m':[2, .3, 1] };
+  const mats = Object.fromEntries(Object.entries(MAT).map(([k, v]) => [k, v.m()]));
+  const G = new THREE.Group(); G.position.set(T.x, T.y, T.z); scene.add(G);
+  const grid = new THREE.GridHelper(14, 56, 0xFFA62B, 0x3a4a52); grid.position.y = .012; grid.material.transparent = true; grid.material.opacity = .45; G.add(grid);
+  const base = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), new THREE.MeshBasicMaterial({ visible:false })); base.rotation.x = -Math.PI / 2; G.add(base);
+  const tt = panel({ w:4.6, h:1.2, color:'#FFA62B', kicker:'Construcción por bloques · medidas en metros', title:'El Taller', alpha:.18 }); tt.position.set(T.x, T.y + 6.2, T.z); tt.lookAt(L.taller.pos.x, T.y + 6.2, L.taller.pos.z); scene.add(tt);
+  const st = { mat:'Madera', forma:'Cubo 1 m', sel:null, items:LS('mpp_taller', []) };
+  const meshes = new Map(); const ghost = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color:0xFFA62B, transparent:true, opacity:.3, depthWrite:false })); ghost.visible = false; G.add(ghost);
+  const selBox = new THREE.BoxHelper(undefined, 0xFFA62B); selBox.visible = false; scene.add(selBox);
+  const dims = it => { const d = FORMA[it.f]; return it.r % 2 ? [d[2], d[1], d[0]] : d; };
+  const save = () => { labSet('mpp_taller', st.items); tot(); };
+  function meshFor(it){ const d = FORMA[it.f], m = new THREE.Mesh(new THREE.BoxGeometry(...d), mats[it.m]); m.position.set(it.x, it.y, it.z); m.rotation.y = it.r * Math.PI / 2; m.userData.it = it; return m; }
+  function rebuild(){ meshes.forEach(m => G.remove(m)); meshes.clear(); st.items.forEach(it => { const m = meshFor(it); G.add(m); meshes.set(it, m); }); select(st.sel && st.items.includes(st.sel) ? st.sel : null); tot(); }
+  function select(it){ st.sel = it; if (it){ selBox.setFromObject(meshes.get(it)); selBox.visible = true; } else selBox.visible = false; }
+  const snap = (v, g = .25) => Math.round(v / g) * g;
+  function placeAt(p, n, ref){ const it = { m:st.mat, f:st.forma, r:0 }; const [w, h, dd] = dims(it);
+    let x = snap(p.x), z = snap(p.z), y = h / 2;
+    if (ref){ const [rw, rh, rd] = dims(ref); if (n.y > .5) y = ref.y + rh / 2 + h / 2; else { y = snap(ref.y - rh / 2 + h / 2, .05); if (Math.abs(n.x) > .5) x = ref.x + Math.sign(n.x) * (rw / 2 + w / 2); else z = ref.z + Math.sign(n.z) * (rd / 2 + dd / 2); } }
+    return Object.assign(it, { x, y, z }); }
+  function hit(e){ ptr.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ptr, camera);
+    const h = ray.intersectObjects([...meshes.values(), base], false)[0]; if (!h) return null;
+    const lp = G.worldToLocal(h.point.clone()), it = h.object.userData.it || null, n = h.face ? h.face.normal.clone().applyQuaternion(h.object.quaternion) : new THREE.Vector3(0, 1, 0);
+    if (Math.abs(lp.x) > 7 || Math.abs(lp.z) > 7) return null; return { lp, it, n }; }
+  let dn = null;
+  renderer.domElement.addEventListener('pointerdown', e => { if (level === 'taller') dn = [e.clientX, e.clientY]; });
+  renderer.domElement.addEventListener('pointermove', e => { if (level !== 'taller' || renderer.xr.isPresenting){ ghost.visible = false; return; } const h = hit(e); if (!h){ ghost.visible = false; return; }
+    const it = placeAt(h.lp, h.n, h.it), [w, hh, d] = dims(it); ghost.scale.set(w, hh, d); ghost.position.set(it.x, it.y, it.z); ghost.visible = !e.shiftKey; });
+  renderer.domElement.addEventListener('pointerup', e => { if (level !== 'taller' || !dn) return; const moved = Math.hypot(e.clientX - dn[0], e.clientY - dn[1]); dn = null; if (moved > 6 || e.button !== 0) return;
+    const h = hit(e); if (!h) return;
+    if (e.shiftKey){ select(h.it); return; }
+    const it = placeAt(h.lp, h.n, h.it); st.items.push(it); const m = meshFor(it); G.add(m); meshes.set(it, m); select(it); save(); });
+  const act = { rot(){ const it = st.sel; if (!it) return toast('Primero elige una pieza con Mayús + clic'); it.r = (it.r + 1) % 4; const m = meshes.get(it); m.rotation.y = it.r * Math.PI / 2; select(it); save(); },
+    dup(){ const it = st.sel; if (!it) return toast('Primero elige una pieza con Mayús + clic'); const [w] = dims(it); const c = { ...it, x:it.x + w }; st.items.push(c); const m = meshFor(c); G.add(m); meshes.set(c, m); select(c); save(); },
+    del(){ const it = st.sel; if (!it) return toast('Primero elige una pieza con Mayús + clic'); G.remove(meshes.get(it)); meshes.delete(it); st.items.splice(st.items.indexOf(it), 1); select(null); save(); } };
+  addEventListener('keydown', e => { if (level !== 'taller' || /INPUT|TEXTAREA/.test(document.activeElement?.tagName || '')) return; const k = e.key.toLowerCase();
+    if (k === 'r') act.rot(); else if (k === 'd') act.dup(); else if (k === 'delete' || k === 'backspace') act.del(); });
+  function tot(){ const n = st.items.length, vol = st.items.reduce((s, it) => s + FORMA[it.f].reduce((a, b) => a * b, 1), 0);
+    document.getElementById('tTot').textContent = n ? `${n} pieza${n === 1 ? '' : 's'} · ${vol.toFixed(2)} m³ de material` : 'Aún no hay piezas.'; }
+  const mk = (id, obj, key, sw) => { const el = document.getElementById(id); Object.keys(obj).forEach(k => { const b = document.createElement('button'); b.innerHTML = (sw ? `<span class="sw" style="background:${obj[k].c}"></span>` : '') + k; b.onclick = () => { st[key] = k; [...el.children].forEach(x => x.classList.toggle('on', x === b)); }; if (st[key] === k) b.classList.add('on'); el.append(b); }); };
+  mk('tMat', MAT, 'mat', true); mk('tForma', FORMA, 'forma', false);
+  document.getElementById('tRot').onclick = act.rot; document.getElementById('tDup').onclick = act.dup; document.getElementById('tDel').onclick = act.del;
+  document.getElementById('tClr').onclick = () => { if (!st.items.length) return; if (!confirm('¿Quitar todas las piezas del taller?')) return; st.items = []; rebuild(); save(); };
+  document.getElementById('tCsv').onclick = () => { const head = ['Pieza', 'Material', 'Ancho (m)', 'Alto (m)', 'Fondo (m)', 'X (m)', 'Y (m)', 'Z (m)', 'Giro (°)'];
+    const rows = st.items.map(it => { const [w, h, d] = dims(it); return [it.f, it.m, w, h, d, it.x.toFixed(2), (it.y - h / 2).toFixed(2), it.z.toFixed(2), it.r * 90]; });
+    const res = {}; st.items.forEach(it => { const k = it.f + ' · ' + it.m; res[k] = (res[k] || 0) + 1; });
+    const csv = '\ufeff' + [head, ...rows, [], ['Resumen'], ['Pieza · material', 'Cantidad'], ...Object.entries(res)].map(l => l.map(x => `"${String(x).replace(/"/g, '""')}"`).join(',')).join('\r\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type:'text/csv' })); a.download = 'taller-polar.csv'; a.click(); };
+  setInterval(() => { const on = level === 'taller' && !renderer.xr.isPresenting; document.getElementById('taller').style.display = on ? 'flex' : 'none'; if (!on) ghost.visible = false; }, 400);
+  rebuild(); }
 // pizarrón
 const BW = arcLen(WALL.board), BH = WALL.y1 - WALL.y0, bcv = document.createElement('canvas'); bcv.width = 4096; bcv.height = Math.round(4096 * BH / BW);
 const bx = bcv.getContext('2d'); function boardBg(){ bx.fillStyle = '#07141b'; bx.fillRect(0, 0, bcv.width, bcv.height); bx.strokeStyle = 'rgba(0,201,183,.08)'; bx.lineWidth = 2; for (let x = 0; x < bcv.width; x += 64){ bx.beginPath(); bx.moveTo(x, 0); bx.lineTo(x, bcv.height); bx.stroke(); } for (let y = 0; y < bcv.height; y += 64){ bx.beginPath(); bx.moveTo(0, y); bx.lineTo(bcv.width, y); bx.stroke(); } }
@@ -1482,7 +1550,7 @@ const tmp = new THREE.Matrix4();
 const ctls = [];
 // menú de muñeca: aparece en el control izquierdo cuando lo volteas a ver
 const wrist = new THREE.Group(); wrist.position.set(0, 0.06, -0.02); wrist.rotation.x = -Math.PI/2.6;
-[['Girar a la izquierda', '#9fb8c0', () => turnHead(Math.PI/6)], ['Girar a la derecha', '#9fb8c0', () => turnHead(-Math.PI/6)], ['Guardar todas las fichas', '#E8E038', () => storeAll()], ['Palacio', C.teal, () => go('palace')], ['Biblioteca', C.mag, () => go('biblioteca')], ['Bóveda', C.yel, () => go('boveda')], ['Laboratorio', C.vio, () => go('laboratorio')], ['Premios', '#E5B53A', () => go('premios')], ['Estudio de Polar', '#F9258D', () => go('estudio')], ['Cochera · Trineo', '#2F7DE1', () => go('cochera')], ['Ficha de Adium', C.yel, () => openBook(curated[0])], ['Regresar / cerrar ficha', '#9fb8c0', () => goUp()]].forEach(([t, c, act], i) => {
+[['Girar a la izquierda', '#9fb8c0', () => turnHead(Math.PI/6)], ['Girar a la derecha', '#9fb8c0', () => turnHead(-Math.PI/6)], ['Guardar todas las fichas', '#E8E038', () => storeAll()], ['Palacio', C.teal, () => go('palace')], ['Biblioteca', C.mag, () => go('biblioteca')], ['Bóveda', C.yel, () => go('boveda')], ['Laboratorio', C.vio, () => go('laboratorio')], ['Premios', '#E5B53A', () => go('premios')], ['Estudio de Polar', '#F9258D', () => go('estudio')], ['Cochera · Trineo', '#2F7DE1', () => go('cochera')], ['Taller', '#FFA62B', () => go('taller')], ['Ficha de Adium', C.yel, () => openBook(curated[0])], ['Regresar / cerrar ficha', '#9fb8c0', () => goUp()]].forEach(([t, c, act], i) => {
   const p = panel({ w:0.16, h:0.045, px:2400, color:c, title:t, alpha:.35, act }); p.position.set(0, 0.125 - i*0.05, 0); wrist.add(p);
 });
 
