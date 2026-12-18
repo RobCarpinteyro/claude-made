@@ -263,7 +263,7 @@ function redraw(m, patch){ Object.assign(m.userData.opts, patch); m.material.map
 const L = {
   palace:{ pos:new THREE.Vector3(0,3.4,11.5), tgt:new THREE.Vector3(0,1.4,0), crumbs:['Mind Polar Palace'], hint:'Arrastra para girar. Toca «Seguimientos comerciales» para bajar a la biblioteca de clientes.' },
   biblioteca:{ pos:new THREE.Vector3(0,-7.9,-31.4), tgt:new THREE.Vector3(0,-7.95,-32.4), crumbs:['Mind Polar Palace','Seguimientos comerciales'], hint:'Cada estante es un cliente y cada libro una ficha, del más reciente al más viejo. Toca un libro para abrirlo.', up:'palace' },
-  boveda:{ pos:new THREE.Vector3(-31,-6.2,-1.5), tgt:new THREE.Vector3(-42,-6.8,-7), crumbs:['Mind Polar Palace','La Bóveda'], hint:'Administración y finanzas. Sala en diseño: aquí vivirán facturas, flujo y paquetes.', up:'palace' },
+  boveda:{ pos:new THREE.Vector3(-31,-6.2,-1.5), tgt:new THREE.Vector3(-42,-6.8,-7), crumbs:['Mind Polar Palace','La Bóveda'], hint:'Administración y finanzas en vivo del Hub: banco y flujo, conciliación, lo que te deben, lo que debes y los paquetes del Despacho. Solo lectura.', up:'palace' },
   laboratorio:{ pos:new THREE.Vector3(29,-7.2,-4), tgt:new THREE.Vector3(38,-6.6,-4), crumbs:['Mind Polar Palace','El Laboratorio'], hint:'Dibuja en el pizarrón arrastrando el mouse (en el visor, con el gatillo o el pellizco). Toca un marco para poner un póster o pega una imagen con Ctrl+V. «+ Nota» pega una nota en el corcho.', up:'palace' },
   premios:{ pos:new THREE.Vector3(0,-7.9,39.5), tgt:new THREE.Vector3(0,-8.1,33), crumbs:['Mind Polar Palace','Sala de Premios'], hint:'Reconocimientos: 28 Women\u2019s Health arriba y Aspid abajo. Toca un libro para abrirlo.', up:'palace' },
   ficha:{ pos:new THREE.Vector3(-3,-10.6,-47.5), tgt:new THREE.Vector3(1.8,-16,-64), crumbs:['Mind Polar Palace','Seguimientos comerciales','Ficha'], hint:'Cada plano es un área. El haz une lo que tocó la ficha. Abajo, las demás fichas del mismo cliente.', up:'biblioteca' }
@@ -347,6 +347,7 @@ function igloo(c, R, doors, rings = 12, seg = 2){
 floor(-9.5, 36, 9.5, 0xE5B53A, 0);
 // salas nuevas (en diseño): la bóveda y el laboratorio
 const spinners = [];
+const BVP = [];
 {
   const V = VILLA, gold = metal('#E8E038', .12);
   // bóveda: puerta de bóveda de banco al fondo y paredes de cajas de seguridad
@@ -364,7 +365,12 @@ const spinners = [];
     [-1, 1].forEach(sd => { for (let r = 0; r < 6; r++) for (let q = 0; q < 10; q++){ const a = back + sd * (0.62 + q * 0.085), rr = 8.2; o3.position.set(c.x + Math.sin(a) * rr, c.y + .5 + r * .62, c.z + Math.cos(a) * rr); o3.lookAt(c.x, o3.position.y, c.z); o3.updateMatrix(); box.setMatrixAt(n++, o3.matrix); } });
     scene.add(box);
     const t = panel({ w:5.4, h:1.5, color:C.yel, kicker:'Administración y finanzas', title:'La Bóveda', alpha:.18 }); t.position.set(c.x, c.y + 6.8, c.z); t.lookAt(V.palace.c.x, c.y + 6.8, V.palace.c.z); scene.add(t);
-    const s = panel({ w:4.2, h:1.2, color:C.yel, kicker:'En diseño', title:'Aquí vivirán facturas, flujo y paquetes', alpha:.12 }); s.position.set(c.x - 2.5, c.y + 1.4, c.z + 3); s.lookAt(V.palace.c.x, c.y + 1.4, V.palace.c.z); scene.add(s); }
+    // hologramas de la bóveda: se llenan en vivo del Hub después de entrar (nada de dinero vive en la página)
+    const lv = L.boveda, eye = lv.pos.clone().lerp(lv.tgt, .3), fwd = lv.tgt.clone().sub(lv.pos).setY(0).normalize(), a0 = Math.atan2(fwd.x, fwd.z);
+    [1.12, 0.58, -0.58, -1.12].forEach((da, i) => { const a = a0 + da, p = panel({ w:2.5, h:3.1, color:[C.teal, C.yel, '#7BE08A', C.mag][i], kicker:'La Bóveda', title:'Cerrada', body:'Entra con tu cuenta del Hub para abrirla.', alpha:.16, bodySize:30, act:() => bovedaToque(i) });
+      p.position.set(eye.x + Math.sin(a) * 5, c.y + 2.7, eye.z + Math.cos(a) * 5); p.lookAt(eye.x, c.y + 2.5, eye.z); scene.add(p); BVP.push(p); });
+    { const p = panel({ w:3.4, h:1.05, color:C.yel, kicker:'Paquetes del Despacho', title:'Cerrada', alpha:.16, act:() => bovedaToque(4) });
+      p.position.set(eye.x + Math.sin(a0) * 4.4, c.y + .95, eye.z + Math.cos(a0) * 4.4); p.lookAt(eye.x, c.y + 1.6, eye.z); scene.add(p); BVP.push(p); } }
   // laboratorio: mesa de trabajo y piezas creativas flotando
   { const c = V.laboratorio.c;
     floor(c.y, c.z, 9.5, 0x8C5CF5, c.x);
@@ -441,8 +447,11 @@ const BASE_CLIENTES = [
   { name:'Canacintra', c:'#8E9AA3', keys:['canacintra'] },
   { name:'Alpharma', c:C.green, keys:['alpharma','losil','psicofarma'] },
   { name:'28 Women\u2019s Health', c:C.vio, keys:['28 women','twentyeight','28wh'] },
-  { name:'Isuzu', c:'#C8102E', keys:['isuzu'] }
+  { name:'Isuzu', c:'#C8102E', keys:['isuzu'] },
+  { name:'Otros clientes', c:'#8E9AA3', keys:[] }
 ];
+// Roberto (18 dic): Alpharma, Ferrer y Canacintra van juntos en un solo librero (solo en el palacio)
+const A_OTROS = new Set(['Alpharma', 'Ferrer', 'Canacintra']);
 const PALETA = [C.blue, C.yel, C.red, C.teal, C.mag];
 const ETAPAS = { pitch:['Pitch','cre'], cotizacion:['Cotización','fin'], propuesta:['Propuesta enviada','com'], go:['Go extraoficial','dir'], aprobado:['Aprobado · OC','prod'], cerrado:['Cerrado','fin'], perdido:['No se dio','dir'] };
 const curated = ADIUM.map((p, i) => ({ ...p, title:p.name, id:'adium_' + i, client:'Adium', kind:'Proyecto', ord:i })).concat(ISUZU.map((p, i) => ({ ...p, title:p.name, id:'isuzu_' + i, client:'Isuzu', kind:p.kind || 'Proyecto', ord:i })));
@@ -472,8 +481,9 @@ function clientOf(name){
 }
 function booksByClient(){
   const all = [...curated, ...liveBooks].filter(b => !enPremios(b)), map = new Map();
-  BASE_CLIENTES.filter(c => c.name !== PREM28).forEach(c => map.set(c.name, []));
-  all.forEach(b => { if (!map.has(b.client)) map.set(b.client, []); map.get(b.client).push(b); });
+  BASE_CLIENTES.filter(c => c.name !== PREM28 && !A_OTROS.has(c.name)).forEach(c => map.set(c.name, []));
+  all.forEach(b => { const k = A_OTROS.has(b.client) ? 'Otros clientes' : b.client; if (!map.has(k)) map.set(k, []); map.get(k).push(b); });
+  if (!map.get('Otros clientes').length) map.delete('Otros clientes');
   for (const [k, arr] of map) arr.sort((a, b) => String(b.sort || '').localeCompare(String(a.sort || '')) || (a.ord ?? 0) - (b.ord ?? 0));
   return [...map.entries()].slice(0, 12);
 }
@@ -771,13 +781,72 @@ async function hubLogin(silent){
     fs.onSnapshot(fs.collection(db, 'hub_seguimiento'), qs => {
       qs.forEach(d => { if (d.id === 'espejo') { try { espejoCorreos = (JSON.parse(d.data().json || '{}').correos) || []; } catch { espejoCorreos = []; } } });
       const out = []; qs.forEach(d => { const v = d.data(); if (d.id.startsWith('rel_') && v.tipo === 'relacion') out.push(fromRel(d.id, v)); else if (d.id.startsWith('pry_') && v.tipo === 'proyecto') out.push(fromPry(d.id, v)); });
-      liveBooks = out; liveState = 'on'; buildLibrary(); buildPins(); const nd = qs.size; btn.textContent = `En vivo · ${out.length} fichas de ${nd} documentos · ${a.currentUser?.email || ''}`; btn.disabled = true;
+      liveBooks = out; liveState = 'on'; bovedaLive(); buildLibrary(); buildPins(); const nd = qs.size; btn.textContent = `En vivo · ${out.length} fichas de ${nd} documentos · ${a.currentUser?.email || ''}`; btn.disabled = true;
     }, err => { btn.disabled = false; btn.textContent = 'Sin acceso al Hub (' + (a.currentUser?.email || '') + ' · ' + err.code + ')'; console.error('hub_seguimiento', err); });
   } catch (e) {
     btn.textContent = 'No entró: ' + (e.code || e.message); console.error('login', e);
   }
 }
 document.getElementById('login').onclick = () => hubLogin(false);
+// ---------- Bóveda en vivo: lee el Hub con tu sesión (reglas actuales, solo lectura) ----------
+const BV = { on:false, estado:null, mes:null, kpi:null, mesNombre:'', ingresos:null, meta:null, movs:null, err:'' , unMes:null };
+const pesos = n => '$' + Math.round(+n || 0).toLocaleString('es-MX');
+const isoHoy = () => new Date(Date.now() - 6*3600e3).toISOString().slice(0,10);
+function bovedaLive(){
+  if (BV.on || !fbMods) return; BV.on = true;
+  const { fs, db } = fbMods, err = n => e => { BV.err = n + ': ' + (e.code || e.message); console.error(n, e); pintaBoveda(); };
+  fs.onSnapshot(fs.doc(db, 'hub_estado', 'actual'), s => {
+    BV.estado = s.data() || {};
+    const p = (BV.estado.meses || []).slice().sort().pop();
+    if (p && p !== BV.mes){ BV.mes = p; if (BV.unMes) BV.unMes();
+      BV.unMes = fs.onSnapshot(fs.doc(db, 'hub_meses', p), s2 => { const d = s2.data() || {}; BV.kpi = d.kpi || null; BV.mesNombre = d.nombre || p; pintaBoveda(); }, err('hub_meses')); }
+    pintaBoveda(); }, err('hub_estado'));
+  fs.onSnapshot(fs.doc(db, 'hub_ingresos', 'actual'), s => { BV.ingresos = s.data() || null; pintaBoveda(); }, err('hub_ingresos'));
+  fs.onSnapshot(fs.doc(db, 'hub_datos', 'meta'), async s => {
+    if (!s.exists()) return; const meta = s.data();
+    try { const qs = await fs.getDocs(fs.collection(db, 'hub_datos')), docs = {}; qs.forEach(d => docs[d.id] = d.data());
+      const m = []; for (let i = 0; i < (meta.docs_movs || 0); i++) m.push(...((docs['movs_' + i] || {}).filas || []));
+      BV.meta = meta; BV.movs = m; pintaBoveda(); } catch (e) { err('hub_datos')(e); } }, err('hub_datos'));
+}
+function bvSaldo(){
+  if (!BV.meta || !BV.movs) return null;
+  const sal = ((BV.meta.saldos || {}).BBVA || []).slice(-1)[0]; if (!sal) return null;
+  const des = BV.movs.filter(m => m.fu === 'BBVA' && m.d > sal.hasta);
+  return { hoy: sal.saldo_final + des.reduce((t, m) => t + (+m.ab || 0), 0) - des.reduce((t, m) => t + (+m.ca || 0), 0), hasta: sal.hasta, ult: des.map(m => m.d).sort().pop() || sal.hasta };
+}
+function pintaBoveda(){
+  if (!BVP.length) return;
+  const k = BV.kpi, pc = (BV.ingresos?.por_cobrar || []).slice().sort((a, b) => String(a.esperado).localeCompare(String(b.esperado))), hoy = isoHoy();
+  const cargando = { title:'Abriendo…', body: BV.err ? 'Sin acceso a ' + BV.err : 'Leyendo el Hub.', kpi:null };
+  // 0 · banco y flujo
+  const sb = bvSaldo();
+  if (sb){ const sem = []; const lun = new Date(hoy + 'T12:00:00'); lun.setDate(lun.getDate() - ((lun.getDay() + 6) % 7));
+    for (let i = 0; i < 4; i++){ const d = new Date(lun); d.setDate(d.getDate() + i*7); const h = new Date(d); h.setDate(h.getDate() + 6); const di = d.toISOString().slice(0,10), hi = h.toISOString().slice(0,10);
+      const en = pc.filter(x => x.esperado >= di && x.esperado <= hi); sem.push(`${i ? 'Semana del ' + fechaCorta(di) : 'Esta semana'}: ${en.length ? 'entran ' + pesos(en.reduce((t, x) => t + (+x.total || 0), 0)) + ' (' + en.length + ')' : 'sin cobros esperados'}`); }
+    redraw(BVP[0], { kicker:'Banco BBVA · flujo', title:'', kpi:[pesos(sb.hoy), `saldo estimado con movimientos al ${fechaCorta(sb.ult)}`], body:[{ head:'Cobros esperados' }, ...sem], bodySize:27 });
+  } else redraw(BVP[0], { kicker:'Banco BBVA · flujo', ...cargando });
+  // 1 · conciliación
+  if (k){ const pct = k.req_n ? Math.round(k.ok_n / k.req_n * 100) : 100;
+    redraw(BVP[1], { kicker:'Conciliación · ' + BV.mesNombre, title:'', kpi:[pct + '%', `${k.ok_n} de ${k.req_n} pagos con factura`], body:[`Por revisar: ${k.rev_n || 0} (${pesos(k.rev_monto)})`, `Sin factura: ${k.sin_n || 0} (${pesos(k.sin_monto)})`, `IVA acreditable: ${pesos(k.iva)}`, `Cobros del mes: ${k.cobros_n || 0} · ${pesos(k.cobros_monto)}`], bodySize:27 });
+  } else redraw(BVP[1], { kicker:'Conciliación', ...cargando });
+  // 2 · te deben
+  if (BV.ingresos){ const tot = pc.reduce((t, x) => t + (+x.total || 0), 0);
+    redraw(BVP[2], { kicker:'Te deben', title:'', kpi:[pesos(tot), `${pc.length} facturas por cobrar`], body: pc.slice(0, 5).map(x => `${x.esperado < hoy ? '⚠ ' : ''}${x.cliente || 'Cliente'} · ${pesos(x.total)} · ${x.esperado < hoy ? 'vencida ' : ''}${fechaCorta(x.esperado)}`), bodySize:25 });
+  } else redraw(BVP[2], { kicker:'Te deben', ...cargando });
+  // 3 · por pagar
+  if (k) redraw(BVP[3], { kicker:'Por pagar · ' + BV.mesNombre, title:'', kpi:[pesos(k.por_pagar_monto), `${k.por_pagar_n || 0} facturas de proveedores sin pagar`], body:['Las fechas de pago se programan en el Hub.', `Por cobrar del mes: ${k.por_cobrar_n || 0} · ${pesos(k.por_cobrar_monto)}`], bodySize:27 });
+  else redraw(BVP[3], { kicker:'Por pagar', ...cargando });
+  // 4 · paquetes y corrida
+  const e = BV.estado;
+  if (e){ const f = e.fecha?.toDate ? e.fecha.toDate().toLocaleString('es-MX', { dateStyle:'medium', timeStyle:'short' }) : '—', av = (e.bitacora || []).filter(b => b.includes('⚠')).length;
+    redraw(BVP[4], { kicker:'Paquetes del Despacho · ' + (e.meses || []).length + ' meses', title:'Abrir en Drive', body:`Última corrida: ${f}${av ? ' · ' + av + ' avisos' : ''}`, bodySize:26 });
+  } else redraw(BVP[4], { kicker:'Paquetes del Despacho', ...cargando });
+}
+function bovedaToque(i){
+  if (!BV.on){ hubLogin(false); return; }
+  if (i === 4 && BV.estado?.drive?.reportes) window.open(BV.estado.drive.reportes, '_blank', 'noopener');
+}
+
 // ---------- Polo en la esfera: la misma IA con voz del Hub (puente de voz del Hub, sin cambiarlo) ----------
 const POLO_PUENTE = 'https://dr-g.carpinteyro.workers.dev';
 const POLO = { pc:null, dc:null, mic:null, audio:null, vivo:false, conv:null, an:null, buf:null, nivel:0, tx:'' };
@@ -801,7 +870,7 @@ async function poloHerramienta(nombre, args){
     const sec = String(args.seccion || '').toLowerCase();
     const to = sec === 'seguimiento' ? 'biblioteca' : sec === 'tablero' ? 'palace' : ['banco','facturas','te_deben','por_pagar','impuestos','conciliacion','administracion','urgente','rentabilidad','nomina','catalogos'].includes(sec) ? 'boveda' : null;
     if (!to) return { ok:false, nota:'Esa sección todavía no tiene sala en el palacio.' };
-    go(to); return { ok:true, nota: to === 'boveda' ? 'Lo llevaste a la Bóveda; todavía está en diseño, así que cuéntale tú las cifras con consultar_hub.' : 'Listo.' };
+    go(to); return { ok:true, nota: to === 'boveda' ? 'Lo llevaste a la Bóveda: ahí ve banco y flujo, conciliación, lo que le deben y lo que debe. Si pregunta cifras, usa consultar_hub.' : 'Listo.' };
   }
   if (nombre === 'consultar_hub'){
     const { fs, db, a } = fbMods;
