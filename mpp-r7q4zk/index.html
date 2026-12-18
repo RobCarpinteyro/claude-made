@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="mpp-version" content="2026-12-18 estatua">
+<meta name="mpp-version" content="2026-12-18 vitrina28">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Mind Polar Palace</title>
@@ -58,6 +58,8 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { XRHandModelFactory } from 'three/addons/webxr/XRHandModelFactory.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { FontLoader } from 'three/addons/loaders/FontLoader.js';
+import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
 
 const C = { teal:'#51C4CA', mag:'#EC0F8F', yel:'#E8E038', red:'#D82030', green:'#3DDC84', vio:'#A77BFF', orange:'#FF8A3D', blue:'#3D8BFD', night:'#071722' };
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -542,6 +544,29 @@ function buildPremios(){
     const tg = panel({ w:1.9, h:.42, px:700, color:'#E5383B', kicker:k, title:ti, alpha:.5 }); tg.position.set(0, .55, .7); tg.rotation.x = -.35; g.add(tg);
     const sp = new THREE.SpotLight(0xffd9a0, 6, 6, .5, .6); sp.position.set(0, 4.2, 1.2); sp.target = pic; g.add(sp);
   });
+  // vitrina de 28 Women's Health: estatuillas «28» modeladas como las de la foto de la entrega
+  { const a = front - 1.85, R = 6.3, g = new THREE.Group(); g.position.set(c.x + Math.sin(a) * R, c.y, c.z + Math.cos(a) * R); g.lookAt(c.x, c.y, c.z); premiosG.add(g);
+    const steps = [[0, .5, 2.6], [1, .95, 2.2], [2, 1.4, 1.8]];
+    steps.forEach(([k, y, w]) => { const st = new THREE.Mesh(new THREE.BoxGeometry(w, y, .5), metal('#1d1824', .5)); st.position.set(0, y / 2, -k * .5 + .5); g.add(st);
+      const ed = new THREE.Mesh(new THREE.BoxGeometry(w + .02, .025, .02), metal(col, .2)); ed.position.set(0, y, -k * .5 + .76); g.add(ed); });
+    const pt = new THREE.TextureLoader().load('img/28wh-entrega.jpg'); pt.colorSpace = THREE.SRGBColorSpace;
+    const pw = 2.6, ph = pw * .75, pic = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), new THREE.MeshBasicMaterial({ map:pt, toneMapped:false }));
+    pic.position.set(0, 2.15 + ph / 2, -.55); g.add(pic);
+    const fr = new THREE.Mesh(new THREE.BoxGeometry(pw + .12, ph + .12, .05), metal(col, .25)); fr.position.set(0, pic.position.y, -.59); g.add(fr);
+    const tg = panel({ w:2.4, h:.42, px:600, color:'#8C5CF5', kicker:'28 Women\u2019s Health 2026', title:'La noche de la entrega', alpha:.5 }); tg.position.set(0, .3, 1.05); tg.rotation.x = -.35; g.add(tg);
+    const sp = new THREE.SpotLight(0xffe2b8, 8, 7, .6, .6); sp.position.set(0, 4.6, 1.6); sp.target = g; g.add(sp);
+    const plata = new THREE.MeshStandardMaterial({ color:0xd8dde2, metalness:.9, roughness:.25 }), morado = new THREE.MeshStandardMaterial({ color:0x5a2550, metalness:.6, roughness:.35 });
+    const negro = new THREE.MeshStandardMaterial({ color:0x111111, metalness:.3, roughness:.4 }), oro = new THREE.MeshStandardMaterial({ color:0xd4a640, metalness:1, roughness:.3 });
+    new FontLoader().load('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/fonts/helvetiker_bold.typeface.json', font => {
+      const tgeo = new TextGeometry('28', { font, size:.22, depth:.08, curveSegments:6, bevelEnabled:true, bevelThickness:.012, bevelSize:.008, bevelSegments:2 }); tgeo.center();
+      const base = new THREE.BoxGeometry(.34, .06, .14), plate = new THREE.BoxGeometry(.2, .03, .005);
+      const layout = [[0, [-1.05,-.63,-.21,.21,.63,1.05]], [1, [-.8,-.27,.27,.8]], [2, [-.4,.4]]], purple = new Set([1, 7, 10]);
+      let n = 0; layout.forEach(([k, xs]) => xs.forEach(x => { const y = steps[k][1], z = -k * .5 + .55, t = new THREE.Group(); t.position.set(x, y, z);
+        const b = new THREE.Mesh(base, negro); b.position.y = .03; t.add(b);
+        const p = new THREE.Mesh(plate, oro); p.position.set(0, .03, .073); t.add(p);
+        const f = new THREE.Mesh(tgeo, purple.has(n) ? morado : plata); f.position.y = .06 + .13; f.rotation.y = (Math.random() - .5) * .25; t.add(f);
+        g.add(t); n++; }));
+    }); }
   // ambiente de fiesta: confeti, serpentinas, globos, copas y luces cálidas
   const CONF = ['#FFA62B','#E5383B','#8C5CF5','#2F7DE1','#3DBE6A','#E5B53A','#ff5fa2'];
   const nC = 420, conf = new THREE.InstancedMesh(new THREE.PlaneGeometry(.07, .04), new THREE.MeshStandardMaterial({ side:THREE.DoubleSide, roughness:.6, metalness:.3 }), nC);
