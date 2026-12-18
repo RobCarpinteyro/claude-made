@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="mpp-version" content="2026-12-18 aspid-muro">
+<meta name="mpp-version" content="2026-12-18 polo-fijo">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Mind Polar Palace</title>
@@ -407,7 +407,7 @@ const BVP = [];
       // Polo animatrónico: modelo 3D generado de su hoja oficial v3.0 (Magnific, Tripo 3.1), sin esqueleto; el movimiento es de código
       new GLTFLoader().load('models/polo.glb', g => { const m = g.scene, bb = new THREE.Box3().setFromObject(m), sz = bb.getSize(new THREE.Vector3()), k = 4.4 / sz.y;
         m.scale.setScalar(k); bb.setFromObject(m); m.position.set(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2);
-        m.traverse(o => { if (o.isMesh){ o.castShadow = true; o.userData.act = () => llamarPolo(); clickables.push(o); if (o.material.map) o.material.map.anisotropy = 4; o.material.color.setScalar(.8); o.material.envMapIntensity = .6; o.material.roughness = Math.max(o.material.roughness ?? 1, .75); } });
+        m.traverse(o => { if (o.isMesh){ o.castShadow = true; o.userData.act = () => llamarPolo(); o.userData.noGrab = true; clickables.push(o); if (o.material.map) o.material.map.anisotropy = 4; o.material.color.setScalar(.8); o.material.envMapIntensity = .6; o.material.roughness = Math.max(o.material.roughness ?? 1, .75); } });
         const g2 = new THREE.Group(); g2.add(m); g2.position.set(POLO3D.at.x, c.y + 1.14, POLO3D.at.z); scene.add(g2); POLO3D.g = g2; POLO3D.k = 1; }, undefined, e => console.error('polo.glb', e)); }
     const t = panel({ w:5.4, h:1.5, color:C.vio, kicker:'Creatividad y producción', title:'El Laboratorio', alpha:.18 }); t.position.set(c.x, c.y + 6.8, c.z); t.lookAt(V.palace.c.x, c.y + 6.8, V.palace.c.z); scene.add(t);
     }
@@ -1598,7 +1598,7 @@ for (let i=0;i<2;i++){
     const other = ctls.find(c => c !== st && c.grab);
     if (other){ const a = new THREE.Vector3(), b = new THREE.Vector3(); st.ctl.getWorldPosition(a); other.ctl.getWorldPosition(b);
       st.scaleOf = { o:other.grab, d0:a.distanceTo(b), s0:other.grab.scale.x, other }; return; }
-    const h = aimAll(st); if (!h) return;
+    const h = aimAll(st); if (!h || h.object.userData.noGrab) return;
     const o = h.object.userData.grabRoot || h.object; const k = returning.findIndex(r => r.o === o); let home;
     const fi = floating.indexOf(o); if (fi >= 0) floating.splice(fi, 1);
     if (k >= 0) { home = returning[k].home; returning.splice(k, 1); } else if (o.userData.home && fi >= 0) home = o.userData.home; else home = { parent:o.parent, pos:o.position.clone(), quat:o.quaternion.clone(), scale:o.scale.clone() };
