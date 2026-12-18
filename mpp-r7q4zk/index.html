@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="mpp-version" content="2026-12-18 polo-fijo">
+<meta name="mpp-version" content="2026-12-18 luces">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Mind Polar Palace</title>
@@ -24,6 +24,10 @@ canvas{display:block;touch-action:none}
 #taller button.on{border-color:#FFA62B;background:rgba(255,166,43,.25)}
 #taller .sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 #taller .tot{font:600 12px Manrope;color:#9fb8c0}
+#luz{position:fixed;right:16px;top:120px;display:flex;flex-direction:column;gap:6px;padding:8px;border-radius:14px;background:rgba(7,23,34,.75);border:1.5px solid rgba(81,196,202,.5);z-index:5}
+#luz span{font:800 11px Manrope,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#9fb8c0;padding:2px 6px}
+#luz button{min-height:36px;padding:0 12px;border-radius:10px;border:0;background:transparent;color:#EAF6F8;font:700 13px Manrope,sans-serif;cursor:pointer;text-align:left}
+#luz button[aria-current]{background:#E8E038;color:#071722}
 #nav{position:fixed;left:50%;bottom:72px;transform:translateX(-50%);display:flex;gap:8px;padding:6px;border-radius:16px;background:rgba(7,23,34,.75);border:1.5px solid rgba(81,196,202,.5)}
 #nav button{min-height:44px;padding:0 18px;border-radius:12px;border:0;background:transparent;color:#EAF6F8;font:800 15px Manrope,sans-serif;cursor:pointer}
 #nav button[aria-current]{background:#51C4CA;color:#071722}
@@ -47,6 +51,7 @@ button:focus-visible{outline:2px solid #E8E038;outline-offset:2px}
 </div>
 <div id="hud"><div id="crumbs"></div><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end"><button id="login">Entrar con tu cuenta del Hub</button><button id="back">Volver</button></div></div>
 <div id="taller"><h4>Material</h4><div class="row" id="tMat"></div><h4>Pieza</h4><div class="row" id="tForma"></div><h4>Pieza elegida</h4><div class="row"><button id="tRot">Girar (R)</button><button id="tDup">Duplicar (D)</button><button id="tDel">Borrar (Supr)</button></div><h4>Proyecto</h4><div class="row"><button id="tCsv">Exportar CSV</button><button id="tClr">Empezar de cero</button></div><div class="tot" id="tTot"></div></div>
+<div id="luz"><span>Luz</span><button data-luz="dia">Día polar</button><button data-luz="ocaso">Atardecer</button><button data-luz="boreal">Boreal</button><button data-luz="galeria">Galería</button><button data-sombra>Sombras: sí</button></div>
 <nav id="nav"><button data-l="palace">Palacio</button><button data-l="biblioteca">Biblioteca</button><button data-l="boveda">Bóveda</button><button data-l="laboratorio">Laboratorio</button><button data-l="premios">Premios</button><button data-l="estudio">Estudio</button><button data-l="cochera">Cochera</button><button data-l="taller">Taller</button><button data-l="ficha">Ficha abierta</button></nav>
 <div id="hint"></div>
 <div id="toast"></div>
@@ -175,8 +180,32 @@ scene.fog = new THREE.FogExp2(0x071722, 0.016);
 // ---------- luz y materiales ----------
 renderer.toneMappingExposure = 1.1;
 { const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.55; }
-scene.add(new THREE.HemisphereLight(0x9fe8ec, 0x0a1a24, 0.7));
-{ const d = new THREE.DirectionalLight(0xfff1dc, 1.4); d.position.set(8, 20, 12); scene.add(d); }
+const HEMI = new THREE.HemisphereLight(0x9fe8ec, 0x0a1a24, 0.7); scene.add(HEMI);
+// sol con sombras reales: sigue al iglú donde estás para que la sombra sea nítida
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const SUN = new THREE.DirectionalLight(0xfff1dc, 1.4); SUN.castShadow = true; SUN.shadow.mapSize.set(2048, 2048);
+Object.assign(SUN.shadow.camera, { left:-17, right:17, top:17, bottom:-17, near:1, far:90 }); SUN.shadow.bias = -.0004; SUN.shadow.normalBias = .035; SUN.shadow.radius = 4;
+scene.add(SUN, SUN.target);
+const LUCES = {
+  dia:     { n:'Día polar',        sun:0xfff1dc, si:1.6, dir:[.35, 1, .55],  sky:0x9fe8ec, gnd:0x0a1a24, hi:.7,  env:.55, exp:1.1,  bg:0x071722, fog:.016, bloom:.7, pl:1, ice:0xe2f8ff, iceE:0x51C4CA, iceI:.02 },
+  ocaso:   { n:'Atardecer dorado', sun:0xffb070, si:2.2, dir:[-.9, .45, .35], sky:0xffc9a0, gnd:0x1a0c18, hi:.55, env:.45, exp:1.15, bg:0x2a1424, fog:.014, bloom:.85, pl:.85, ice:0xffe0c8, iceE:0xff8a3d, iceI:.07 },
+  boreal:  { n:'Noche boreal',     sun:0x9ab8ff, si:.7,  dir:[.2, 1, -.6],   sky:0x3dffb0, gnd:0x050814, hi:.45, env:.3,  exp:1.0,  bg:0x020611, fog:.02,  bloom:1.05, pl:.5, ice:0xbfe0ff, iceE:0x3dffb0, iceI:.09 },
+  galeria: { n:'Galería',          sun:0xffffff, si:1.2, dir:[.1, 1, .25],   sky:0xffffff, gnd:0x30343a, hi:.8, env:.7,  exp:.98,  bg:0x0d1a22, fog:.008, bloom:.45, pl:1.25, ice:0xffffff, iceE:0xffffff, iceI:0 } };
+let luzSel = localStorage.getItem('mpp_luz') || 'dia', sombras = localStorage.getItem('mpp_sombras') !== '0';
+const SUNDIR = new THREE.Vector3(); let luzPL = 1;
+function escalarLuces(){ scene.traverse(o => { if (o.isPointLight || o.isSpotLight){ if (o.userData.i0 === undefined) o.userData.i0 = o.intensity; o.intensity = o.userData.i0 * luzPL; } }); }
+function sunFollow(){ let c; try { c = VILLA[level]?.c; } catch(e){} c = c || new THREE.Vector3(); SUN.target.position.copy(c); SUN.position.copy(c).addScaledVector(SUNDIR, 40); SUN.target.updateMatrixWorld(); }
+function aplicarLuz(k){ const L = LUCES[k] || LUCES.dia; luzSel = k in LUCES ? k : 'dia'; localStorage.setItem('mpp_luz', luzSel);
+  SUN.color.set(L.sun); SUN.intensity = L.si; SUNDIR.set(...L.dir).normalize(); HEMI.color.set(L.sky); HEMI.groundColor.set(L.gnd); HEMI.intensity = L.hi;
+  scene.environmentIntensity = L.env; renderer.toneMappingExposure = L.exp; scene.background.set(L.bg); scene.fog.color.set(L.bg); scene.fog.density = L.fog;
+  try { bloom.strength = L.bloom; ICEBLOCK.color.set(L.ice); ICEBLOCK.emissive.set(L.iceE); ICEBLOCK.emissiveIntensity = L.iceI; } catch(e){}
+  luzPL = L.pl; escalarLuces(); sunFollow();
+  document.querySelectorAll('#luz [data-luz]').forEach(b => b.toggleAttribute('aria-current', b.dataset.luz === luzSel)); }
+function aplicarSombras(on){ sombras = on; localStorage.setItem('mpp_sombras', on ? '1' : '0'); SUN.castShadow = on; const b = document.querySelector('#luz [data-sombra]'); if (b) b.textContent = on ? 'Sombras: sí' : 'Sombras: no'; }
+// qué proyecta y qué recibe sombra: sólidos sí; cristal, hologramas y paneles no
+function sombrear(){ scene.traverse(o => { if (!o.isMesh || o.userData.shd) return; o.userData.shd = 1; const m = Array.isArray(o.material) ? o.material[0] : o.material; if (!m) return;
+  const solido = !m.transparent && !m.isMeshBasicMaterial && m.opacity >= 1; o.receiveShadow = !m.isMeshBasicMaterial;
+  o.castShadow = solido && !(o.geometry?.type === 'PlaneGeometry' || o.geometry?.type === 'CircleGeometry'); }); }
 function bumpTex(n, kind){
   // textura de relieve procedural (cepillado o grano) convertida a mapa de normales
   const c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d'), h = new Float32Array(n*n);
@@ -1100,7 +1129,7 @@ function ui(){
   document.querySelectorAll('#nav button').forEach(b => b.toggleAttribute('aria-current', b.dataset.l === level)); hintEl.textContent = lv.hint;
 }
 function go(to, dur=2600){
-  level = to; ui(); const lv = L[to];
+  level = to; ui(); sunFollow(); const lv = L[to];
   if (renderer.xr.isPresenting){
     // en el visor: te paramos sobre el piso de cada nivel, a tu altura real
     const fy = FLOOR[to] ?? (lv.pos.y - 1.6), p = lv.pos.clone().lerp(lv.tgt, to === 'palace' ? 0.35 : 0.3);
@@ -1121,6 +1150,9 @@ function goUp(){ if (level === 'ficha') return closeFicha(); if (L[level].up) go
 backEl.onclick = goUp;
 addEventListener('keydown', e => { if (e.key === 'Escape') goUp(); });
 document.querySelectorAll('#nav button').forEach(b => b.onclick = () => go(b.dataset.l));
+document.querySelectorAll('#luz [data-luz]').forEach(b => b.onclick = () => aplicarLuz(b.dataset.luz));
+document.querySelector('#luz [data-sombra]').onclick = () => aplicarSombras(!sombras);
+aplicarLuz(luzSel); aplicarSombras(sombras); sombrear(); setInterval(() => { sombrear(); escalarLuces(); }, 3000);
 let toastT; function toast(t){ const el = document.getElementById('toast'); el.textContent = t; el.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(()=> el.style.opacity = 0, 2200); }
 
 // ---------- puntero ----------
@@ -1567,7 +1599,7 @@ const tmp = new THREE.Matrix4();
 const ctls = [];
 // menú de muñeca: aparece en el control izquierdo cuando lo volteas a ver
 const wrist = new THREE.Group(); wrist.visible = false; wrist.scale.setScalar(1.25); // vive en el mundo: flota sobre la muñeca izquierda y siempre te da la cara
-[['Girar a la izquierda', '#9fb8c0', () => turnHead(Math.PI/6)], ['Girar a la derecha', '#9fb8c0', () => turnHead(-Math.PI/6)], ['Guardar todas las fichas', '#E8E038', () => storeAll()], ['Palacio', C.teal, () => go('palace')], ['Biblioteca', C.mag, () => go('biblioteca')], ['Bóveda', C.yel, () => go('boveda')], ['Laboratorio', C.vio, () => go('laboratorio')], ['Premios', '#E5B53A', () => go('premios')], ['Estudio de Polar', '#F9258D', () => go('estudio')], ['Cochera · Trineo', '#2F7DE1', () => go('cochera')], ['Taller', '#FFA62B', () => go('taller')], ['Ficha de Adium', C.yel, () => openBook(curated[0])], ['Regresar / cerrar ficha', '#9fb8c0', () => goUp()]].forEach(([t, c, act], i) => {
+[['Cambiar luz', '#E8E038', () => { const ks = Object.keys(LUCES), k = ks[(ks.indexOf(luzSel) + 1) % ks.length]; aplicarLuz(k); toast('Luz: ' + LUCES[k].n); }], ['Girar a la izquierda', '#9fb8c0', () => turnHead(Math.PI/6)], ['Girar a la derecha', '#9fb8c0', () => turnHead(-Math.PI/6)], ['Guardar todas las fichas', '#E8E038', () => storeAll()], ['Palacio', C.teal, () => go('palace')], ['Biblioteca', C.mag, () => go('biblioteca')], ['Bóveda', C.yel, () => go('boveda')], ['Laboratorio', C.vio, () => go('laboratorio')], ['Premios', '#E5B53A', () => go('premios')], ['Estudio de Polar', '#F9258D', () => go('estudio')], ['Cochera · Trineo', '#2F7DE1', () => go('cochera')], ['Taller', '#FFA62B', () => go('taller')], ['Ficha de Adium', C.yel, () => openBook(curated[0])], ['Regresar / cerrar ficha', '#9fb8c0', () => goUp()]].forEach(([t, c, act], i) => {
   const p = panel({ w:0.16, h:0.045, px:2400, color:c, title:t, alpha:.35, act }); p.position.set(0, 0.125 - i*0.05, 0); wrist.add(p);
 });
 
