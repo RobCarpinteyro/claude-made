@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="mpp-version" content="2026-12-18 luces">
+<meta name="mpp-version" content="2026-12-18 manos">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Mind Polar Palace</title>
@@ -1527,7 +1527,7 @@ document.body.appendChild(VRButton.createButton(renderer, { optionalFeatures:['l
 const handFactory = new XRHandModelFactory();
 const hands = []; for (let i=0;i<2;i++){ const hand = renderer.xr.getHand(i); rig.add(hand); hands.push(hand); }
 // ---------- Polo: patas de oso polar en primera persona (pelo blanco, saco de lino, botón magenta, tatuaje en el brazo derecho) ----------
-const FUR = new THREE.MeshStandardMaterial({ color:0xf3f0e8, roughness:.95, metalness:0, normalMap:NG, normalScale:new THREE.Vector2(1.2,1.2) });
+const FUR = new THREE.MeshStandardMaterial({ color:0xe6e2d8, roughness:.95, metalness:0, normalMap:NG, normalScale:new THREE.Vector2(1.2,1.2) });
 const PAD = new THREE.MeshStandardMaterial({ color:0x2b2b31, roughness:.6 });
 const CLAW = new THREE.MeshStandardMaterial({ color:0x3a3a40, roughness:.35, metalness:.1 });
 const LINEN = new THREE.MeshStandardMaterial({ color:0xe6dccb, roughness:.85, normalMap:NB, normalScale:new THREE.Vector2(.4,.4) });
@@ -1540,22 +1540,73 @@ const TATTOO = (() => { const c = document.createElement('canvas'); c.width = 25
 const TAT = new THREE.MeshStandardMaterial({ map:TATTOO, roughness:.9, normalMap:NG, normalScale:new THREE.Vector2(1,1) });
 function sph(r, mat, sx=1, sy=1, sz=1){ const m = new THREE.Mesh(new THREE.SphereGeometry(r, 20, 14), mat); m.scale.set(sx, sy, sz); return m; }
 function claw(){ const m = new THREE.Mesh(new THREE.ConeGeometry(.006, .026, 8), CLAW); m.rotation.x = -Math.PI/2; return m; }
+// manos de Polo: dedos de verdad. Con controles, 5 dedos de 3 falanges que se doblan con gatillo, agarre y pulgar;
+// con seguimiento de manos, cada falange sigue tu articulación real.
+const SKIN = new THREE.MeshStandardMaterial({ color:0x2b2b31, roughness:.55, metalness:0, normalMap:NG, normalScale:new THREE.Vector2(.5,.5) });
+const CAP = new THREE.CapsuleGeometry(1, 2, 6, 14); // radio y largo se escalan por hueso
+function bone(r, mat = FUR){ const m = new THREE.Mesh(CAP, mat); m.userData.r = r; m.castShadow = true; return m; }
+function fingerPad(r){ const p = sph(r, PAD, 1.05, .55, 1.2); return p; }
+function sleeveOn(g, right, z0){ // antebrazo (tatuaje en el derecho), manga de lino, puño y botón magenta
+  const fore = new THREE.Mesh(new THREE.CylinderGeometry(.045, .052, .13, 24, 1, true), right ? TAT : FUR); fore.rotation.x = Math.PI/2; fore.position.set(0, 0, z0 + .065); g.add(fore);
+  const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(.058, .064, .22, 28), LINEN); sleeve.rotation.x = Math.PI/2; sleeve.position.set(0, 0, z0 + .24); g.add(sleeve);
+  const cuff = new THREE.Mesh(new THREE.TorusGeometry(.059, .007, 10, 32), LINEN); cuff.position.z = z0 + .13; g.add(cuff);
+  const fold = new THREE.Mesh(new THREE.TorusGeometry(.062, .005, 8, 32), LINEN); fold.position.z = z0 + .2; g.add(fold);
+  const bt = sph(.0075, BTN); bt.position.set(right ? -.052 : .052, .022, z0 + .17); g.add(bt); }
 function makePaw(right){
-  const g = new THREE.Group();
-  const palm = sph(.055, FUR, 1, .62, 1.1); g.add(palm);
-  const pad = sph(.03, PAD, 1.2, .35, 1); pad.position.set(0, -.03, .005); g.add(pad);
-  const toes = [];
-  [[-.036,-.05],[-.012,-.064],[.012,-.064],[.036,-.05]].forEach(([x,z]) => { const t = new THREE.Group(); t.position.set(x, -.004, z);
-    t.add(sph(.017, FUR, 1, .85, 1.1)); const b = sph(.009, PAD, 1, .5, 1); b.position.y = -.013; t.add(b); const c = claw(); c.position.set(0, -.006, -.022); t.add(c); g.add(t); toes.push(t); });
-  const thumb = new THREE.Group(); thumb.position.set(right ? -.058 : .058, 0, -.01); thumb.add(sph(.016, FUR, 1, .85, 1.1)); const tc = claw(); tc.position.set(0, -.004, -.02); thumb.add(tc); g.add(thumb);
-  // antebrazo: el derecho con el tatuaje tribal, luego la manga de lino con botón magenta
-  const fore = new THREE.Mesh(new THREE.CylinderGeometry(.042, .05, .12, 20, 1, true), right ? TAT : FUR); fore.rotation.x = Math.PI/2; fore.position.set(0, 0, .1); g.add(fore);
-  const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(.056, .062, .2, 24), LINEN); sleeve.rotation.x = Math.PI/2; sleeve.position.set(0, 0, .25); g.add(sleeve);
-  const cuff = new THREE.Mesh(new THREE.TorusGeometry(.056, .006, 8, 28), LINEN); cuff.position.z = .155; g.add(cuff);
-  const bt = sph(.007, BTN); bt.position.set(right ? -.05 : .05, .02, .19); g.add(bt);
-  g.userData = { toes, thumb }; g.visible = false; scene.add(g); return g;
+  const g = new THREE.Group(), sd = right ? -1 : 1;
+  const palm = sph(.05, FUR, 1.05, .5, 1.05); palm.position.z = .005; g.add(palm);
+  const back = sph(.046, FUR, 1, .42, .95); back.position.set(0, .012, .01); g.add(back);
+  const pad = sph(.03, PAD, 1.25, .3, .95); pad.position.set(0, -.024, .006); g.add(pad);
+  const heel = sph(.016, PAD, 1.3, .4, 1); heel.position.set(-sd * .025, -.02, .04); g.add(heel);
+  const fingers = [];
+  // índice, medio, anular, meñique: base, largo de cada falange y grosor
+  [[.03 * sd, -.052, .022, .0135], [.01 * sd, -.058, .024, .014], [-.012 * sd, -.056, .022, .0135], [-.032 * sd, -.048, .019, .012]].forEach(([x, z, L, r], fi) => {
+    let par = g; const segs = [];
+    for (let k = 0; k < 3; k++){ const j = new THREE.Group(); j.position.set(k ? 0 : x, k ? 0 : -.002, k ? -L * (k === 1 ? 1 : .85) : z); par.add(j);
+      const len = L * (k === 2 ? .7 : k === 1 ? .85 : 1), rr = r * (1 - k * .1), bm = bone(rr); bm.scale.set(rr, (len + rr) / 4, rr); bm.rotation.x = Math.PI/2; bm.position.z = -len / 2; j.add(bm);
+      if (k === 2){ const pd = fingerPad(rr * .75); pd.position.set(0, -rr * .7, -len * .55); j.add(pd); const c = claw(); c.scale.setScalar(1.2); c.position.set(0, .002, -len - .008); c.rotation.x = -Math.PI/2 - .35; j.add(c); }
+      segs.push(j); par = j; }
+    fingers.push(segs); });
+  // pulgar: sale del costado, dos falanges
+  const th = new THREE.Group(); th.position.set(.05 * sd, -.006, -.012); th.rotation.set(0, sd * .9, sd * -.5); g.add(th); const thumb = [];
+  { let par = th; [[.026, .015], [.022, .0135]].forEach(([len, r], k) => { const j = new THREE.Group(); j.position.z = k ? -.026 : 0; par.add(j);
+      const bm = bone(r); bm.scale.set(r, (len + r) / 4, r); bm.rotation.x = Math.PI/2; bm.position.z = -len / 2; j.add(bm);
+      if (k === 1){ const pd = fingerPad(r * .75); pd.position.set(0, -r * .7, -len * .55); j.add(pd); const c = claw(); c.scale.setScalar(1.15); c.position.set(0, .002, -len - .007); c.rotation.x = -Math.PI/2 - .35; j.add(c); }
+      thumb.push(j); par = j; }); }
+  sleeveOn(g, right, .03);
+  g.userData = { fingers, thumb, cur:[0, 0, 0, 0, 0] }; g.visible = false; scene.add(g); return g;
 }
 const paws = [makePaw(false), makePaw(true)];
+// con seguimiento de manos: un hueso de peluche entre cada par de articulaciones reales
+const FING = ['thumb', 'index-finger', 'middle-finger', 'ring-finger', 'pinky-finger'];
+const CHAIN = f => f === 'thumb' ? ['thumb-metacarpal', 'thumb-phalanx-proximal', 'thumb-phalanx-distal', 'thumb-tip']
+  : [f + '-metacarpal', f + '-phalanx-proximal', f + '-phalanx-intermediate', f + '-phalanx-distal', f + '-tip'];
+function makeJointPaw(right){
+  const g = new THREE.Group(); g.visible = false; scene.add(g); const bones = [];
+  FING.forEach(f => { const ch = CHAIN(f);
+    for (let k = 0; k < ch.length - 1; k++){ const meta = k === 0, r = meta ? (f === 'thumb' ? .017 : .015) : (f === 'pinky-finger' ? .0115 : f === 'thumb' ? .0145 : .013) * (1 - (k - 1) * .06);
+      const m = bone(r); g.add(m); const tip = k === ch.length - 2; let pad = null, cl = null;
+      if (tip){ pad = fingerPad(r * .78); g.add(pad); cl = claw(); cl.scale.setScalar(1.2); g.add(cl); }
+      bones.push({ a:ch[k], b:ch[k + 1], m, r, pad, cl }); } });
+  const palm = sph(.045, FUR, 1.05, .52, 1.15); g.add(palm); const ppad = sph(.028, PAD, 1.2, .3, 1); g.add(ppad);
+  const arm = new THREE.Group(); g.add(arm); sleeveOn(arm, right, .0);
+  return { g, bones, palm, ppad, arm };
+}
+const jpaws = [makeJointPaw(false), makeJointPaw(true)];
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _d = new THREE.Vector3(), _q = new THREE.Quaternion(), _UP = new THREE.Vector3(0, 1, 0), _m4 = new THREE.Matrix4();
+function poseJointPaw(P, hand){
+  const J = hand.joints;
+  for (const bn of P.bones){ const ja = J[bn.a], jb = J[bn.b]; if (!ja || !jb){ bn.m.visible = false; continue; }
+    ja.getWorldPosition(_a); jb.getWorldPosition(_b); _d.subVectors(_b, _a); const len = Math.max(_d.length(), .001); _d.divideScalar(len);
+    bn.m.visible = true; bn.m.position.addVectors(_a, _b).multiplyScalar(.5); bn.m.quaternion.setFromUnitVectors(_UP, _d); bn.m.scale.set(bn.r, (len + bn.r) / 4, bn.r);
+    if (bn.pad){ jb.getWorldQuaternion(_q); bn.pad.position.copy(_a).lerp(_b, .6).add(new THREE.Vector3(0, -bn.r * .75, 0).applyQuaternion(_q)); bn.pad.quaternion.copy(_q);
+      bn.cl.position.copy(_b).addScaledVector(_d, .006).add(new THREE.Vector3(0, .003, 0).applyQuaternion(_q)); bn.cl.quaternion.setFromUnitVectors(_UP, _d); } }
+  const w = J['wrist'], mm = J['middle-finger-metacarpal'], im = J['index-finger-metacarpal'], pm = J['pinky-finger-metacarpal'];
+  if (w && mm){ w.getWorldPosition(_a); mm.getWorldPosition(_b); w.getWorldQuaternion(_q);
+    const c = new THREE.Vector3().addVectors(_a, _b).multiplyScalar(.5); if (im && pm){ const t1 = new THREE.Vector3(), t2 = new THREE.Vector3(); im.getWorldPosition(t1); pm.getWorldPosition(t2); c.add(t1).add(t2).multiplyScalar(.5).lerp(_b, .2); }
+    P.palm.position.copy(c); P.palm.quaternion.copy(_q); P.ppad.position.copy(c).add(new THREE.Vector3(0, -.022, 0).applyQuaternion(_q)); P.ppad.quaternion.copy(_q);
+    P.arm.position.copy(_a); P.arm.quaternion.copy(_q); }
+}
 function makeFeet(){
   const g = new THREE.Group();
   [-1, 1].forEach(sd => { const f = new THREE.Group(); f.position.set(sd * .13, 0, -.02);
@@ -1568,23 +1619,18 @@ function makeFeet(){
 }
 const feet = makeFeet();
 const JT = ['index-finger-tip','middle-finger-tip','ring-finger-tip','pinky-finger-tip'];
-const qFix = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI/2, 0, 0));
 function updatePolo(){
   const xr = renderer.xr.isPresenting;
   ctls.forEach((st, i) => {
-    const paw = paws[st.side === 'right' ? 1 : 0] ; if (!st.side) return;
+    if (!st.side) return; const sd = st.side === 'right' ? 1 : 0, paw = paws[sd], jp = jpaws[sd];
     const hand = hands[i], wj = hand?.joints?.['wrist'];
-    if (st.hand && wj && wj.visible !== false){
-      // manos: la palma sigue la muñeca y los dedos acomodan los dedos de la pata
-      wj.getWorldPosition(paw.position); wj.getWorldQuaternion(paw.quaternion); paw.quaternion.multiply(qFix);
-      const mid = hand.joints['middle-finger-metacarpal']; if (mid){ const p = new THREE.Vector3(); mid.getWorldPosition(p); paw.position.lerp(p, .5); }
-      paw.visible = xr;
-    } else {
-      st.grip.getWorldPosition(paw.position); st.grip.getWorldQuaternion(paw.quaternion);
-      paw.visible = xr && !!st.gp;
-    }
-    const sq = st.gp?.buttons?.[1]?.value || (st.grab ? 1 : 0); // los dedos se cierran al agarrar
-    paw.userData.toes.forEach(t => t.rotation.x = -sq * .9);
+    if (st.hand && wj && wj.visible !== false){ poseJointPaw(jp, hand); jp.g.visible = xr; paw.visible = false; return; }
+    jp.g.visible = false; st.grip.getWorldPosition(paw.position); st.grip.getWorldQuaternion(paw.quaternion); paw.visible = xr && !!st.gp;
+    // dedos con controles: el índice sigue el gatillo, los otros tres el agarre, el pulgar baja si tocas botones o la palanca
+    const B = st.gp?.buttons || [], trig = B[0]?.value || 0, sq = B[1]?.value || (st.grab ? 1 : 0), thb = [3, 4, 5].some(k => B[k]?.touched || B[k]?.pressed) ? 1 : 0;
+    const want = [trig, sq, sq, sq, thb], U = paw.userData;
+    U.fingers.forEach((segs, f) => { U.cur[f] += (want[f] - U.cur[f]) * .35; const c = U.cur[f]; segs[0].rotation.x = -c * 1.2 - .12; segs[1].rotation.x = -c * 1.3 - .1; segs[2].rotation.x = -c * .9 - .08; });
+    U.cur[4] += (want[4] - U.cur[4]) * .35; U.thumb[0].rotation.x = -U.cur[4] * .6; U.thumb[1].rotation.x = -U.cur[4] * .8 - .1;
   });
   feet.visible = xr;
   if (xr){ const cam = renderer.xr.getCamera(), p = new THREE.Vector3(), q = new THREE.Quaternion(); cam.getWorldPosition(p); cam.getWorldQuaternion(q);
