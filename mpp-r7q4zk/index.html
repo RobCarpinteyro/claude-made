@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="mpp-version" content="2026-12-18 polo3d">
+<meta name="mpp-version" content="2026-12-18 estatua">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Mind Polar Palace</title>
@@ -349,7 +349,7 @@ function igloo(c, R, doors, rings = 12, seg = 2){
 floor(-9.5, 36, 9.5, 0xE5B53A, 0);
 // salas nuevas (en diseño): la bóveda y el laboratorio
 const spinners = [];
-const POLO3D = { g:null, off:-Math.PI / 2 };
+const POLO3D = { g:null, off:-Math.PI / 2, at:null };
 const BVP = [];
 {
   const V = VILLA, gold = metal('#E8E038', .12);
@@ -377,17 +377,20 @@ const BVP = [];
   // laboratorio: mesa de trabajo y piezas creativas flotando
   { const c = V.laboratorio.c;
     floor(c.y, c.z, 9.5, 0x8C5CF5, c.x);
-    const table = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.4, .18, 48), metal('#8C5CF5', .2)); table.position.set(c.x, c.y + 1.05, c.z); scene.add(table);
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(.3, .5, 1, 16), metal('#cfd8dc', .05)); leg.position.set(c.x, c.y + .5, c.z); scene.add(leg);
+    // estatua monumental de Polo (Roberto, 18 dic): sin mesa; pedestal en la esquina entre el pizarrón y el corcho
+    const SP = new THREE.Vector3(c.x + 5.4, c.y, c.z - 5.2); POLO3D.at = SP;
+    const ped = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.75, .9, 64), metal('#8C5CF5', .2)); ped.position.set(SP.x, c.y + .45, SP.z); scene.add(ped);
+    const ped2 = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.4, .25, 64), metal('#cfd8dc', .05)); ped2.position.set(SP.x, c.y + 1.02, SP.z); scene.add(ped2);
+
     // pedestal holográfico donde vivirá Polo animatrónico (modelo 3D en camino)
-    { const ring = new THREE.Mesh(new THREE.TorusGeometry(1.1, .035, 10, 64), new THREE.MeshBasicMaterial({ color:new THREE.Color(C.teal), toneMapped:false })); ring.rotation.x = Math.PI / 2; ring.position.set(c.x, c.y + 1.16, c.z); scene.add(ring);
-      const cone = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, .5, 48, 1, true), new THREE.MeshBasicMaterial({ color:new THREE.Color(C.teal), transparent:true, opacity:.07, side:THREE.DoubleSide, depthWrite:false })); cone.position.set(c.x, c.y + 1.4, c.z); scene.add(cone);
-      const lp = panel({ w:2.2, h:.6, px:600, color:C.teal, kicker:'Polo', title:'Tócalo para hablar', alpha:.25 }); lp.position.set(c.x, c.y + 3.35, c.z); lp.scale.setScalar(.75); scene.add(lp); bobbers.push({ m:lp, bill:true, base:c.y + 3.35, ph:0 });
+    { const ring = new THREE.Mesh(new THREE.TorusGeometry(1.1, .035, 10, 64), new THREE.MeshBasicMaterial({ color:new THREE.Color(C.teal), toneMapped:false })); ring.rotation.x = Math.PI / 2; ring.scale.setScalar(1.15); ring.position.set(POLO3D.at.x, c.y + 1.16, POLO3D.at.z); scene.add(ring);
+      const cone = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, .5, 48, 1, true), new THREE.MeshBasicMaterial({ color:new THREE.Color(C.teal), transparent:true, opacity:.07, side:THREE.DoubleSide, depthWrite:false })); cone.position.set(POLO3D.at.x, c.y + 1.4, POLO3D.at.z); cone.scale.set(1.15, 1, 1.15); scene.add(cone);
+      const lp = panel({ w:2.2, h:.6, px:600, color:C.teal, kicker:'Polo', title:'Tócalo para hablar', alpha:.25 }); lp.position.set(POLO3D.at.x, c.y + 6.1, POLO3D.at.z); scene.add(lp); bobbers.push({ m:lp, bill:true, base:c.y + 6.1, ph:0 });
       // Polo animatrónico: modelo 3D generado de su hoja oficial v3.0 (Magnific, Tripo 3.1), sin esqueleto; el movimiento es de código
-      new GLTFLoader().load('models/polo.glb', g => { const m = g.scene, bb = new THREE.Box3().setFromObject(m), sz = bb.getSize(new THREE.Vector3()), k = 1.75 / sz.y;
+      new GLTFLoader().load('models/polo.glb', g => { const m = g.scene, bb = new THREE.Box3().setFromObject(m), sz = bb.getSize(new THREE.Vector3()), k = 4.4 / sz.y;
         m.scale.setScalar(k); bb.setFromObject(m); m.position.set(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2);
         m.traverse(o => { if (o.isMesh){ o.castShadow = true; o.userData.act = () => llamarPolo(); clickables.push(o); if (o.material.map) o.material.map.anisotropy = 4; o.material.color.setScalar(.8); o.material.envMapIntensity = .6; o.material.roughness = Math.max(o.material.roughness ?? 1, .75); } });
-        const g2 = new THREE.Group(); g2.add(m); g2.position.set(c.x, c.y + 1.14, c.z); scene.add(g2); POLO3D.g = g2; POLO3D.k = 1; }, undefined, e => console.error('polo.glb', e)); }
+        const g2 = new THREE.Group(); g2.add(m); g2.position.set(POLO3D.at.x, c.y + 1.14, POLO3D.at.z); scene.add(g2); POLO3D.g = g2; POLO3D.k = 1; }, undefined, e => console.error('polo.glb', e)); }
     const t = panel({ w:5.4, h:1.5, color:C.vio, kicker:'Creatividad y producción', title:'El Laboratorio', alpha:.18 }); t.position.set(c.x, c.y + 6.8, c.z); t.lookAt(V.palace.c.x, c.y + 6.8, V.palace.c.z); scene.add(t);
     }
 }
@@ -480,7 +483,7 @@ function spineTex(title, color, sub, band, edge){
   if (sub){ x.font = '700 28px Manrope'; x.globalAlpha = .8; x.fillText(sub.slice(0, 24), 0, 38); x.globalAlpha = 1; }
   x.restore(); const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8; return tx;
 }
-const LOGOS = { adium:'adium', carnot:'carnot', licon:'licon', exeltis:'exeltis', seegene:'seegene', infonavit:'infonavit', pricetravel:'pricetravel', isuzu:'isuzu', dongfeng:'dongfeng', chedraui:'chedraui', 'viajes palacio':'viajes-palacio' };
+const LOGOS = { adium:'adium', weser:'weser', carnot:'carnot', licon:'licon', exeltis:'exeltis', seegene:'seegene', infonavit:'infonavit', pricetravel:'pricetravel', isuzu:'isuzu', dongfeng:'dongfeng', chedraui:'chedraui', 'viajes palacio':'viajes-palacio' };
 const logoOf = cli => { const n = norm(cli); const k = Object.keys(LOGOS).find(k => n.includes(k)); return k ? `img/logo-${LOGOS[k]}.png` : null; };
 const archivado = b => b.archivado || /cerrad|entregad|no se dio|archiv/i.test(String(b.status || ''));
 const TIPO = { Relación:{ c:'#7FE7FF', label:'Personas' }, Proyecto:{ c:'#FFC94D', label:'Proyectos' } };
@@ -951,10 +954,10 @@ const buddy = new THREE.Group(); buddy.visible = false; scene.add(buddy);
 const bOrb = new THREE.Mesh(new THREE.SphereGeometry(.09, 48, 32), core.userData.orb.material); buddy.add(bOrb);
 const bIco = new THREE.Mesh(new THREE.IcosahedronGeometry(.15, 1), new THREE.MeshBasicMaterial({ color:0x51C4CA, wireframe:true, transparent:true, opacity:.35 })); buddy.add(bIco);
 bOrb.userData.act = () => { if (buddy.visible && !POLO.vivo) llamarPolo(); }; clickables.push(bOrb);
-const bMute = panel({ w:.26, h:.09, px:1400, color:C.yel, title:'🎙 Silenciar', alpha:.4, act:() => { if (buddy.visible && POLO.vivo) poloMudo(); } }); bMute.position.set(-.16, -.17, 0); buddy.add(bMute);
-const bHang = panel({ w:.22, h:.09, px:1400, color:'#ff5a6e', title:'✕ Colgar', alpha:.4, act:() => { if (buddy.visible && POLO.vivo) colgarPolo(); } }); bHang.position.set(.14, -.17, 0); buddy.add(bHang);
-const pMute = panel({ w:1.3, h:.42, color:C.yel, title:'🎙 Silenciar', alpha:.4, act:() => { if (POLO.vivo && level === 'palace') poloMudo(); } }); pMute.position.set(-.75, -.62, .02); poloTag.add(pMute);
-const pHang = panel({ w:1.1, h:.42, color:'#ff5a6e', title:'✕ Colgar', alpha:.4, act:() => { if (POLO.vivo && level === 'palace') colgarPolo(); } }); pHang.position.set(.75, -.62, .02); poloTag.add(pHang);
+const bMute = panel({ w:.36, h:.12, px:1100, color:C.yel, title:'🎙 Silenciar', alpha:.4, act:() => { if (buddy.visible && POLO.vivo) poloMudo(); } }); bMute.position.set(-.2, -.22, 0); buddy.add(bMute);
+const bHang = panel({ w:.32, h:.12, px:1100, color:'#ff5a6e', title:'✕ Colgar', alpha:.4, act:() => { if (buddy.visible && POLO.vivo) colgarPolo(); } }); bHang.position.set(.19, -.22, 0); buddy.add(bHang);
+const pMute = panel({ w:1.3, h:.42, px:300, color:C.yel, title:'🎙 Silenciar', alpha:.4, act:() => { if (POLO.vivo && level === 'palace') poloMudo(); } }); pMute.position.set(-2.85, 0, .02); poloTag.add(pMute);
+const pHang = panel({ w:1.1, h:.42, px:300, color:'#ff5a6e', title:'✕ Colgar', alpha:.4, act:() => { if (POLO.vivo && level === 'palace') colgarPolo(); } }); pHang.position.set(2.75, 0, .02); poloTag.add(pHang);
 function poloMudo(){
   POLO.mudo = !POLO.mudo; if (POLO.mic) POLO.mic.getAudioTracks().forEach(t => t.enabled = !POLO.mudo);
   if (POLO.mudo) poloEnviar({ type:'input_audio_buffer.clear' });
@@ -972,7 +975,7 @@ function buddyUpdate(t){
   buddy.visible = true;
   bMute.visible = bHang.visible = POLO.vivo;
   const cam = renderer.xr.isPresenting ? renderer.xr.getCamera() : camera; cam.getWorldPosition(bP); cam.getWorldQuaternion(bQ);
-  bOff.set(renderer.xr.isPresenting ? .32 : .5, renderer.xr.isPresenting ? -.12 : -.28, renderer.xr.isPresenting ? -.75 : -1.2).applyQuaternion(bQ).add(bP);
+  bOff.set(renderer.xr.isPresenting ? .3 : .62, renderer.xr.isPresenting ? -.08 : .05, renderer.xr.isPresenting ? -.8 : -1.4).applyQuaternion(bQ).add(bP);
   if (buddy.userData.init && buddy.position.distanceTo(bOff) < 4) buddy.position.lerp(bOff, .08); else { buddy.position.copy(bOff); buddy.userData.init = true; }
   buddy.position.y += Math.sin(t * 1.6) * .0015; buddy.lookAt(bP);
   const lv = POLO.nivel; bIco.scale.setScalar(1 + lv * .6); bIco.rotation.y = t * .5; bIco.material.opacity = .25 + lv * .6; bOrb.rotation.y = t * .4;
@@ -1122,7 +1125,7 @@ const CW = 4.6, CH = 3.2, corkG = new THREE.Group();
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
   corkG.add(new THREE.Mesh(new THREE.PlaneGeometry(CW, CH), new THREE.MeshStandardMaterial({ map:t, roughness:.9, emissive:0xffffff, emissiveMap:t, emissiveIntensity:.35 }))); }
 labFrame(CW, CH, C.yel, corkG); labAt(corkG, 3.4, -7, 2.4);
-const corkTitle = panel({ w:2.6, h:.5, px:600, color:C.yel, title:'Corcho de notas', alpha:.25 }); corkTitle.position.set(-CW / 2 + 1.3, CH / 2 + .38, .05); corkG.add(corkTitle);
+const corkTitle = panel({ w:2.6, h:.5, px:300, color:C.yel, title:'Corcho de notas', alpha:.25 }); corkTitle.position.set(-CW / 2 + 1.3, CH / 2 + .38, .05); corkG.add(corkTitle);
 const addNote = panel({ w:1.3, h:.5, px:500, color:C.yel, title:'+ Nota', alpha:.4, act:() => newNote() }); addNote.position.set(CW / 2 - .65, CH / 2 + .38, .05); corkG.add(addNote);
 const corkItems = new THREE.Group(); corkG.add(corkItems);
 const STICKY = ['#FFE66B', '#7CF2E6', '#FF8FC7', '#B9A3FF', '#9CF29A'];
@@ -1390,8 +1393,8 @@ renderer.setAnimationLoop((ms) => {
   core.userData.ico.rotation.y = t*.25; core.userData.ico.rotation.x = t*.1; if (!reduce && !core.userData.grabbed) core.userData.orb.rotation.y = t*.3;
   if (!reduce) ring.rotation.y = t*.035;
   if (POLO3D.g && !reduce){ const g = POLO3D.g, lv = POLO.nivel || 0, cam = renderer.xr.isPresenting ? renderer.xr.getCamera() : camera; cam.getWorldPosition(tmpV);
-    const want = Math.atan2(tmpV.x - g.position.x, tmpV.z - g.position.z); let d = want + POLO3D.off - g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); g.rotation.y += d * .03;
-    g.scale.set(1, 1 + Math.sin(t * 1.6) * .012 + lv * .03, 1); g.rotation.z = Math.sin(t * .7) * .025; g.position.y = VILLA.laboratorio.c.y + 1.14 + Math.abs(Math.sin(t * 9)) * lv * .05; }
+    const want = Math.atan2(tmpV.x - g.position.x, tmpV.z - g.position.z); let d = want + POLO3D.off - g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); g.rotation.y += d * .06;
+    g.scale.set(1, 1 + Math.sin(t * 1.6) * .008 + lv * .02, 1); g.rotation.z = Math.sin(t * .7) * .012; g.position.y = VILLA.laboratorio.c.y + 1.14 + Math.abs(Math.sin(t * 9)) * lv * .08; }
   for (const b of bobbers){
     if (b.m.userData.grabbed) continue;
     if (b.base !== undefined && !reduce) b.m.position.y = b.base + Math.sin(t*.8 + b.ph)*.12;
