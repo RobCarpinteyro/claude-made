@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="mpp-version" content="2026-12-18 boveda-clientes">
+<meta name="mpp-version" content="2026-12-18 menus">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Mind Polar Palace</title>
@@ -17,21 +17,29 @@ canvas{display:block;touch-action:none}
 #crumbs span.now{color:#E8E038;padding:6px 2px}
 #login,#back{pointer-events:auto;min-height:44px;padding:0 16px;border-radius:12px;border:1.5px solid #51C4CA;background:rgba(7,23,34,.6);color:#EAF6F8;font:700 15px Manrope,sans-serif;cursor:pointer;display:none}
 #login{display:block}
-#taller{position:fixed;left:14px;top:84px;width:228px;display:none;flex-direction:column;gap:8px;padding:12px;border-radius:16px;background:rgba(7,23,34,.85);border:1.5px solid rgba(255,166,43,.6);color:#EAF6F8;font:600 13px Manrope,sans-serif;z-index:5}
+#taller{position:fixed;right:14px;top:84px;width:228px;display:none;flex-direction:column;gap:8px;padding:12px;border-radius:16px;background:rgba(7,23,34,.85);border:1.5px solid rgba(255,166,43,.6);color:#EAF6F8;font:600 13px Manrope,sans-serif;z-index:5}
 #taller h4{margin:2px 0 0;font:800 12px Manrope;color:#FFA62B;letter-spacing:.04em;text-transform:uppercase}
 #taller .row{display:flex;flex-wrap:wrap;gap:6px}
 #taller button{flex:1 1 auto;padding:6px 8px;border-radius:9px;border:1.5px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#EAF6F8;font:700 12px Manrope;cursor:pointer}
 #taller button.on{border-color:#FFA62B;background:rgba(255,166,43,.25)}
 #taller .sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 #taller .tot{font:600 12px Manrope;color:#9fb8c0}
-#luz{position:fixed;right:16px;top:120px;display:flex;flex-direction:column;gap:6px;padding:8px;border-radius:14px;background:rgba(7,23,34,.75);border:1.5px solid rgba(81,196,202,.5);z-index:5}
-#luz span{font:800 11px Manrope,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#9fb8c0;padding:2px 6px}
-#luz button{min-height:36px;padding:0 12px;border-radius:10px;border:0;background:transparent;color:#EAF6F8;font:700 13px Manrope,sans-serif;cursor:pointer;text-align:left}
-#luz button[aria-current]{background:#E8E038;color:#071722}
-#nav{position:fixed;left:50%;bottom:72px;transform:translateX(-50%);display:flex;gap:8px;padding:6px;border-radius:16px;background:rgba(7,23,34,.75);border:1.5px solid rgba(81,196,202,.5)}
-#nav button{min-height:44px;padding:0 18px;border-radius:12px;border:0;background:transparent;color:#EAF6F8;font:800 15px Manrope,sans-serif;cursor:pointer}
-#nav button[aria-current]{background:#51C4CA;color:#071722}
-#hint{position:fixed;left:16px;bottom:16px;font-size:14px;color:#8fb8c2;max-width:60ch;pointer-events:none}
+#dock{position:fixed;left:14px;top:64px;bottom:14px;width:236px;display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:18px;background:linear-gradient(180deg,rgba(9,30,42,.86),rgba(5,16,24,.86));border:1.5px solid rgba(81,196,202,.45);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);overflow:auto;z-index:5;transition:transform .35s}
+#dock.min{transform:translateX(calc(-100% + 46px))}
+#dockT{align-self:flex-end;width:34px;height:34px;border-radius:10px;border:0;background:rgba(81,196,202,.15);color:#EAF6F8;font-size:18px;cursor:pointer}
+#dock .sec{font:800 11px Manrope,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#7fa3ad;padding:6px 8px 2px}
+#nav{display:flex;flex-direction:column;gap:3px}
+#nav button{display:grid;grid-template-columns:14px 1fr;column-gap:10px;align-items:center;text-align:left;min-height:46px;padding:6px 10px;border-radius:12px;border:0;background:transparent;color:#EAF6F8;cursor:pointer}
+#nav button i{grid-row:span 2;width:12px;height:12px;border-radius:50%;background:var(--c);box-shadow:0 0 10px var(--c)}
+#nav button b{font:800 14px Manrope,sans-serif}
+#nav button small{font:600 11px Manrope,sans-serif;color:#8fb2bb}
+#nav button:hover{background:rgba(255,255,255,.06)}
+#nav button[aria-current]{background:linear-gradient(90deg,color-mix(in srgb,var(--c) 38%,transparent),transparent);box-shadow:inset 3px 0 0 var(--c)}
+#luz{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+#luz button{min-height:36px;padding:0 8px;border-radius:10px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.04);color:#EAF6F8;font:700 12px Manrope,sans-serif;cursor:pointer}
+#luz button[data-sombra]{grid-column:span 2}
+#luz button[aria-current]{background:#E8E038;color:#071722;border-color:#E8E038}
+#hint{position:fixed;left:270px;bottom:16px;font-size:14px;color:#8fb8c2;max-width:60ch;pointer-events:none}
 #toast{position:fixed;left:50%;bottom:70px;transform:translateX(-50%);background:rgba(7,23,34,.85);border:1.5px solid #E8E038;color:#EAF6F8;padding:10px 16px;border-radius:12px;font-weight:700;font-size:15px;opacity:0;transition:opacity .3s;pointer-events:none}
 #intro{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:radial-gradient(ellipse at 50% 45%,rgba(14,49,64,.85),#071722 70%);text-align:center;padding:24px;transition:opacity 1.2s}
 #intro h1{margin:0;font-size:clamp(40px,8vw,96px);line-height:1;font-weight:800;letter-spacing:-.02em;background:linear-gradient(180deg,#fff,#51C4CA);-webkit-background-clip:text;background-clip:text;color:transparent}
@@ -51,8 +59,22 @@ button:focus-visible{outline:2px solid #E8E038;outline-offset:2px}
 </div>
 <div id="hud"><div id="crumbs"></div><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end"><button id="login">Entrar con tu cuenta del Hub</button><button id="back">Volver</button></div></div>
 <div id="taller"><h4>Material</h4><div class="row" id="tMat"></div><h4>Pieza</h4><div class="row" id="tForma"></div><h4>Pieza elegida</h4><div class="row"><button id="tRot">Girar (R)</button><button id="tDup">Duplicar (D)</button><button id="tDel">Borrar (Supr)</button></div><h4>Proyecto</h4><div class="row"><button id="tCsv">Exportar CSV</button><button id="tClr">Empezar de cero</button></div><div class="tot" id="tTot"></div></div>
-<div id="luz"><span>Luz</span><button data-luz="dia">Día polar</button><button data-luz="ocaso">Atardecer</button><button data-luz="boreal">Boreal</button><button data-luz="galeria">Galería</button><button data-sombra>Sombras: sí</button></div>
-<nav id="nav"><button data-l="palace">Palacio</button><button data-l="biblioteca">Biblioteca</button><button data-l="boveda">Bóveda</button><button data-l="laboratorio">Laboratorio</button><button data-l="premios">Premios</button><button data-l="estudio">Estudio</button><button data-l="cochera">Cochera</button><button data-l="taller">Taller</button><button data-l="ficha">Ficha abierta</button></nav>
+<aside id="dock"><button id="dockT" aria-label="Mostrar u ocultar el menú">☰</button>
+<div class="sec">Salas</div>
+<nav id="nav">
+<button data-l="palace" style="--c:#51C4CA"><i></i><b>Palacio</b><small>Hub de Dirección</small></button>
+<button data-l="biblioteca" style="--c:#EC0F8F"><i></i><b>Biblioteca</b><small>Seguimientos</small></button>
+<button data-l="boveda" style="--c:#E8E038"><i></i><b>Bóveda</b><small>Finanzas por cliente</small></button>
+<button data-l="laboratorio" style="--c:#8C5CF5"><i></i><b>Laboratorio</b><small>Pizarrón, corcho, inspiración</small></button>
+<button data-l="premios" style="--c:#E5B53A"><i></i><b>Premios</b><small>Aspid y 28 Women's Health</small></button>
+<button data-l="estudio" style="--c:#F9258D"><i></i><b>Estudio</b><small>Video, Polo y posts</small></button>
+<button data-l="cochera" style="--c:#2F7DE1"><i></i><b>Cochera</b><small>Entregables de Trineo</small></button>
+<button data-l="taller" style="--c:#FFA62B"><i></i><b>Taller</b><small>Construcción por bloques</small></button>
+<button data-l="ficha" style="--c:#9fb8c0"><i></i><b>Ficha abierta</b><small>La última que abriste</small></button>
+</nav>
+<div class="sec">Ambiente</div>
+<div id="luz"><button data-luz="dia">☀ Día polar</button><button data-luz="ocaso">🌅 Atardecer</button><button data-luz="boreal">🌌 Boreal</button><button data-luz="galeria">◻ Galería</button><button data-sombra>Sombras: sí</button></div>
+</aside>
 <div id="hint"></div>
 <div id="toast"></div>
 <div id="tag">Prototipo · historial de Adium tomado del proyecto; con tu cuenta del Hub se suman las fichas en vivo</div>
@@ -1184,6 +1206,7 @@ backEl.onclick = goUp;
 addEventListener('keydown', e => { if (e.key === 'Escape') goUp(); });
 document.querySelectorAll('#nav button').forEach(b => b.onclick = () => go(b.dataset.l));
 document.querySelectorAll('#luz [data-luz]').forEach(b => b.onclick = () => aplicarLuz(b.dataset.luz));
+document.getElementById('dockT').onclick = () => document.getElementById('dock').classList.toggle('min');
 document.querySelector('#luz [data-sombra]').onclick = () => aplicarSombras(!sombras);
 aplicarLuz(luzSel); aplicarSombras(sombras); sombrear(); setInterval(() => { sombrear(); escalarLuces(); }, 3000);
 let toastT; function toast(t){ const el = document.getElementById('toast'); el.textContent = t; el.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(()=> el.style.opacity = 0, 2200); }
@@ -1677,10 +1700,31 @@ const floating = []; let wristSt = null;
 const tmp = new THREE.Matrix4();
 const ctls = [];
 // menú de muñeca: aparece en el control izquierdo cuando lo volteas a ver
-const wrist = new THREE.Group(); wrist.visible = false; wrist.scale.setScalar(1.25); // vive en el mundo: flota sobre la muñeca izquierda y siempre te da la cara
-[['Cambiar luz', '#E8E038', () => { const ks = Object.keys(LUCES), k = ks[(ks.indexOf(luzSel) + 1) % ks.length]; aplicarLuz(k); toast('Luz: ' + LUCES[k].n); }], ['Girar a la izquierda', '#9fb8c0', () => turnHead(Math.PI/6)], ['Girar a la derecha', '#9fb8c0', () => turnHead(-Math.PI/6)], ['Guardar todas las fichas', '#E8E038', () => storeAll()], ['Palacio', C.teal, () => go('palace')], ['Biblioteca', C.mag, () => go('biblioteca')], ['Bóveda', C.yel, () => go('boveda')], ['Laboratorio', C.vio, () => go('laboratorio')], ['Premios', '#E5B53A', () => go('premios')], ['Estudio de Polar', '#F9258D', () => go('estudio')], ['Cochera · Trineo', '#2F7DE1', () => go('cochera')], ['Taller', '#FFA62B', () => go('taller')], ['Ficha de Adium', C.yel, () => openBook(curated[0])], ['Regresar / cerrar ficha', '#9fb8c0', () => goUp()]].forEach(([t, c, act], i) => {
-  const p = panel({ w:0.16, h:0.045, px:2400, color:c, title:t, alpha:.35, act }); p.position.set(0, 0.125 - i*0.05, 0); wrist.add(p);
-});
+const wrist = new THREE.Group(); wrist.visible = false; wrist.scale.setScalar(1.15); // vive en el mundo: flota sobre la muñeca izquierda y siempre te da la cara
+// tableta de muñeca: encabezado, salas en dos columnas y acciones abajo
+function tileTex(t, c, sub, on){ const cv = document.createElement('canvas'); cv.width = 512; cv.height = 160; const x = cv.getContext('2d');
+  x.fillStyle = on ? rgba(c, .9) : 'rgba(6,20,28,.92)'; x.beginPath(); x.roundRect(4, 4, 504, 152, 30); x.fill();
+  x.lineWidth = 4; x.strokeStyle = rgba(c, on ? 1 : .7); x.stroke();
+  x.fillStyle = c; x.beginPath(); x.arc(46, 80, 16, 0, Math.PI * 2); x.fill();
+  x.fillStyle = on ? '#071722' : '#FFFFFF'; x.font = '800 46px Manrope'; let fs = 46; while (x.measureText(t).width > 410 && fs > 28){ fs -= 2; x.font = `800 ${fs}px Manrope`; }
+  x.fillText(t, 80, sub ? 74 : 96); if (sub){ x.font = '600 28px Manrope'; x.fillStyle = on ? 'rgba(7,23,34,.75)' : 'rgba(234,246,248,.6)'; x.fillText(sub, 80, 118); }
+  const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8; return tx; }
+function wtile(t, c, sub, act, x, y, w = .125){ const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w * 160 / 512), new THREE.MeshBasicMaterial({ map:tileTex(t, c, sub), transparent:true, depthWrite:false }));
+  m.position.set(x, y, .002); m.userData = { act, t, c, sub }; clickables.push(m); wrist.add(m); return m; }
+const WT = {};
+{ const plate = new THREE.Mesh(new RoundedBoxGeometry(.285, .36, .008, 2, .012), new THREE.MeshStandardMaterial({ color:0x061822, roughness:.35, metalness:.4, transparent:true, opacity:.88, emissive:0x0a2a36, emissiveIntensity:.4 }));
+  plate.position.set(0, .0, -.006); wrist.add(plate);
+  const hd = panel({ w:.26, h:.038, px:2000, color:C.teal, kicker:'Mind Polar Palace', alpha:.0 }); hd.position.set(0, .158, 0); wrist.add(hd);
+  const S = [['Palacio', C.teal, 'Hub de Dirección', 'palace'], ['Biblioteca', C.mag, 'Seguimientos', 'biblioteca'], ['Bóveda', C.yel, 'Finanzas', 'boveda'], ['Laboratorio', C.vio, 'Creatividad', 'laboratorio'],
+    ['Premios', '#E5B53A', 'Aspid y 28WH', 'premios'], ['Estudio', '#F9258D', 'Video y posts', 'estudio'], ['Cochera', '#2F7DE1', 'Trineo', 'cochera'], ['Taller', '#FFA62B', 'Bloques', 'taller']];
+  S.forEach(([t, c, sub, k], i) => { WT[k] = wtile(t, c, sub, () => go(k), (i % 2 ? .068 : -.068), .118 - Math.floor(i / 2) * .044); });
+  const A = [['Cambiar luz', '#E8E038', () => LUCES[luzSel].n, () => { const ks = Object.keys(LUCES), k = ks[(ks.indexOf(luzSel) + 1) % ks.length]; aplicarLuz(k); }],
+    ['Sombras', '#E8E038', () => sombras ? 'Encendidas' : 'Apagadas', () => aplicarSombras(!sombras)],
+    ['Girar ←', '#9fb8c0', null, () => turnHead(Math.PI/6)], ['Girar →', '#9fb8c0', null, () => turnHead(-Math.PI/6)],
+    ['Guardar fichas', '#E8E038', null, () => storeAll()], ['Regresar', '#9fb8c0', null, () => goUp()]];
+  A.forEach(([t, c, sub, act], i) => { const m = wtile(t, c, sub ? sub() : null, () => { act(); if (sub){ m.material.map.dispose(); m.material.map = tileTex(t, c, sub()); } }, (i % 2 ? .068 : -.068), -.068 - Math.floor(i / 2) * .044); }); }
+document.fonts?.ready.then(() => setTimeout(() => wrist.children.forEach(m => { if (m.userData?.t){ m.material.map.dispose(); m.material.map = tileTex(m.userData.t, m.userData.c, m.userData.sub, m.userData.on); } }), 300));
+function wristSala(){ Object.entries(WT).forEach(([k, m]) => { const on = k === level; if (m.userData.on === on) return; m.userData.on = on; m.material.map.dispose(); m.material.map = tileTex(m.userData.t, m.userData.c, m.userData.sub, on); }); }
 
 for (let i=0;i<2;i++){
   const ctl = renderer.xr.getController(i);
@@ -1764,10 +1808,10 @@ function xrInput(dt){
   if (wristSt){ const cam = renderer.xr.getCamera(), cp = new THREE.Vector3(), ap = new THREE.Vector3(), fw = new THREE.Vector3(0,0,-1); cam.getWorldPosition(cp); fw.applyQuaternion(cam.getWorldQuaternion(new THREE.Quaternion()));
     const i = ctls.indexOf(wristSt), wj = hands[i]?.joints?.['wrist'];
     if (wristSt.hand && wj && wj.visible !== false) wj.getWorldPosition(ap); else wristSt.grip.getWorldPosition(ap);
-    const up = new THREE.Vector3(0, .14, 0), toCam = cp.clone().sub(ap); const d = toCam.length(); toCam.normalize();
+    const up = new THREE.Vector3(0, .24, 0), toCam = cp.clone().sub(ap); const d = toCam.length(); toCam.normalize();
     wrist.position.copy(ap).add(up).addScaledVector(toCam, .05); wrist.lookAt(cp);
     const look = ap.clone().sub(cp).normalize().dot(fw);
-    wrist.visible = (wrist.visible ? look > .72 : look > .82) && d < .8 && !(ap.x === 0 && ap.y === 0 && ap.z === 0); }
+    if (wrist.visible) wristSala(); wrist.visible = (wrist.visible ? look > .72 : look > .82) && d < .8 && !(ap.x === 0 && ap.y === 0 && ap.z === 0); }
   for (const st of ctls){
     if (level === 'laboratorio' && st.pinchOn){ // dibujar en el pizarrón con el gatillo o el pellizco
       tmp.identity().extractRotation(st.ctl.matrixWorld); ray.ray.origin.setFromMatrixPosition(st.ctl.matrixWorld); ray.ray.direction.set(0,0,-1).applyMatrix4(tmp);
@@ -1779,7 +1823,7 @@ function xrInput(dt){
     st.line.scale.z = h ? h.distance : fl ? fl.distance : 12; st.dot.visible = !!(h || fl);
     if (h) { st.dot.position.copy(h.point); st.dot.scale.setScalar(Math.max(0.003, h.distance * 0.006)); }
     else if (fl) { st.dot.position.copy(fl.point); st.dot.scale.set(.25, .02, .25); }
-    if (h?.object !== st.hover){ if (st.hover) st.hover.scale.setScalar(1); st.hover = h?.object || null; if (st.hover) st.hover.scale.setScalar(st.hover.parent === wrist ? 1.18 : 1.06); }
+    if (h?.object !== st.hover){ if (st.hover) st.hover.scale.setScalar(1); st.hover = h?.object || null; if (st.hover) st.hover.scale.setScalar(st.hover.parent === wrist ? 1.05 : 1.06); }
     if (st.scaleOf){ const a = new THREE.Vector3(), b = new THREE.Vector3(); st.ctl.getWorldPosition(a); st.scaleOf.other.ctl.getWorldPosition(b);
       const k = THREE.MathUtils.clamp(st.scaleOf.s0 * a.distanceTo(b) / Math.max(0.02, st.scaleOf.d0), 0.05, 8); st.scaleOf.o.scale.setScalar(k); }
     const gp = st.gp; if (!gp) continue;
