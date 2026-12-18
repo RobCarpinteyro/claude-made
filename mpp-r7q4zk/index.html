@@ -224,7 +224,7 @@ const L = {
   palace:{ pos:new THREE.Vector3(0,3.4,11.5), tgt:new THREE.Vector3(0,1.4,0), crumbs:['Mind Polar Palace'], hint:'Arrastra para girar. Toca «Seguimientos comerciales» para bajar a la biblioteca de clientes.' },
   biblioteca:{ pos:new THREE.Vector3(0,-7.9,-31.4), tgt:new THREE.Vector3(0,-7.95,-32.4), crumbs:['Mind Polar Palace','Seguimientos comerciales'], hint:'Cada estante es un cliente y cada libro una ficha, del más reciente al más viejo. Toca un libro para abrirlo.', up:'palace' },
   boveda:{ pos:new THREE.Vector3(-31,-6.2,-1.5), tgt:new THREE.Vector3(-42,-6.8,-7), crumbs:['Mind Polar Palace','La Bóveda'], hint:'Administración y finanzas. Sala en diseño: aquí vivirán facturas, flujo y paquetes.', up:'palace' },
-  laboratorio:{ pos:new THREE.Vector3(30.5,-6.4,-2), tgt:new THREE.Vector3(36.5,-7.4,-4), crumbs:['Mind Polar Palace','El Laboratorio'], hint:'Creatividad y producción. Sala en diseño: aquí se crea lo creativo.', up:'palace' },
+  laboratorio:{ pos:new THREE.Vector3(29,-7.2,-4), tgt:new THREE.Vector3(38,-6.6,-4), crumbs:['Mind Polar Palace','El Laboratorio'], hint:'Dibuja en el pizarrón arrastrando el mouse (en el visor, con el gatillo o el pellizco). Toca un marco para poner un póster o pega una imagen con Ctrl+V. «+ Nota» pega una nota en el corcho.', up:'palace' },
   premios:{ pos:new THREE.Vector3(0,-7.9,39.5), tgt:new THREE.Vector3(0,-8.1,33), crumbs:['Mind Polar Palace','Sala de Premios'], hint:'Reconocimientos: 28 Women\u2019s Health arriba y Aspid abajo. Toca un libro para abrirlo.', up:'palace' },
   ficha:{ pos:new THREE.Vector3(-3,-10.6,-47.5), tgt:new THREE.Vector3(1.8,-16,-64), crumbs:['Mind Polar Palace','Seguimientos comerciales','Ficha'], hint:'Cada plano es un área. El haz une lo que tocó la ficha. Abajo, las demás fichas del mismo cliente.', up:'biblioteca' }
 };
@@ -330,11 +330,12 @@ const spinners = [];
     floor(c.y, c.z, 9.5, 0x8C5CF5, c.x);
     const table = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.4, .18, 48), metal('#8C5CF5', .2)); table.position.set(c.x, c.y + 1.05, c.z); scene.add(table);
     const leg = new THREE.Mesh(new THREE.CylinderGeometry(.3, .5, 1, 16), metal('#cfd8dc', .05)); leg.position.set(c.x, c.y + .5, c.z); scene.add(leg);
-    [[new THREE.TorusKnotGeometry(.45, .14, 120, 16), C.mag, -1.3], [new THREE.IcosahedronGeometry(.55, 0), C.teal, 0], [new THREE.OctahedronGeometry(.5, 0), C.yel, 1.3]].forEach(([g, col, x]) => {
-      const m = new THREE.Mesh(g, new THREE.MeshPhysicalMaterial({ color:new THREE.Color(col), emissive:new THREE.Color(col), emissiveIntensity:.35, roughness:.2, metalness:.2, clearcoat:1, flatShading:true }));
-      m.position.set(c.x + .6, c.y + 2.3, c.z + x); scene.add(m); spinners.push({ o:m, ax:'y', v:.6 + Math.abs(x) * .3, bob:x }); });
+    // pedestal holográfico donde vivirá Polo animatrónico (modelo 3D en camino)
+    { const ring = new THREE.Mesh(new THREE.TorusGeometry(1.1, .035, 10, 64), new THREE.MeshBasicMaterial({ color:new THREE.Color(C.teal), toneMapped:false })); ring.rotation.x = Math.PI / 2; ring.position.set(c.x, c.y + 1.16, c.z); scene.add(ring);
+      const cone = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 1.6, 48, 1, true), new THREE.MeshBasicMaterial({ color:new THREE.Color(C.teal), transparent:true, opacity:.07, side:THREE.DoubleSide, depthWrite:false })); cone.position.set(c.x, c.y + 1.95, c.z); scene.add(cone);
+      const lp = panel({ w:2.4, h:.7, px:600, color:C.teal, kicker:'Próximamente', title:'Polo animatrónico', alpha:.25 }); lp.position.set(c.x, c.y + 1.9, c.z); scene.add(lp); bobbers.push({ m:lp, bill:true, base:c.y + 1.9, ph:0 }); }
     const t = panel({ w:5.4, h:1.5, color:C.vio, kicker:'Creatividad y producción', title:'El Laboratorio', alpha:.18 }); t.position.set(c.x, c.y + 6.8, c.z); t.lookAt(V.palace.c.x, c.y + 6.8, V.palace.c.z); scene.add(t);
-    const s = panel({ w:4.2, h:1.2, color:C.vio, kicker:'En diseño', title:'Aquí se crea lo creativo', alpha:.12 }); s.position.set(c.x + 3.2, c.y + 2.2, c.z + 2.4); s.lookAt(V.palace.c.x, c.y + 2.2, V.palace.c.z); scene.add(s); }
+    }
 }
 // acantilado de iceberg: tres terrazas de hielo tallado (palacio arriba, biblioteca y ficha más abajo) sobre el mar polar
 {
@@ -632,6 +633,7 @@ function openBook(bk, nav=true){
   stack.visible = !isRel; planes.forEach(p => p.visible = true); ficha.visible = true;
   entrada.visible = bk.id === 'adium_0';
   ctxP.visible = !!bk.ctx;
+  try { showLabNotes(bk); } catch {}
   if (bk.ctx) redraw(ctxP, { kicker: bk.kind === 'Relación' ? 'Plan de contacto' : 'Historia del proyecto', title: bk.ctx.title, body: bk.ctx.body, bodySize:32, alpha:.14 });
   const pts = [];
   planes.forEach((pl, k) => {
@@ -942,6 +944,115 @@ renderer.domElement.addEventListener('wheel', e => { if (!drag) return; e.preven
 renderer.domElement.addEventListener('pointerup', e => { if (drag?.moved) { down = null; return; } if (down && Math.hypot(e.clientX-down.x, e.clientY-down.y) < 18){ const o = hit(e.clientX, e.clientY); if (o) o.userData.act(); } down = null; });
 renderer.domElement.addEventListener('pointermove', e => { const o = hit(e.clientX, e.clientY); if (o !== hover){ if (hover) hover.scale.setScalar(1); hover = o; if (o) o.scale.setScalar(1.06); renderer.domElement.style.cursor = o ? 'pointer' : 'grab'; } });
 
+// ---------- Laboratorio: pizarrón, corcho y pósters (se guardan en este dispositivo) ----------
+const LAB = VILLA.laboratorio.c, LS = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const labSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { toast('Ya no cabe más en este dispositivo: borra algo del laboratorio'); return false; } };
+function labFrame(w, h, col, g){ const f = new THREE.Mesh(new THREE.BoxGeometry(w + .16, h + .16, .08), metal(col, .35)); f.position.z = -.05; g.add(f);
+  const e = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w + .2, h + .2, .1)), new THREE.LineBasicMaterial({ color:new THREE.Color(col), toneMapped:false })); e.position.z = -.05; g.add(e); }
+function labAt(g, x, z, y){ g.position.set(LAB.x + x, LAB.y + y, LAB.z + z); g.lookAt(LAB.x, LAB.y + y, LAB.z); scene.add(g); }
+// pizarrón
+const BW = 7, BH = 3.4, bcv = document.createElement('canvas'); bcv.width = 2048; bcv.height = Math.round(2048 * BH / BW);
+const bx = bcv.getContext('2d'); function boardBg(){ bx.fillStyle = '#07141b'; bx.fillRect(0, 0, bcv.width, bcv.height); bx.strokeStyle = 'rgba(0,201,183,.08)'; bx.lineWidth = 2; for (let x = 0; x < bcv.width; x += 64){ bx.beginPath(); bx.moveTo(x, 0); bx.lineTo(x, bcv.height); bx.stroke(); } for (let y = 0; y < bcv.height; y += 64){ bx.beginPath(); bx.moveTo(0, y); bx.lineTo(bcv.width, y); bx.stroke(); } }
+boardBg(); { const saved = localStorage.getItem('mpp_lab_board'); if (saved){ const im = new Image(); im.onload = () => { bx.drawImage(im, 0, 0, bcv.width, bcv.height); btex.needsUpdate = true; }; im.src = saved; } }
+const btex = new THREE.CanvasTexture(bcv); btex.colorSpace = THREE.SRGBColorSpace; btex.anisotropy = 8;
+const boardG = new THREE.Group(); const board = new THREE.Mesh(new THREE.PlaneGeometry(BW, BH), new THREE.MeshBasicMaterial({ map:btex, toneMapped:false }));
+boardG.add(board); labFrame(BW, BH, C.vio, boardG); labAt(boardG, 7.6, 0, 3.4);
+const pen = { c:'#EAF6F8', w:6 }; let penBtns = [];
+const PENS = [['Blanco', '#EAF6F8'], ['Turquesa', C.teal], ['Amarillo', C.yel], ['Magenta', C.mag], ['Borrador', 'erase']];
+function setPen(c){ pen.c = c; pen.w = c === 'erase' ? 46 : 6; penBtns.forEach(b => redraw(b, { alpha: b.userData.pen === c ? .55 : .15 })); }
+PENS.forEach(([n, c], i) => { const b = panel({ w:1.05, h:.42, px:500, color: c === 'erase' ? '#9fb8c0' : c, title:n, alpha: i ? .15 : .55, act:() => setPen(c) }); b.userData.pen = c; b.position.set(-BW / 2 + .55 + i * 1.12, -BH / 2 - .35, .05); boardG.add(b); penBtns.push(b); });
+[['Texto', C.teal, () => boardText()], ['Limpiar', '#ff5a6e', () => { boardBg(); btex.needsUpdate = true; boardStore(); }], ['💾 Guardar', C.yel, () => boardSave()]].forEach(([n, c, act], i) => {
+  const b = panel({ w:1.2, h:.42, px:500, color:c, title:n, alpha:.3, act }); b.position.set(BW / 2 - 3.25 + i * 1.3, -BH / 2 - .35, .05); boardG.add(b); });
+const bTitle = panel({ w:3.4, h:.5, px:600, color:C.vio, kicker:'', title:'Pizarrón del laboratorio', alpha:.25 }); bTitle.position.set(0, BH / 2 + .38, .05); boardG.add(bTitle);
+let lastUV = null;
+function boardDraw(uv){ const x = uv.x * bcv.width, y = (1 - uv.y) * bcv.height;
+  bx.lineCap = bx.lineJoin = 'round'; bx.lineWidth = pen.w; bx.strokeStyle = pen.c === 'erase' ? '#07141b' : pen.c; bx.shadowColor = pen.c === 'erase' ? 'transparent' : pen.c; bx.shadowBlur = pen.c === 'erase' ? 0 : 10;
+  bx.beginPath(); if (lastUV) bx.moveTo(lastUV.x, lastUV.y); else bx.moveTo(x - .1, y); bx.lineTo(x, y); bx.stroke(); bx.shadowBlur = 0; lastUV = { x, y }; btex.needsUpdate = true; }
+function boardEnd(){ if (lastUV) boardStore(); lastUV = null; }
+function boardStore(){ try { localStorage.setItem('mpp_lab_board', bcv.toDataURL('image/webp', .85)); } catch {} }
+let textY = 120;
+function boardText(){ if (renderer.xr.isPresenting) return toast('Para escribir texto usa la computadora; en el visor dibuja con el gatillo'); const t = prompt('¿Qué quieres escribir en el pizarrón?'); if (!t) return;
+  bx.font = '700 64px Manrope'; bx.fillStyle = pen.c === 'erase' ? '#EAF6F8' : pen.c; wrap(bx, t, bcv.width - 160).forEach(l => { if (textY > bcv.height - 40) textY = 120; bx.fillText(l, 80, textY); textY += 80; }); textY += 30; btex.needsUpdate = true; boardStore(); }
+// elegir a qué proyecto pertenece (en la computadora; en el visor usa la ficha abierta por última vez)
+function pickProject(cb){
+  if (renderer.xr.isPresenting) return cb(curBook);
+  const all = [...curated, ...liveBooks], ov = document.createElement('div');
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(2,8,12,.72);display:flex;align-items:center;justify-content:center;z-index:60';
+  ov.innerHTML = `<div style="background:#0b1d26;border:1px solid #00C9B7;border-radius:18px;padding:22px;width:min(520px,92vw);font:500 15px Manrope;color:#EAF6F8">
+    <div style="font-weight:800;font-size:19px;margin-bottom:10px">¿A qué proyecto pertenece?</div>
+    <select style="width:100%;padding:10px;border-radius:10px;background:#07141b;color:#EAF6F8;border:1px solid #2a4a55;font:500 15px Manrope">
+      <option value="">Sin proyecto (solo laboratorio)</option>${all.map(b => `<option value="${b.id}" ${curBook?.id === b.id ? 'selected' : ''}>${(b.client + ' · ' + b.title).replace(/</g, '&lt;')}</option>`).join('')}</select>
+    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px"><button data-x style="padding:9px 16px;border-radius:10px;background:transparent;color:#EAF6F8;border:1px solid #2a4a55;cursor:pointer">Cancelar</button><button data-ok style="padding:9px 16px;border-radius:10px;background:#00C9B7;color:#04161c;border:0;font-weight:800;cursor:pointer">Guardar</button></div></div>`;
+  document.body.appendChild(ov);
+  ov.querySelector('[data-x]').onclick = () => ov.remove();
+  ov.querySelector('[data-ok]').onclick = () => { const id = ov.querySelector('select').value; ov.remove(); cb(all.find(b => b.id === id) || null); };
+}
+function labNotes(){ return LS('mpp_lab_notas', []); }
+function boardSave(){
+  pickProject(bk => {
+    const sm = document.createElement('canvas'); sm.width = 1024; sm.height = Math.round(1024 * bcv.height / bcv.width); sm.getContext('2d').drawImage(bcv, 0, 0, sm.width, sm.height);
+    const n = labNotes(); n.unshift({ id:'n' + Date.now(), tipo:'pizarrón', book: bk?.id || '', proyecto: bk ? bk.client + ' · ' + bk.title : 'Sin proyecto', img: sm.toDataURL('image/jpeg', .8), t: Date.now() });
+    if (!labSet('mpp_lab_notas', n.slice(0, 40))) return;
+    if (!renderer.xr.isPresenting){ const a = document.createElement('a'); a.download = `pizarron-${new Date().toISOString().slice(0, 16).replace(':', '')}.png`; a.href = bcv.toDataURL('image/png'); a.click(); }
+    toast(bk ? `Guardado en las notas de «${bk.title}»` : 'Guardado en el laboratorio'); buildCork();
+  });
+}
+// corcho de notas
+const CW = 4.6, CH = 3.2, corkG = new THREE.Group();
+{ const cv = document.createElement('canvas'); cv.width = 512; cv.height = 356; const x = cv.getContext('2d'); x.fillStyle = '#3a2a1c'; x.fillRect(0, 0, 512, 356);
+  for (let i = 0; i < 5000; i++){ x.fillStyle = `rgba(${150 + Math.random() * 60},${100 + Math.random() * 50},${50 + Math.random() * 30},${.25 + Math.random() * .4})`; x.fillRect(Math.random() * 512, Math.random() * 356, 2, 2); }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+  corkG.add(new THREE.Mesh(new THREE.PlaneGeometry(CW, CH), new THREE.MeshStandardMaterial({ map:t, roughness:.9, emissive:0xffffff, emissiveMap:t, emissiveIntensity:.35 }))); }
+labFrame(CW, CH, C.yel, corkG); labAt(corkG, 3.4, -7, 2.4);
+const corkTitle = panel({ w:2.6, h:.5, px:600, color:C.yel, title:'Corcho de notas', alpha:.25 }); corkTitle.position.set(-CW / 2 + 1.3, CH / 2 + .38, .05); corkG.add(corkTitle);
+const addNote = panel({ w:1.3, h:.5, px:500, color:C.yel, title:'+ Nota', alpha:.4, act:() => newNote() }); addNote.position.set(CW / 2 - .65, CH / 2 + .38, .05); corkG.add(addNote);
+const corkItems = new THREE.Group(); corkG.add(corkItems);
+const STICKY = ['#FFE66B', '#7CF2E6', '#FF8FC7', '#B9A3FF', '#9CF29A'];
+function newNote(){ if (renderer.xr.isPresenting) return toast('Las notas se escriben en la computadora'); const t = prompt('Escribe la nota'); if (!t) return;
+  pickProject(bk => { const n = labNotes(); n.unshift({ id:'n' + Date.now(), tipo:'nota', txt:t, c:STICKY[n.length % STICKY.length], book: bk?.id || '', proyecto: bk ? bk.client + ' · ' + bk.title : 'Sin proyecto', t:Date.now() }); labSet('mpp_lab_notas', n.slice(0, 40)); buildCork(); toast('Nota pegada'); }); }
+function buildCork(){
+  for (let i = corkItems.children.length - 1; i >= 0; i--){ const o = corkItems.children[i]; corkItems.remove(o); const k = clickables.indexOf(o); if (k >= 0) clickables.splice(k, 1); }
+  labNotes().slice(0, 12).forEach((nt, i) => {
+    const col = i % 4, row = Math.floor(i / 4), w = 1.0, h = .9;
+    const p = nt.tipo === 'pizarrón'
+      ? panel({ w, h, px:300, color:C.vio, kicker:nt.proyecto, img:nt.img, imgH:.62, alpha:.5, act:() => delNote(nt) })
+      : panel({ w, h, px:300, color:nt.c, kicker:nt.proyecto, body:[nt.txt], bodySize:30, alpha:.85, act:() => delNote(nt) });
+    p.position.set(-CW / 2 + .62 + col * 1.12, CH / 2 - .58 - row * 1.0, .04 + i * .001); p.rotation.z = (Math.sin(i * 7.3) * .06); corkItems.add(p);
+    const pin = new THREE.Mesh(new THREE.SphereGeometry(.045, 12, 8), new THREE.MeshStandardMaterial({ color:0xff4d5e, metalness:.3, roughness:.3 })); pin.position.set(0, h / 2 - .08, .04); p.add(pin);
+  });
+}
+function delNote(nt){ if (renderer.xr.isPresenting) return; if (!confirm('¿Quitar esta nota del corcho?')) return; labSet('mpp_lab_notas', labNotes().filter(n => n.id !== nt.id)); buildCork(); }
+buildCork();
+// pósters: toca un marco para poner una imagen (o pega una con Ctrl+V estando en el laboratorio)
+const posterG = new THREE.Group(); labAt(posterG, 3.4, 7, 2.4);
+const PW = 1.7, PH = 2.3, posters = [];
+const fileIn = document.createElement('input'); fileIn.type = 'file'; fileIn.accept = 'image/*'; let fileSlot = 0;
+fileIn.onchange = () => { const f = fileIn.files[0]; if (f) posterFrom(f, fileSlot); fileIn.value = ''; };
+function posterFrom(blob, i){ const im = new Image(); im.onload = () => { const k = Math.min(1, 1100 / Math.max(im.width, im.height)), cv = document.createElement('canvas'); cv.width = im.width * k; cv.height = im.height * k; cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
+  const p = LS('mpp_lab_posters', []); p[i] = cv.toDataURL('image/jpeg', .82); if (labSet('mpp_lab_posters', p)) { setPoster(i, p[i]); toast('Póster pegado'); } URL.revokeObjectURL(im.src); }; im.src = URL.createObjectURL(blob); }
+function setPoster(i, src){ const m = posters[i]; if (!src){ m.material.map = null; m.material.color.set(0x0b1d26); m.material.needsUpdate = true; m.userData.empty.visible = true; return; }
+  new THREE.TextureLoader().load(src, t => { t.colorSpace = THREE.SRGBColorSpace; m.material.map = t; m.material.color.set(0xffffff); m.material.needsUpdate = true; m.userData.empty.visible = false; }); }
+[-1, 0, 1].forEach((k, i) => { const g = new THREE.Group(); g.position.x = k * (PW + .35); posterG.add(g);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(PW, PH), new THREE.MeshBasicMaterial({ color:0x0b1d26, toneMapped:false })); g.add(m); labFrame(PW, PH, C.mag, g);
+  m.userData.act = () => { if (renderer.xr.isPresenting) return toast('Los pósters se ponen desde la computadora'); fileSlot = i; fileIn.click(); }; clickables.push(m);
+  const e = panel({ w:1.4, h:.7, px:400, color:C.mag, title:'+ Póster', alpha:.2 }); e.position.z = .01; g.add(e); m.userData.empty = e; posters.push(m); });
+const pTitle = panel({ w:2.6, h:.5, px:600, color:C.mag, title:'Pósters e inspiración', alpha:.25 }); pTitle.position.set(0, PH / 2 + .42, .05); posterG.add(pTitle);
+LS('mpp_lab_posters', []).forEach((src, i) => src && setPoster(i, src));
+addEventListener('paste', e => { if (level !== 'laboratorio') return; const it = [...(e.clipboardData?.items || [])].find(x => x.type.startsWith('image/')); if (!it) return;
+  const p = LS('mpp_lab_posters', []); let i = [0, 1, 2].find(j => !p[j]); if (i === undefined) i = (LS('mpp_lab_pnext', 0)) % 3; labSet('mpp_lab_pnext', i + 1); posterFrom(it.getAsFile(), i); });
+// dibujar con el mouse
+renderer.domElement.addEventListener('pointerdown', e => { if (level !== 'laboratorio') return; ptr.set(e.clientX/innerWidth*2-1, -(e.clientY/innerHeight)*2+1); ray.setFromCamera(ptr, camera);
+  const h = ray.intersectObject(board, false)[0]; if (!h) return; e.stopImmediatePropagation(); controls.enabled = false; lastUV = null; boardDraw(h.uv);
+  const mv = ev => { ptr.set(ev.clientX/innerWidth*2-1, -(ev.clientY/innerHeight)*2+1); ray.setFromCamera(ptr, camera); const q = ray.intersectObject(board, false)[0]; if (q) boardDraw(q.uv); else lastUV = null; };
+  const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); boardEnd(); if (!flight) controls.enabled = true; };
+  addEventListener('pointermove', mv); addEventListener('pointerup', up); }, { capture:true });
+// notas del laboratorio dentro de la ficha del proyecto
+const labP = panel({ w:3.9, h:2.6, color:C.vio, kicker:'Notas del laboratorio', title:'', alpha:.18, bodySize:28 }); cardify(labP, C.vio);
+labP.position.set(ficha.position.x, ficha.position.y - 4.3, ficha.position.z); labP.rotation.copy(ficha.rotation); labP.visible = false; FR.add(labP);
+function showLabNotes(bk){ const ns = labNotes().filter(n => n.book === bk.id); labP.visible = ns.length > 0; if (!ns.length) return;
+  const img = ns.find(n => n.img)?.img || null, body = ns.filter(n => n.txt).slice(0, 4).map(n => '• ' + n.txt);
+  redraw(labP, { title: `${ns.length} ${ns.length === 1 ? 'nota' : 'notas'}`, img, imgH:.5, body: body.length ? body : ['Pizarrón guardado ' + new Date(ns[0].t).toLocaleDateString('es-MX')] }); }
+
 // ---------- Meta Quest (WebXR) ----------
 document.body.appendChild(VRButton.createButton(renderer, { optionalFeatures:['local-floor','bounded-floor','hand-tracking','layers'] }));
 const handFactory = new XRHandModelFactory();
@@ -1034,12 +1145,14 @@ for (let i=0;i<2;i++){
   ctl.addEventListener('disconnected', () => { st.gp = null; });
   // gatillo o pellizco: abrir lo que apunta el rayo
   ctl.addEventListener('selectstart', () => {
+    st.pinchOn = true;
     if (!st.hand) return fire(st);
     // con las manos: pellizco corto abre; pellizco sostenido agarra (o escala si la otra mano ya tiene algo)
     st.pinchT = performance.now(); clearTimeout(st.pinchTimer);
     st.pinchTimer = setTimeout(() => { st.pinchTimer = null; ctl.dispatchEvent({ type:'squeezestart' }); }, 350);
   });
   ctl.addEventListener('selectend', () => {
+    st.pinchOn = false; if (st.drawing){ st.drawing = false; boardEnd(); }
     if (!st.hand) return;
     if (st.pinchTimer){ clearTimeout(st.pinchTimer); st.pinchTimer = null; fire(st); } else ctl.dispatchEvent({ type:'squeezeend' });
   });
@@ -1102,6 +1215,9 @@ let turnLock = false;
 function xrInput(dt){
   { const cam = renderer.xr.getCamera(), cp = new THREE.Vector3(), wp = new THREE.Vector3(), n = new THREE.Vector3(0,0,1); cam.getWorldPosition(cp); wrist.getWorldPosition(wp); n.applyQuaternion(wrist.getWorldQuaternion(new THREE.Quaternion())); wrist.visible = !!wrist.parent && n.dot(cp.sub(wp).normalize()) > 0.35; }
   for (const st of ctls){
+    if (level === 'laboratorio' && st.pinchOn){ // dibujar en el pizarrón con el gatillo o el pellizco
+      tmp.identity().extractRotation(st.ctl.matrixWorld); ray.ray.origin.setFromMatrixPosition(st.ctl.matrixWorld); ray.ray.direction.set(0,0,-1).applyMatrix4(tmp);
+      const q = ray.intersectObject(board, false)[0]; if (q){ if (!st.drawing){ st.drawing = true; lastUV = null; } boardDraw(q.uv); } else if (st.drawing){ st.drawing = false; boardEnd(); } }
     const h = aim(st);
     const fl = h || ray.ray.direction.y >= -0.3 ? null : ray.intersectObjects(FLOORS, false)[0];
     { const p = new THREE.Vector3(); st.ctl.getWorldPosition(p); if (st.last && dt > 0) st.vel.lerp(p.clone().sub(st.last).divideScalar(dt), .5); st.last = p; }
