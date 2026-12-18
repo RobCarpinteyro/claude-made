@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="mpp-version" content="2026-12-18 lab-cuartos">
+<meta name="mpp-version" content="2026-12-18 radar">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Mind Polar Palace</title>
@@ -506,6 +506,7 @@ const SALA = { adium_2:'28' };   // Temporada de premios 2026 → repisa de 28 W
 const enPremios = b => !!SALA[b.id] || b.client === PREM28 || /aspid/i.test(b.title || '');
 const premiosG = new THREE.Group(); scene.add(premiosG);
 function buildPremios(){
+  { const inP = o => { for (let q = o; q; q = q.parent) if (q === premiosG) return true; return false; }; for (const arr of [spinners, bobbers]) for (let i = arr.length - 1; i >= 0; i--) if (inP(arr[i].o || arr[i].m)) arr.splice(i, 1); }
   for (let i = premiosG.children.length - 1; i >= 0; i--){ const o = premiosG.children[i]; premiosG.remove(o); o.traverse(q => { const k = clickables.indexOf(q); if (k >= 0) clickables.splice(k, 1); }); }
   const all = [...curated, ...liveBooks].filter(enPremios), c = VILLA.premios.c, col = '#E5B53A';
   const rowsDef = [['28 Women\u2019s Health', '#8C5CF5', 1, b => !/aspid/i.test(b.title || '') || SALA[b.id] === '28'], ['Aspid', '#E5383B', 0, b => /aspid/i.test(b.title || '') && SALA[b.id] !== '28']];
@@ -544,6 +545,32 @@ function buildPremios(){
     const tg = panel({ w:1.9, h:.42, px:700, color:'#E5383B', kicker:k, title:ti, alpha:.5 }); tg.position.set(0, .55, .7); tg.rotation.x = -.35; g.add(tg);
     const sp = new THREE.SpotLight(0xffd9a0, 6, 6, .5, .6); sp.position.set(0, 4.2, 1.2); sp.target = pic; g.add(sp);
   });
+  // Radar de premios y estrategia (Roberto, 18 dic): consola holográfica con las convocatorias y lo que nos ha funcionado
+  { const a = front + 1.85, R = 6.3, g = new THREE.Group(); g.position.set(c.x + Math.sin(a) * R, c.y, c.z + Math.cos(a) * R); g.lookAt(c.x, c.y, c.z); premiosG.add(g);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(.7, .85, .9, 48), metal('#1d1824', .5)); base.position.set(0, .45, .2); g.add(base);
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(.62, 64), new THREE.MeshBasicMaterial({ color:0x062a22, transparent:true, opacity:.85, toneMapped:false })); disc.rotation.x = -Math.PI / 2; disc.position.set(0, .91, .2); g.add(disc);
+    [.2, .4, .6].forEach(r => { const ring = new THREE.Mesh(new THREE.RingGeometry(r - .006, r, 64), new THREE.MeshBasicMaterial({ color:0x3dffb0, transparent:true, opacity:.5, toneMapped:false })); ring.rotation.x = -Math.PI / 2; ring.position.set(0, .915, .2); g.add(ring); });
+    const sweep = new THREE.Mesh(new THREE.CircleGeometry(.6, 32, 0, .55), new THREE.MeshBasicMaterial({ color:0x3dffb0, transparent:true, opacity:.35, side:THREE.DoubleSide, toneMapped:false, depthWrite:false }));
+    const sw = new THREE.Group(); sw.position.set(0, .92, .2); sweep.rotation.x = -Math.PI / 2; sw.add(sweep); g.add(sw); spinners.push({ o:sw, ax:'y', v:-1.4 });
+    [[.45, .8, '#ff5a6e'], [.3, 2.3, '#FFC23D'], [.52, 3.6, '#3dffb0'], [.2, 4.6, '#3dffb0'], [.38, 5.5, '#3dffb0']].forEach(([r, t, cl]) => { const b = new THREE.Mesh(new THREE.SphereGeometry(.025, 10, 8), new THREE.MeshBasicMaterial({ color:new THREE.Color(cl), toneMapped:false })); b.position.set(Math.sin(t) * r, .93, .2 + Math.cos(t) * r); g.add(b); });
+    // revisado a mano el 18 dic 2026 con las páginas oficiales; el radar mensual corre el día 1 a las 9 am
+    const RADAR = [
+      { head:'🔴 Clio Health 2027 · 1er cierre 8 ene 2027', c:'#ff5a6e' }, 'Cierres después: 19 feb, 26 mar y final 2 abr. La cuota sube en cada cierre.',
+      { head:'🟡 Cannes Lions 2027 · Health & Wellness y Pharma', c:'#FFC23D' }, 'Abre 14 ene · cuota baja hasta 4 mar · cierre 8 abr · festival 21 al 25 jun.',
+      { head:'🟢 Premios Aspid 2027', c:'#3dffb0' }, 'Por confirmar. En 2026 cerró el 4 sep y la ceremonia fue el 28 oct.',
+      { head:'🟢 El Ojo de Iberoamérica 2027', c:'#3dffb0' }, 'Por confirmar. En 2026 cerró a mediados de septiembre.',
+      { head:'🟢 FIAP 2027', c:'#3dffb0' }, 'Por confirmar. En 2026 cerró el 28 de julio.' ];
+    const rp = panel({ w:3.0, h:2.4, px:300, color:'#3dffb0', kicker:'Radar de premios · revisado 18 dic 2026', title:'Lo que viene', body:RADAR, bodySize:26, alpha:.2 });
+    rp.position.set(-1.65, 2.45, 0); rp.rotation.y = .18; g.add(rp); bobbers.push({ m:rp, base:2.45, ph:1.3 });
+    const ES = [
+      'Una idea en una frase: «el caso clínico no se presentó: se sirvió».',
+      'Cifras reales del proyecto: 48 residentes de 14 estados, 3 ciudades.',
+      'Un buen proyecto puede entrar en varias categorías: El Rostro Invisible ganó 3.',
+      'Formatos fuera de lo de siempre: mapping en la mesa, un partido de evidencia, una app que la fuerza de ventas abre porque quiere.',
+      'Al publicarlo, el cliente va al frente y Polar chiquito al pie.' ];
+    const ep = panel({ w:3.0, h:2.4, px:300, color:'#E5B53A', kicker:'Estrategia de premios · temporada 2026', title:'Lo que nos funcionó', body:ES, bodySize:26, alpha:.2 });
+    ep.position.set(1.65, 2.45, 0); ep.rotation.y = -.18; g.add(ep); bobbers.push({ m:ep, base:2.45, ph:2.1 });
+    const L = new THREE.PointLight(0x3dffb0, 3, 4, 1.6); L.position.set(0, 1.6, .6); g.add(L); }
   // vitrina de 28 Women's Health: estatuillas «28» modeladas como las de la foto de la entrega
   { const a = front - 1.85, R = 6.3, g = new THREE.Group(); g.position.set(c.x + Math.sin(a) * R, c.y, c.z + Math.cos(a) * R); g.lookAt(c.x, c.y, c.z); premiosG.add(g);
     const steps = [[0, .5, 2.6], [1, .95, 2.2], [2, 1.4, 1.8]];
