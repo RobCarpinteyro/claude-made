@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="mpp-version" content="2026-12-18 menus">
+<meta name="mpp-version" content="2026-12-18 texturas">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Mind Polar Palace</title>
@@ -209,10 +209,10 @@ const SUN = new THREE.DirectionalLight(0xfff1dc, 1.4); SUN.castShadow = true; SU
 Object.assign(SUN.shadow.camera, { left:-17, right:17, top:17, bottom:-17, near:1, far:90 }); SUN.shadow.bias = -.0004; SUN.shadow.normalBias = .035; SUN.shadow.radius = 4;
 scene.add(SUN, SUN.target);
 const LUCES = {
-  dia:     { n:'Día polar',        sun:0xfff1dc, si:1.6, dir:[.35, 1, .55],  sky:0x9fe8ec, gnd:0x0a1a24, hi:.7,  env:.55, exp:1.1,  bg:0x071722, fog:.016, bloom:.7, pl:1, ice:0xe2f8ff, iceE:0x51C4CA, iceI:.02 },
-  ocaso:   { n:'Atardecer dorado', sun:0xffb070, si:2.2, dir:[-.9, .45, .35], sky:0xffc9a0, gnd:0x1a0c18, hi:.55, env:.45, exp:1.15, bg:0x2a1424, fog:.014, bloom:.85, pl:.85, ice:0xffe0c8, iceE:0xff8a3d, iceI:.07 },
-  boreal:  { n:'Noche boreal',     sun:0x9ab8ff, si:.7,  dir:[.2, 1, -.6],   sky:0x3dffb0, gnd:0x050814, hi:.45, env:.3,  exp:1.0,  bg:0x020611, fog:.02,  bloom:1.05, pl:.5, ice:0xbfe0ff, iceE:0x3dffb0, iceI:.09 },
-  galeria: { n:'Galería',          sun:0xffffff, si:1.2, dir:[.1, 1, .25],   sky:0xffffff, gnd:0x30343a, hi:.8, env:.7,  exp:.98,  bg:0x0d1a22, fog:.008, bloom:.45, pl:1.25, ice:0xffffff, iceE:0xffffff, iceI:0 } };
+  dia:     { n:'Día polar',        sun:0xfff1dc, si:1.6, dir:[.35, 1, .55],  sky:0x9fe8ec, gnd:0x0a1a24, hi:.7,  env:.55, exp:1.1,  bg:0x071722, fog:.016, bloom:.7, aur:.3, pl:1, ice:0xe2f8ff, iceE:0x51C4CA, iceI:.02 },
+  ocaso:   { n:'Atardecer dorado', sun:0xffb070, si:2.2, dir:[-.9, .45, .35], sky:0xffc9a0, gnd:0x1a0c18, hi:.55, env:.45, exp:1.15, bg:0x2a1424, fog:.014, bloom:.85, aur:.12, pl:.85, ice:0xffe0c8, iceE:0xff8a3d, iceI:.07 },
+  boreal:  { n:'Noche boreal',     sun:0x9ab8ff, si:.7,  dir:[.2, 1, -.6],   sky:0x3dffb0, gnd:0x050814, hi:.45, env:.3,  exp:1.0,  bg:0x020611, fog:.02,  bloom:1.05, aur:1.1, pl:.5, ice:0xbfe0ff, iceE:0x3dffb0, iceI:.09 },
+  galeria: { n:'Galería',          sun:0xffffff, si:1.2, dir:[.1, 1, .25],   sky:0xffffff, gnd:0x30343a, hi:.8, env:.7,  exp:.98,  bg:0x0d1a22, fog:.008, bloom:.45, aur:0, pl:1.25, ice:0xffffff, iceE:0xffffff, iceI:0 } };
 let luzSel = localStorage.getItem('mpp_luz') || 'dia', sombras = localStorage.getItem('mpp_sombras') !== '0';
 const SUNDIR = new THREE.Vector3(); let luzPL = 1;
 function escalarLuces(){ scene.traverse(o => { if (o.isPointLight || o.isSpotLight){ if (o.userData.i0 === undefined) o.userData.i0 = o.intensity; o.intensity = o.userData.i0 * luzPL; } }); }
@@ -220,7 +220,7 @@ function sunFollow(){ let c; try { c = VILLA[level]?.c; } catch(e){} c = c || ne
 function aplicarLuz(k){ const L = LUCES[k] || LUCES.dia; luzSel = k in LUCES ? k : 'dia'; localStorage.setItem('mpp_luz', luzSel);
   SUN.color.set(L.sun); SUN.intensity = L.si; SUNDIR.set(...L.dir).normalize(); HEMI.color.set(L.sky); HEMI.groundColor.set(L.gnd); HEMI.intensity = L.hi;
   scene.environmentIntensity = L.env; renderer.toneMappingExposure = L.exp; scene.background.set(L.bg); scene.fog.color.set(L.bg); scene.fog.density = L.fog;
-  try { bloom.strength = L.bloom; ICEBLOCK.color.set(L.ice); ICEBLOCK.emissive.set(L.iceE); ICEBLOCK.emissiveIntensity = L.iceI; } catch(e){}
+  try { bloom.strength = L.bloom; ICEBLOCK.color.set(L.ice); ICEBLOCK.emissive.set(L.iceE); ICEBLOCK.emissiveIntensity = L.iceI; AUR.uniforms.k.value = L.aur; } catch(e){}
   luzPL = L.pl; escalarLuces(); sunFollow();
   document.querySelectorAll('#luz [data-luz]').forEach(b => b.toggleAttribute('aria-current', b.dataset.luz === luzSel)); }
 function aplicarSombras(on){ sombras = on; localStorage.setItem('mpp_sombras', on ? '1' : '0'); SUN.castShadow = on; const b = document.querySelector('#luz [data-sombra]'); if (b) b.textContent = on ? 'Sombras: sí' : 'Sombras: no'; }
@@ -239,10 +239,35 @@ function bumpTex(n, kind){
   x.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
 }
 const NB = bumpTex(128, 'brush'), NG = bumpTex(128, 'grain'); NG.repeat.set(2, 4);
-function metal(col, em=.18){ return new THREE.MeshStandardMaterial({ color:new THREE.Color(col).multiplyScalar(.55), metalness:.85, roughness:.28, normalMap:NB, normalScale:new THREE.Vector2(.35,.35), emissive:new THREE.Color(col), emissiveIntensity:em }); }
+// ruido suave para vetas, manchas y rayones (procedural, sin imágenes externas)
+function vnoise(n, cells, seed = 1){ const g = new Float32Array((cells + 1) * (cells + 1)); for (let i = 0; i < g.length; i++){ const v = Math.sin(i * 127.1 * seed + 311.7) * 43758.5; g[i] = v - Math.floor(v); }
+  const out = new Float32Array(n * n), sm = t => t * t * (3 - 2 * t);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++){ const fx = x / n * cells, fy = y / n * cells, ix = Math.floor(fx), iy = Math.floor(fy), tx = sm(fx - ix), ty = sm(fy - iy), w = cells + 1;
+    const a = g[iy * w + ix], b = g[iy * w + ix + 1], c = g[(iy + 1) * w + ix], d = g[(iy + 1) * w + ix + 1]; out[y * n + x] = (a + (b - a) * tx) * (1 - ty) + (c + (d - c) * tx) * ty; } return out; }
+function fbm(n){ const o = new Float32Array(n * n); [[4, .5], [8, .25], [16, .15], [32, .1]].forEach(([c, w], k) => { const v = vnoise(n, c, k + 1); for (let i = 0; i < o.length; i++) o[i] += v[i] * w; }); return o; }
+const SMUDGE = (() => { const n = 256, f = fbm(n), c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d'), im = x.createImageData(n, n);
+  for (let i = 0; i < n * n; i++){ const v = 150 + f[i] * 90; im.data[i*4] = im.data[i*4+1] = im.data[i*4+2] = v; im.data[i*4+3] = 255; } x.putImageData(im, 0, 0);
+  x.strokeStyle = 'rgba(255,255,255,.18)'; x.lineWidth = 1; for (let k = 0; k < 120; k++){ x.beginPath(); const a = Math.random() * 6.28, px = Math.random() * n, py = Math.random() * n, L = 10 + Math.random() * 50; x.moveTo(px, py); x.lineTo(px + Math.cos(a) * L, py + Math.sin(a) * L); x.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; })();
+const FLOOR_BASE = (() => { const n = 1024, f = fbm(n); return f; })();
+const FLOOR_CV = (() => { const n = 1024, c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d'), im = x.createImageData(n, n), F = FLOOR_BASE;
+  for (let y = 0; y < n; y++) for (let xx = 0; xx < n; xx++){ const i = y * n + xx, v = F[i], vein = Math.pow(1 - Math.abs(Math.sin((xx * .004 + y * .002 + v * 6) * 3.1)), 14);
+    im.data[i*4] = 10 + v * 22 + vein * 120; im.data[i*4+1] = 28 + v * 36 + vein * 150; im.data[i*4+2] = 40 + v * 44 + vein * 160; im.data[i*4+3] = 255; }
+  x.putImageData(im, 0, 0); return c; })();
+function floorTex(col){ const n = 1024, c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d'), cc = new THREE.Color(col);
+  // hielo pulido con vetas claras y un velo del color de la sala
+  x.drawImage(FLOOR_CV, 0, 0); x.globalCompositeOperation = 'screen'; x.globalAlpha = .07; x.fillStyle = '#' + cc.getHexString(); x.fillRect(0, 0, n, n); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
+  const R = n / 2, hex = '#' + cc.getHexString();
+  // marquetería: anillos de metal del color de la sala, rosa de los vientos y juntas radiales
+  x.strokeStyle = hex; x.globalAlpha = .55; [.98, .93, .62, .58, .22].forEach((k, i) => { x.lineWidth = i % 2 ? 3 : 7; x.beginPath(); x.arc(R, R, R * k, 0, Math.PI * 2); x.stroke(); });
+  x.globalAlpha = .18; x.lineWidth = 2; for (let k = 0; k < 32; k++){ const a = k / 32 * Math.PI * 2; x.beginPath(); x.moveTo(R + Math.cos(a) * R * .22, R + Math.sin(a) * R * .22); x.lineTo(R + Math.cos(a) * R * .93, R + Math.sin(a) * R * .93); x.stroke(); }
+  x.globalAlpha = .4; x.fillStyle = hex; for (let k = 0; k < 8; k++){ const a = k / 8 * Math.PI * 2, L = k % 2 ? R * .16 : R * .21; x.beginPath(); x.moveTo(R, R); x.lineTo(R + Math.cos(a - .12) * R * .05, R + Math.sin(a - .12) * R * .05); x.lineTo(R + Math.cos(a) * L, R + Math.sin(a) * L); x.lineTo(R + Math.cos(a + .12) * R * .05, R + Math.sin(a + .12) * R * .05); x.fill(); }
+  x.globalAlpha = 1; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
+function metal(col, em=.18){ return new THREE.MeshStandardMaterial({ color:new THREE.Color(col).multiplyScalar(.55), metalness:.85, roughness:.42, roughnessMap:SMUDGE, normalMap:NB, normalScale:new THREE.Vector2(.35,.35), emissive:new THREE.Color(col), emissiveIntensity:em }); }
 const FLOORS = [];
 function glassFloor(y, z, r, col, x = 0){
-  const m = new THREE.Mesh(new THREE.CircleGeometry(r, 96), new THREE.MeshStandardMaterial({ color:0x061824, metalness:.7, roughness:.18, emissive:new THREE.Color(col), emissiveIntensity:.04, transparent:true, opacity:.92 }));
+  const m = new THREE.Mesh(new THREE.CircleGeometry(r, 96), new THREE.MeshStandardMaterial({ map:floorTex(col), roughnessMap:SMUDGE, metalness:.35, roughness:.22, normalMap:NG, normalScale:new THREE.Vector2(.15, .15), emissive:new THREE.Color(col), emissiveIntensity:.035, envMapIntensity:1.2 }));
+  m.receiveShadow = true;
   m.rotation.x = -Math.PI/2; m.position.set(x, y-.02, z); scene.add(m); FLOORS.push(m);
   const pl = new THREE.PointLight(col, 18, r*2.2, 1.6); pl.position.set(x, y+5, z); scene.add(pl);
 }
@@ -259,6 +284,21 @@ const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 
+// aurora boreal: cortinas de luz en el cielo (más fuerte en «Noche boreal»)
+const AUR = new THREE.ShaderMaterial({ transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, side:THREE.DoubleSide, fog:false,
+  uniforms:{ t:{ value:0 }, k:{ value:.25 } },
+  vertexShader:'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader:`varying vec2 vUv; uniform float t, k;
+    float h(float x){ return fract(sin(x * 91.7) * 4375.5); }
+    void main(){ float x = vUv.x * 9.0 + t * .05; float w = sin(x * 1.7 + t * .2) * .5 + sin(x * 3.9 - t * .13) * .25;
+      float rays = .72 + .28 * sin(vUv.x * 90.0 + sin(vUv.x * 13.0 + t * .3) * 4.0);
+      float band = smoothstep(0.0, .35, vUv.y) * (1.0 - smoothstep(.35, 1.0, vUv.y + w * .15));
+      vec3 c = mix(vec3(.1, 1.0, .6), vec3(.6, .3, 1.0), smoothstep(.45, 1.0, vUv.y));
+      float edge = smoothstep(0.0, .08, vUv.x) * smoothstep(1.0, .92, vUv.x);
+      gl_FragColor = vec4(c * band * rays * edge * k, 1.0); }` });
+[[-60, 34, -120, .15], [70, 40, -100, -.4], [-110, 38, 20, 1.3]].forEach(([x, y, z, ry]) => { const g = new THREE.PlaneGeometry(160, 36, 64, 1), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(p.getX(i) * .045) * 14); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, AUR); m.position.set(x, y, z); m.rotation.y = ry; m.renderOrder = -2; scene.add(m); });
 // polvo de hielo
 {
   const n = 2600, g = new THREE.BufferGeometry(), p = new Float32Array(n*3);
@@ -273,7 +313,7 @@ function floor(y, z, r, col, x = 0){
   const m = new THREE.MeshBasicMaterial({ color:col, transparent:true, opacity:.07, side:THREE.DoubleSide, depthWrite:false });
   const mesh = new THREE.Mesh(g, m); mesh.rotation.x = -Math.PI/2; mesh.position.set(x,y,z); scene.add(mesh);
   const grid = new THREE.PolarGridHelper(r, 16, 8, 64, col, col);
-  grid.material.transparent = true; grid.material.opacity = .12; grid.position.set(x,y+.01,z); scene.add(grid);
+  grid.material.transparent = true; grid.material.opacity = .05; grid.position.set(x,y+.01,z); scene.add(grid);
 }
 
 // ---------- texto en paneles ----------
@@ -385,7 +425,7 @@ function igloo(c, R, doors, rings = 12, seg = 2){
   doors.forEach(d => { const dir = new THREE.Vector3(Math.sin(d), 0, Math.cos(d)), perp = new THREE.Vector3(dir.z, 0, -dir.x);
     for (let s = 0; s < 4; s++){ const base = c.clone().addScaledVector(dir, R - .4 + s * 1.15);
       for (let k = 0; k <= 6; k++){ const a = k / 6 * Math.PI; o3.position.copy(base).addScaledVector(perp, Math.cos(a) * 2.3); o3.position.y = cy + Math.sin(a) * 2.3; o3.lookAt(base.x, cy, base.z); o3.rotateZ(Math.PI/2); o3.scale.set(1.12, .8, 1); o3.updateMatrix(); mtx.push(o3.matrix.clone()); } } });
-  const im = new THREE.InstancedMesh(new RoundedBoxGeometry(1, 1.32, 0.42, seg, 0.07), ICEBLOCK, mtx.length); mtx.forEach((m, i) => im.setMatrixAt(i, m)); im.renderOrder = -1; scene.add(im);
+  const im = new THREE.InstancedMesh(new RoundedBoxGeometry(1, 1.32, 0.42, seg, 0.07), ICEBLOCK, mtx.length); mtx.forEach((m, i) => { im.setMatrixAt(i, m); const v = .86 + Math.random() * .2; im.setColorAt(i, new THREE.Color(v * (.95 + Math.random() * .05), v, v * (1 + Math.random() * .04))); }); im.renderOrder = -1; scene.add(im);
   const eg = new THREE.EdgesGeometry(new THREE.PlaneGeometry(1, 1.32)), ep = eg.attributes.position, pts = [], v = new THREE.Vector3();
   mtx.forEach(m4 => { for (let j = 0; j < ep.count; j++){ v.fromBufferAttribute(ep, j); v.z = 0.215; v.applyMatrix4(m4); pts.push(v.x, v.y, v.z); } });
   const lg2 = new THREE.BufferGeometry(); lg2.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
@@ -1867,7 +1907,7 @@ renderer.setAnimationLoop((ms) => {
   settle(dt);
   poloAnimar(t); buddyUpdate(t);
   spinners.forEach(s => { if (s.ax === 'bob') { s.o.position.y = s.y0 + Math.sin(t * s.v) * .12; return; } s.o.rotation[s.ax] = t * s.v; if (s.bob !== undefined) s.o.position.y = VILLA.laboratorio.c.y + 2.3 + Math.sin(t * 1.3 + s.bob) * .15; });
-  core.userData.ico.rotation.y = t*.25; core.userData.ico.rotation.x = t*.1; if (!reduce && !core.userData.grabbed) core.userData.orb.rotation.y = t*.3;
+  AUR.uniforms.t.value = t; core.userData.ico.rotation.y = t*.25; core.userData.ico.rotation.x = t*.1; if (!reduce && !core.userData.grabbed) core.userData.orb.rotation.y = t*.3;
   if (!reduce) ring.rotation.y = t*.035;
   if (POLO3D.g && !reduce){ const g = POLO3D.g, lv = POLO.nivel || 0, cam = renderer.xr.isPresenting ? renderer.xr.getCamera() : camera; cam.getWorldPosition(tmpV);
     const want = Math.atan2(tmpV.x - g.position.x, tmpV.z - g.position.z); let d = want + POLO3D.off - g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); g.rotation.y += d * .06;
