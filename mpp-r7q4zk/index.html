@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="mpp-version" content="2026-12-18 taller">
+<meta name="mpp-version" content="2026-12-18 aspid-muro">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Mind Polar Palace</title>
@@ -277,7 +277,7 @@ const L = {
   biblioteca:{ pos:new THREE.Vector3(0,-7.9,-31.4), tgt:new THREE.Vector3(0,-7.95,-32.4), crumbs:['Mind Polar Palace','Seguimientos comerciales'], hint:'Cada estante es un cliente y cada libro una ficha, del más reciente al más viejo. Toca un libro para abrirlo.', up:'palace' },
   boveda:{ pos:new THREE.Vector3(-31,-6.2,-1.5), tgt:new THREE.Vector3(-42,-6.8,-7), crumbs:['Mind Polar Palace','La Bóveda'], hint:'Administración y finanzas en vivo del Hub: banco y flujo, conciliación, lo que te deben, lo que debes y los paquetes del Despacho. Solo lectura.', up:'palace' },
   laboratorio:{ pos:new THREE.Vector3(29,-7.2,-4), tgt:new THREE.Vector3(38,-6.6,-4), crumbs:['Mind Polar Palace','El Laboratorio'], hint:'Dibuja en el pizarrón arrastrando el mouse (en el visor, con el gatillo o el pellizco). Agrega imágenes al tablero de inspiración con «+ Imagen», «+ Google Drive» o Ctrl+V. «+ Nota» pega una nota en el corcho.', up:'palace' },
-  premios:{ pos:new THREE.Vector3(0,-7.9,39.5), tgt:new THREE.Vector3(0,-8.1,33), crumbs:['Mind Polar Palace','Sala de Premios'], hint:'Reconocimientos: 28 Women\u2019s Health arriba y Aspid abajo. Toca un libro para abrirlo.', up:'palace' },
+  premios:{ pos:new THREE.Vector3(0,-7.9,39.5), tgt:new THREE.Vector3(0,-8.1,33), crumbs:['Mind Polar Palace','Sala de Premios'], hint:'Los Aspid que ha ganado Polar, año por año (toca un año para ver las obras), la vitrina de 28 Women\u2019s Health y el radar de premios con la estrategia.', up:'palace' },
   estudio:{ pos:new THREE.Vector3(-21.4,-7.4,21.4), tgt:new THREE.Vector3(-28.5,-7.0,28.5), crumbs:['Mind Polar Palace','Estudio de Polar'], hint:'Lo que hace Polar por su propia marca: el video de hibernación, las historias de Polo, posts y PR. Toca la pantalla para el video completo.', up:'palace' },
   cochera:{ pos:new THREE.Vector3(21.4,-7.2,21.4), tgt:new THREE.Vector3(28.2,-7.6,28.2), crumbs:['Mind Polar Palace','La Cochera'], hint:'El trineo lleva los entregables que mandaste con Trineo: quién los abrió, cuánto los leyó y si bajaron el PDF. Solo lectura. Toca uno para abrir su panel de Seguimiento.', up:'palace' },
   taller:{ pos:new THREE.Vector3(-20,-4.6,-20), tgt:new THREE.Vector3(-26.5,-9.2,-26.5), crumbs:['Mind Polar Palace','El Taller'], hint:'Elige material y pieza en el panel de la izquierda y haz clic en el piso o sobre otra pieza para ponerla. Mayús + clic selecciona una pieza. R gira, D duplica, Supr borra. Medidas en metros.', up:'palace' },
@@ -525,22 +525,34 @@ function buildPremios(){
   { const inP = o => { for (let q = o; q; q = q.parent) if (q === premiosG) return true; return false; }; for (const arr of [spinners, bobbers]) for (let i = arr.length - 1; i >= 0; i--) if (inP(arr[i].o || arr[i].m)) arr.splice(i, 1); }
   for (let i = premiosG.children.length - 1; i >= 0; i--){ const o = premiosG.children[i]; premiosG.remove(o); o.traverse(q => { const k = clickables.indexOf(q); if (k >= 0) clickables.splice(k, 1); }); }
   const all = [...curated, ...liveBooks].filter(enPremios), c = VILLA.premios.c, col = '#E5B53A';
-  const rowsDef = [['28 Women\u2019s Health', '#8C5CF5', 1, b => !/aspid/i.test(b.title || '') || SALA[b.id] === '28'], ['Aspid', '#E5383B', 0, b => /aspid/i.test(b.title || '') && SALA[b.id] !== '28']];
-  const unit = new THREE.Group(), back = doorTo(c, VILLA.palace.c) + Math.PI; unit.position.set(c.x + Math.sin(back) * 6.5, c.y, c.z + Math.cos(back) * 6.5); unit.lookAt(c.x, c.y, c.z); premiosG.add(unit);
-  const W = 4.4, rowH = 1.5, frame = metal(col);
-  for (let r = 0; r <= 2; r++){ const b = new THREE.Mesh(new THREE.BoxGeometry(W, .07, 1), frame); b.position.set(0, r * rowH, 0); unit.add(b); }
-  [-W/2, W/2].forEach(x0 => { const sd = new THREE.Mesh(new THREE.BoxGeometry(.08, 2 * rowH, 1), frame); sd.position.set(x0, rowH, 0); unit.add(sd); });
-  rowsDef.forEach(([label, bc, r, fil]) => {
-    const list = all.filter(fil); const tag = panel({ w:1.7, h:.3, px:700, color:bc, title:`${label} · ${list.length}`, alpha:.3 }); tag.position.set(W/2 - .82, r * rowH + rowH - .22, .52); unit.add(tag);
-    let cx = -W/2 + .12;
-    for (const bk of list){ const th = .26, h = 1.25; if (cx + th > W/2 - .1) break;
-      const sp = spineTex(bk.title, bc, bk.when, col);
-      const side = new THREE.MeshStandardMaterial({ color:new THREE.Color(bc).multiplyScalar(.35), roughness:.5, metalness:.2 }), pages = new THREE.MeshStandardMaterial({ color:0xd9e4e6, roughness:.8 });
-      const book = new THREE.Mesh(new THREE.BoxGeometry(th, h, .8), [side, side, pages, pages, new THREE.MeshBasicMaterial({ map:sp, toneMapped:false }), pages]);
-      book.position.set(cx + th/2, r * rowH + h/2 + .04, .05); cx += th + .03; book.userData.act = () => openBook(bk); clickables.push(book); unit.add(book); }
-  });
+  // Muro de los Aspid (Roberto, 18 dic): sin librero; las estatuillas que Polar ha ganado, año por año (archivo oficial premiosaspid.mx, análisis 2020-2025 + 2026)
+  const fontW = (window.__fontBold ||= new Promise(r => new FontLoader().load('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/fonts/helvetiker_bold.typeface.json', r)));
+  const YEARS = [[2020, 1, 1, 3, 'Oro: Experiencia Multimedia Pramigel'], [2021, 2, 0, 0, 'Oros: Plataforma Entremedicos (Asofarma) · Osteoporassic Experience (Carnot)'],
+    [2022, 4, 0, 0, 'Oros: Promo reel Polar · Contratiempo Infeccioso · Álbum Digital Mundialista · Cocina Ceremonial con Mayoras Ancestrales'],
+    [2023, 3, 1, 1, 'Oros: HemARTología contemporánea (Licon) · Experiencia Climaterio (Carnot) · Colonascarpía (Asofarma)'], [2024, 1, 0, 2, 'Oro: Rebranding Licon'],
+    [2025, 0, 0, 0, 'Sin trofeo: el certamen se endureció (29% de obras premiadas)'], [2026, 1, 0, 2, 'Oro: El Partido de la Evidencia · Mejor Audiovisual: El Rostro Invisible · Mejor formación FFV: Strategy Hub SF']];
+  { const back = doorTo(c, VILLA.palace.c) + Math.PI, wall = new THREE.Group(); wall.position.set(c.x + Math.sin(back) * 7.2, c.y, c.z + Math.cos(back) * 7.2); wall.lookAt(c.x, c.y, c.z); premiosG.add(wall);
+    const WW = 8.4, colW = WW / YEARS.length;
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(WW + .4, .8, 1.1), metal('#1d1824', .5)); plinth.position.y = .4; wall.add(plinth);
+    const shelf2 = new THREE.Mesh(new THREE.BoxGeometry(WW + .4, .06, .8), metal(col, .25)); shelf2.position.set(0, 1.75, -.15); wall.add(shelf2);
+    const backP = new THREE.Mesh(new THREE.BoxGeometry(WW + .4, 3.2, .06), metal('#2a2230', .4)); backP.position.set(0, 1.9, -.58); wall.add(backP);
+    const ttl = panel({ w:5.6, h:.75, px:300, color:'#E5383B', kicker:'Premios Aspid Latinoamérica · 2020 a 2026', title:'22 trofeos · 12 Aspid Oro', alpha:.3 }); ttl.position.set(0, 3.95, -.5); wall.add(ttl);
+    const MEDAL = { oro:0xd4a640, plata:0xc9d2d8, aspid:0xe0182d };
+    fontW.then(font => { const geo = new TextGeometry('A', { font, size:.26, depth:.07, curveSegments:6, bevelEnabled:true, bevelThickness:.01, bevelSize:.007, bevelSegments:2 }); geo.center();
+      const red = new THREE.MeshPhysicalMaterial({ color:0xe0182d, roughness:.12, transmission:.35, thickness:.3, clearcoat:1, emissive:0x5a0008, emissiveIntensity:.4 });
+      const baseM = new THREE.MeshStandardMaterial({ color:0x111111, metalness:.3, roughness:.35 }), baseG = new THREE.BoxGeometry(.22, .06, .14), plG = new THREE.BoxGeometry(.14, .025, .005);
+      const plM = Object.fromEntries(Object.entries(MEDAL).map(([k, v]) => [k, new THREE.MeshStandardMaterial({ color:v, metalness:k === 'aspid' ? .3 : 1, roughness:.3 })]));
+      YEARS.forEach(([y, o, p, a], i) => { const list = [...Array(o).fill('oro'), ...Array(p).fill('plata'), ...Array(a).fill('aspid')], x0 = -WW / 2 + colW * (i + .5);
+        list.forEach((k, j) => { const row = j < 3 ? 0 : 1, n = Math.min(3, list.length - row * 3), jj = j - row * 3, t = new THREE.Group();
+          t.position.set(x0 + (jj - (n - 1) / 2) * .3, row ? 1.78 : .8, row ? -.15 : .2);
+          const b = new THREE.Mesh(baseG, baseM); b.position.y = .03; t.add(b); const pl = new THREE.Mesh(plG, plM[k]); pl.position.set(0, .03, .073); t.add(pl);
+          const A = new THREE.Mesh(geo, red); A.position.y = .06 + .14; A.rotation.y = Math.sin(i * 5 + j) * .25; t.add(A); wall.add(t); }); }); });
+    YEARS.forEach(([y, o, p, a, txt], i) => { const x0 = -WW / 2 + colW * (i + .5), tot = o + p + a;
+      const lb = panel({ w:colW - .1, h:.66, px:260, color:tot ? '#E5383B' : '#7d8a92', kicker:tot ? `${tot} trofeo${tot === 1 ? '' : 's'}` : 'sin trofeo', title:String(y), alpha:.4 });
+      lb.position.set(x0, 2.9, -.5); lb.userData.act = () => toast(`${y}: ${txt}`); clickables.push(lb); wall.add(lb); }); }
   const t = panel({ w:5.4, h:1.4, color:col, kicker:'Reconocimientos', title:'Sala de Premios', alpha:.18 }); t.position.set(c.x, c.y + 6.4, c.z); t.lookAt(VILLA.palace.c.x, c.y + 6.4, VILLA.palace.c.z); premiosG.add(t);
   // vitrina con los trofeos reales (fotos de los posts Aspid 2026)
+  const fontAspid = (window.__fontBold ||= new Promise(r => new FontLoader().load('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/fonts/helvetiker_bold.typeface.json', r)));
   const TROF = [['img/aspid-partido.jpg','Oro · Formación médica','El Partido de la Evidencia · Carnot'],
                 ['img/aspid-tres.jpg','Premios Aspid 2026','Sumamos otros tres a la cuenta'],
                 ['img/aspid-plato.jpg','Mejor Audiovisual','El Rostro Invisible · Adium'],
@@ -554,11 +566,20 @@ function buildPremios(){
     const tx = new THREE.TextureLoader().load(src); tx.colorSpace = THREE.SRGBColorSpace;
     const h = 2.1, w = src.includes('tres') ? h * .8 : h * .5625;
     const pic = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map:tx, toneMapped:false }));
-    pic.position.set(0, .95 + h / 2 + .05, 0); g.add(pic);
+    pic.position.set(0, .95 + h / 2 + .45, 0); g.add(pic);
     const fr = new THREE.Mesh(new THREE.BoxGeometry(w + .1, h + .1, .05), metal(col, .25)); fr.position.set(0, pic.position.y, -.04); g.add(fr);
     const glass = new THREE.Mesh(new THREE.BoxGeometry(w + .3, h + .3, .5), new THREE.MeshPhysicalMaterial({ color:0xffffff, transparent:true, opacity:.08, roughness:.05, metalness:0, depthWrite:false }));
     glass.position.set(0, pic.position.y, .05); g.add(glass);
-    const tg = panel({ w:1.9, h:.42, px:700, color:'#E5383B', kicker:k, title:ti, alpha:.5 }); tg.position.set(0, .55, .7); tg.rotation.x = -.35; g.add(tg);
+    const gan = !src.includes('tres');
+    const tg = panel({ w:1.9, h:.42, px:700, color:'#E5383B', kicker:gan ? '🏆 Ganado · Aspid LATAM 2026 · ' + k : k, title:ti, alpha:.5 }); tg.position.set(0, .42, 1.15); tg.rotation.x = -.5; g.add(tg);
+    // la estatuilla Aspid: una «A» roja translúcida sobre base negra con placa dorada, frente a la foto del post
+    const aspidA = (x, z, sc) => fontAspid.then(font => { const t = new THREE.Group(); t.position.set(x, .9, z); t.scale.setScalar(sc);
+      const b = new THREE.Mesh(new THREE.BoxGeometry(.36, .1, .22), new THREE.MeshStandardMaterial({ color:0x111111, metalness:.3, roughness:.35 })); b.position.y = .05; t.add(b);
+      const pl = new THREE.Mesh(new THREE.BoxGeometry(.22, .04, .005), new THREE.MeshStandardMaterial({ color:0xd4a640, metalness:1, roughness:.3 })); pl.position.set(0, .05, .113); t.add(pl);
+      const geo = new TextGeometry('A', { font, size:.42, depth:.1, curveSegments:8, bevelEnabled:true, bevelThickness:.015, bevelSize:.01, bevelSegments:2 }); geo.center();
+      const a = new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({ color:0xe0182d, roughness:.12, metalness:0, transmission:.35, thickness:.3, clearcoat:1, emissive:0x5a0008, emissiveIntensity:.4 }));
+      a.position.y = .1 + .22; a.rotation.y = -.25; t.add(a); g.add(t); });
+    if (gan) aspidA(0, .42, 1); else [-.42, 0, .42].forEach(x => aspidA(x, .42, .62));
     const sp = new THREE.SpotLight(0xffd9a0, 6, 6, .5, .6); sp.position.set(0, 4.2, 1.2); sp.target = pic; g.add(sp);
   });
   // Radar de premios y estrategia (Roberto, 18 dic): consola holográfica con las convocatorias y lo que nos ha funcionado
@@ -579,13 +600,14 @@ function buildPremios(){
     const rp = panel({ w:3.0, h:2.4, px:300, color:'#3dffb0', kicker:'Radar de premios · revisado 18 dic 2026', title:'Lo que viene', body:RADAR, bodySize:26, alpha:.2 });
     rp.position.set(-1.65, 2.45, 0); rp.rotation.y = .18; g.add(rp); bobbers.push({ m:rp, base:2.45, ph:1.3 });
     const ES = [
-      'Una idea en una frase: «el caso clínico no se presentó: se sirvió».',
-      'Cifras reales del proyecto: 48 residentes de 14 estados, 3 ciudades.',
-      'Un buen proyecto puede entrar en varias categorías: El Rostro Invisible ganó 3.',
-      'Formatos fuera de lo de siempre: mapping en la mesa, un partido de evidencia, una app que la fuerza de ventas abre porque quiere.',
-      'Al publicarlo, el cliente va al frente y Polar chiquito al pie.' ];
-    const ep = panel({ w:3.0, h:2.4, px:300, color:'#E5B53A', kicker:'Estrategia de premios · temporada 2026', title:'Lo que nos funcionó', body:ES, bodySize:26, alpha:.2 });
-    ep.position.set(1.65, 2.45, 0); ep.rotation.y = -.18; g.add(ep); bobbers.push({ m:ep, base:2.45, ph:2.1 });
+      { head:'1 · Elegir', c:'#E5B53A' }, 'Pocas obras bien colocadas: 5 o 6, no 20. Queruva metió 8 y se llevó 4 Oros; APC metió 21 y uno.',
+      'Categorías angostas (40 a 50% premian) y nada de Productos Rx (13%). Buscar subcategorías de estreno: en 2026 Gamificación y FFV fueron nuestras.',
+      'Asegurar al menos un Oro: Agencia del Año cuenta primero los Oros.',
+      { head:'2 · Presentar', c:'#E5B53A' }, 'La idea en una frase y cifras reales del proyecto. Citar precedentes y premios anteriores en la ficha.',
+      'Un buen proyecto entra en varias categorías: El Rostro Invisible ganó 3.',
+      { head:'3 · Publicar', c:'#E5B53A' }, 'El cliente al frente y Polar chiquito al pie. Si un año no hay trofeo (2025), se revisa la estrategia.' ];
+    const ep = panel({ w:3.2, h:2.9, px:300, color:'#E5B53A', kicker:'Temporada de premios · cada año', title:'Cómo elegimos y presentamos', body:ES, bodySize:24, alpha:.2 });
+    ep.position.set(1.75, 2.65, 0); ep.rotation.y = -.18; g.add(ep); bobbers.push({ m:ep, base:2.65, ph:2.1 });
     const L = new THREE.PointLight(0x3dffb0, 3, 4, 1.6); L.position.set(0, 1.6, .6); g.add(L); }
   // vitrina de 28 Women's Health: estatuillas «28» modeladas como las de la foto de la entrega
   { const a = front - 1.85, R = 6.3, g = new THREE.Group(); g.position.set(c.x + Math.sin(a) * R, c.y, c.z + Math.cos(a) * R); g.lookAt(c.x, c.y, c.z); premiosG.add(g);
@@ -627,11 +649,6 @@ function buildPremios(){
     bal.scale.set(1, 1.18, 1); bal.position.set(c.x + Math.cos(t) * r, y, c.z + Math.sin(t) * r); premiosG.add(bal);
     const str = new THREE.Mesh(new THREE.CylinderGeometry(.004, .004, y - c.y - .3, 4), new THREE.MeshBasicMaterial({ color:0xdddddd })); str.position.set(bal.position.x, (y + c.y) / 2 - .2, bal.position.z); premiosG.add(str);
     spinners.push({ o:bal, ax:'bob', v:.6 + i * .07, y0:y }); }
-  const glassM = new THREE.MeshPhysicalMaterial({ color:0xffffff, transparent:true, opacity:.35, roughness:.05, transmission:.6, depthWrite:false });
-  const flute = new THREE.LatheGeometry([[0,0],[.06,0],[.06,.01],[.01,.02],[.008,.16],[.035,.2],[.04,.34],[.038,.36]].map(([x,y]) => new THREE.Vector2(x, y)), 16);
-  const table = new THREE.Mesh(new THREE.CylinderGeometry(.9, .9, .05, 40), metal('#2a2230', .4)); table.position.set(c.x, c.y + .95, c.z); premiosG.add(table);
-  const leg = new THREE.Mesh(new THREE.CylinderGeometry(.06, .25, .95, 16), metal(col, .3)); leg.position.set(c.x, c.y + .47, c.z); premiosG.add(leg);
-  for (let i = 0; i < 7; i++){ const t = i / 7 * Math.PI * 2, fl = new THREE.Mesh(flute, glassM); fl.position.set(c.x + Math.cos(t) * .55, c.y + .98, c.z + Math.sin(t) * .55); if (i === 3) { fl.rotation.z = Math.PI / 2; fl.position.y += .04; } premiosG.add(fl); }
   [[-3,'#ff9a3c'],[0,'#ff5fa2'],[3,'#ffd36b']].forEach(([dx, hc], i) => { const L = new THREE.PointLight(hc, 9, 11, 1.6); L.position.set(c.x + dx, c.y + 4.2, c.z + (i - 1) * 2); premiosG.add(L); });
 }
 function buildLibrary(){
@@ -1545,11 +1562,11 @@ function updatePolo(){
 // girar alrededor de la cabeza (no del centro del mundo) para que el giro se sienta natural
 function turnHead(a){ const cam = renderer.xr.getCamera(), cp = new THREE.Vector3(); cam.getWorldPosition(cp);
   rig.position.sub(cp).applyAxisAngle(new THREE.Vector3(0,1,0), a).add(cp); rig.rotateY(a); }
-const floating = [];
+const floating = []; let wristSt = null;
 const tmp = new THREE.Matrix4();
 const ctls = [];
 // menú de muñeca: aparece en el control izquierdo cuando lo volteas a ver
-const wrist = new THREE.Group(); wrist.position.set(0, 0.06, -0.02); wrist.rotation.x = -Math.PI/2.6;
+const wrist = new THREE.Group(); wrist.visible = false; wrist.scale.setScalar(1.25); // vive en el mundo: flota sobre la muñeca izquierda y siempre te da la cara
 [['Girar a la izquierda', '#9fb8c0', () => turnHead(Math.PI/6)], ['Girar a la derecha', '#9fb8c0', () => turnHead(-Math.PI/6)], ['Guardar todas las fichas', '#E8E038', () => storeAll()], ['Palacio', C.teal, () => go('palace')], ['Biblioteca', C.mag, () => go('biblioteca')], ['Bóveda', C.yel, () => go('boveda')], ['Laboratorio', C.vio, () => go('laboratorio')], ['Premios', '#E5B53A', () => go('premios')], ['Estudio de Polar', '#F9258D', () => go('estudio')], ['Cochera · Trineo', '#2F7DE1', () => go('cochera')], ['Taller', '#FFA62B', () => go('taller')], ['Ficha de Adium', C.yel, () => openBook(curated[0])], ['Regresar / cerrar ficha', '#9fb8c0', () => goUp()]].forEach(([t, c, act], i) => {
   const p = panel({ w:0.16, h:0.045, px:2400, color:c, title:t, alpha:.35, act }); p.position.set(0, 0.125 - i*0.05, 0); wrist.add(p);
 });
@@ -1561,7 +1578,7 @@ for (let i=0;i<2;i++){
   const dot = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 12), new THREE.MeshBasicMaterial({ color:0xE8E038, depthTest:false })); dot.renderOrder = 10; dot.visible = false; scene.add(dot);
   const grip = renderer.xr.getControllerGrip(i); rig.add(grip);
   const st = { ctl, grip, line, dot, gp:null, hover:null, prev:[], cool:0, vel:new THREE.Vector3(), last:null };
-  ctl.addEventListener('connected', e => { st.gp = e.data.gamepad || null; st.hand = !!e.data.hand; st.side = e.data.handedness; if (st.side === 'left') { ctl.add(wrist); line.visible = false; } });
+  ctl.addEventListener('connected', e => { st.gp = e.data.gamepad || null; st.hand = !!e.data.hand; st.side = e.data.handedness; if (st.side === 'left') { scene.add(wrist); wristSt = st; line.visible = false; } });
   ctl.addEventListener('disconnected', () => { st.gp = null; });
   // gatillo o pellizco: abrir lo que apunta el rayo
   ctl.addEventListener('selectstart', () => {
@@ -1633,7 +1650,13 @@ function fire(st){
 function storeAll(){ floating.splice(0).forEach(o => { const hm = o.userData.home; hm.parent.attach(o); returning.push({ o, home:hm, p0:o.position.clone(), q0:o.quaternion.clone(), s0:o.scale.clone(), t:0 }); }); }
 let turnLock = false;
 function xrInput(dt){
-  { const cam = renderer.xr.getCamera(), cp = new THREE.Vector3(), wp = new THREE.Vector3(), n = new THREE.Vector3(0,0,1); cam.getWorldPosition(cp); wrist.getWorldPosition(wp); n.applyQuaternion(wrist.getWorldQuaternion(new THREE.Quaternion())); wrist.visible = !!wrist.parent && n.dot(cp.sub(wp).normalize()) > 0.35; }
+  if (wristSt){ const cam = renderer.xr.getCamera(), cp = new THREE.Vector3(), ap = new THREE.Vector3(), fw = new THREE.Vector3(0,0,-1); cam.getWorldPosition(cp); fw.applyQuaternion(cam.getWorldQuaternion(new THREE.Quaternion()));
+    const i = ctls.indexOf(wristSt), wj = hands[i]?.joints?.['wrist'];
+    if (wristSt.hand && wj && wj.visible !== false) wj.getWorldPosition(ap); else wristSt.grip.getWorldPosition(ap);
+    const up = new THREE.Vector3(0, .14, 0), toCam = cp.clone().sub(ap); const d = toCam.length(); toCam.normalize();
+    wrist.position.copy(ap).add(up).addScaledVector(toCam, .05); wrist.lookAt(cp);
+    const look = ap.clone().sub(cp).normalize().dot(fw);
+    wrist.visible = (wrist.visible ? look > .72 : look > .82) && d < .8 && !(ap.x === 0 && ap.y === 0 && ap.z === 0); }
   for (const st of ctls){
     if (level === 'laboratorio' && st.pinchOn){ // dibujar en el pizarrón con el gatillo o el pellizco
       tmp.identity().extractRotation(st.ctl.matrixWorld); ray.ray.origin.setFromMatrixPosition(st.ctl.matrixWorld); ray.ray.direction.set(0,0,-1).applyMatrix4(tmp);
