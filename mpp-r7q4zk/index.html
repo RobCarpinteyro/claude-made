@@ -479,6 +479,24 @@ const entrada = panel({ w:3.6, h:4.6, color:C.mag, kicker:'Entrada única · ilu
 entrada.position.set(A3.x-7.6, A3.y+0.2, A3.z-2.2); entrada.rotation.y = 0.45; scene.add(entrada);
 const head = panel({ w:7, h:1.5, color:C.teal, kicker:'', title:'', alpha:0 });
 const closeX = panel({ w:1.5, h:.7, color:'#ff5a6e', title:'✕ Cerrar', alpha:.35, act:() => closeFicha() }); closeX.position.set(4.4, .1, .02); head.add(closeX);
+// fijar la ficha en el Hub de Dirección (el palacio) como proyecto a la mano
+let curBook = null;
+const pinBtn = panel({ w:2.6, h:.6, color:C.yel, title:'📌 Llevar al Hub', alpha:.3, act:() => togglePin() }); pinBtn.position.set(4.95, -.6, .02); head.add(pinBtn);
+const PINS_KEY = 'mpp_pins';
+const pins = () => { try { return JSON.parse(localStorage.getItem(PINS_KEY) || '[]'); } catch { return []; } };
+function togglePin(){ if (!curBook) return; const p = pins(), k = p.indexOf(curBook.id); if (k >= 0) p.splice(k, 1); else p.unshift(curBook.id); localStorage.setItem(PINS_KEY, JSON.stringify(p.slice(0, 10))); refreshPinBtn(); buildPins(); toast(k >= 0 ? 'Se quitó del Hub de Dirección' : 'Quedó flotando en el Hub de Dirección'); }
+function refreshPinBtn(){ const on = curBook && pins().includes(curBook.id); redraw(pinBtn, { title: on ? '✓ En el Hub · quitar' : '📌 Llevar al Hub', color: on ? C.teal : C.yel }); }
+const pinGroup = new THREE.Group(); scene.add(pinGroup);
+function buildPins(){
+  for (let i = pinGroup.children.length - 1; i >= 0; i--){ const o = pinGroup.children[i]; pinGroup.remove(o); const k = clickables.indexOf(o); if (k >= 0) clickables.splice(k, 1); const b = bobbers.findIndex(x => x.m === o); if (b >= 0) bobbers.splice(b, 1); }
+  const all = [...curated, ...liveBooks], list = pins().map(id => all.find(b => b.id === id)).filter(Boolean);
+  const n = list.length;
+  list.forEach((b, i) => {
+    const t = panel({ w:1.9, h:2.2, color:C.yel, kicker:'A la mano · ' + b.client, title:b.title, img:b.img, imgH:.45, kpi:b.kpi, alpha:.22, act:() => openBook(b) });
+    const a = Math.PI + (i - (n - 1) / 2) * 0.3, R = 7.5; t.position.set(Math.sin(a) * R, 4.2, Math.cos(a) * R);
+    pinGroup.add(t); bobbers.push({ m:t, bill:true, base:4.2, ph:i * .7 });
+  });
+}
 head.position.set(A3.x+1.6, A3.y+4.9, A3.z-1); scene.add(head);
 const shelfTiles = new THREE.Group(); scene.add(shelfTiles);
 const FR = new THREE.Group(); FR.position.copy(A3); scene.add(FR);
@@ -497,6 +515,7 @@ function placeHere(){
 const CONTACTOS = { Adium:'Laura Zamora · Vanessa Mendoza · Daniel Salinas · Susana Nieto · Vero' };
 
 function openBook(bk, nav=true){
+  curBook = bk; try { refreshPinBtn(); } catch {}
   const list = booksByClient().find(([c]) => c === bk.client)?.[1] || [bk];
   for (let i = shelfTiles.children.length - 1; i >= 0; i--){ const o = shelfTiles.children[i]; shelfTiles.remove(o); const k = clickables.indexOf(o); if (k >= 0) clickables.splice(k, 1); }
   list.slice(0, 7).forEach((b, i) => {
@@ -567,13 +586,121 @@ async function hubLogin(silent){
     if (!a.currentUser){ if (silent){ btn.textContent = 'Entrar con tu cuenta del Hub'; return; } await auth.signInWithPopup(a, new auth.GoogleAuthProvider()); }
     fs.onSnapshot(fs.collection(db, 'hub_seguimiento'), qs => {
       const out = []; qs.forEach(d => { const v = d.data(); if (d.id.startsWith('rel_') && v.tipo === 'relacion') out.push(fromRel(d.id, v)); else if (d.id.startsWith('pry_') && v.tipo === 'proyecto') out.push(fromPry(d.id, v)); });
-      liveBooks = out; liveState = 'on'; buildLibrary(); const nd = qs.size; btn.textContent = `En vivo · ${out.length} fichas de ${nd} documentos · ${a.currentUser?.email || ''}`; btn.disabled = true;
+      liveBooks = out; liveState = 'on'; buildLibrary(); buildPins(); const nd = qs.size; btn.textContent = `En vivo · ${out.length} fichas de ${nd} documentos · ${a.currentUser?.email || ''}`; btn.disabled = true;
     }, err => { btn.disabled = false; btn.textContent = 'Sin acceso al Hub (' + (a.currentUser?.email || '') + ' · ' + err.code + ')'; console.error('hub_seguimiento', err); });
   } catch (e) {
     btn.textContent = 'No entró: ' + (e.code || e.message); console.error('login', e);
   }
 }
 document.getElementById('login').onclick = () => hubLogin(false);
+// ---------- Polo en la esfera: la misma IA con voz del Hub (puente de voz del Hub, sin cambiarlo) ----------
+const POLO_PUENTE = 'https://dr-g.carpinteyro.workers.dev';
+const POLO = { pc:null, dc:null, mic:null, audio:null, vivo:false, conv:null, an:null, buf:null, nivel:0, tx:'' };
+let urlIA = null;
+const poloTag = panel({ w:4.2, h:.8, color:C.teal, kicker:'Polo', title:'Tócame para hablar', alpha:.12 }); poloTag.position.set(0, -.75, 0); scene.add(poloTag); bobbers.push({ m:poloTag, bill:true });
+function poloEstado(titulo, txt){ redraw(poloTag, { kicker:'Polo', title:titulo, body: txt ? (txt.length > 120 ? '…' + txt.slice(-120) : txt) : '', alpha:.12, bodySize:26 }); }
+function poloInstrucciones(){
+  const nombre = ((fbMods?.a?.currentUser?.displayName) || 'Roberto').split(' ')[0];
+  const fichas = (liveBooks || []).length;
+  return `Eres Polo, el oso polar de Polar Multimedia y asistente de voz del Hub de Dirección. Hablas con ${nombre}.
+Tu voz es la de un oso grande y bonachón: grave, cálida, tranquila y con una sonrisa que se oye; ritmo pausado, sin prisa, con humor ligero de buen compañero de oficina y nada de tono de locutor ni de vendedor. Habla en español de México, natural, con frases cortas como en una llamada. Nunca uses voseo ni acento rioplatense.
+Si te interrumpe, para y escucha. Si no entendiste, pregunta.
+Las cantidades de Polar son en pesos mexicanos: el signo $ se lee «pesos», nunca «dólares». Solo di «dólares» si la cifra dice USD o dólares.
+Para cualquier cifra, nombre, factura, pago o fecha, usa SIEMPRE la herramienta consultar_hub y espera su respuesta; nunca inventes. Mientras consultas, di algo breve como «déjame ver».
+Ahora vives dentro de Mind Polar Palace: eres la esfera con el logo de Polar al centro del iglú principal, en una aldea de iglús sobre un iceberg. Las salas son: el Palacio (centro), la Biblioteca (seguimientos comerciales: cada cliente es un estante y cada ficha un libro), la Bóveda (administración y finanzas, en diseño) y el Laboratorio (creatividad, en diseño). Si te pide ir a una sala o ver algo, usa abrir_seccion: seguimiento lo lleva a la Biblioteca; banco, facturas, te_deben, por_pagar, impuestos, conciliacion o administracion lo llevan a la Bóveda; tablero lo regresa al Palacio.
+En la biblioteca hay ${fichas} fichas vivas del Hub cargadas.`;
+}
+function poloEnviar(o){ if (POLO.dc && POLO.dc.readyState === 'open') POLO.dc.send(JSON.stringify(o)); }
+async function poloHerramienta(nombre, args){
+  if (nombre === 'abrir_seccion'){
+    const sec = String(args.seccion || '').toLowerCase();
+    const to = sec === 'seguimiento' ? 'biblioteca' : sec === 'tablero' ? 'palace' : ['banco','facturas','te_deben','por_pagar','impuestos','conciliacion','administracion','urgente','rentabilidad','nomina','catalogos'].includes(sec) ? 'boveda' : null;
+    if (!to) return { ok:false, nota:'Esa sección todavía no tiene sala en el palacio.' };
+    go(to); return { ok:true, nota: to === 'boveda' ? 'Lo llevaste a la Bóveda; todavía está en diseño, así que cuéntale tú las cifras con consultar_hub.' : 'Listo.' };
+  }
+  if (nombre === 'consultar_hub'){
+    const { fs, db, a } = fbMods;
+    if (!urlIA){ const c = await fs.getDoc(fs.doc(db, 'hub_config', 'asistente')); urlIA = c.exists() ? c.data().url : null; }
+    if (!urlIA) return { error:'No encontré el asistente del Hub.' };
+    const r = await fetch(urlIA + '/chat', { method:'POST', headers:{ 'Content-Type':'application/json', Authorization:'Bearer ' + await a.currentUser.getIdToken() },
+      body: JSON.stringify({ conversacion:POLO.conv, mensaje:String(args.pregunta || ''), archivos:[], modo:'direccion', voz:true }) });
+    const j = await r.json().catch(() => ({})); if (!r.ok) return { error: j.error || 'El hub no respondió.' };
+    POLO.conv = j.conversacion || POLO.conv;
+    poloRespuesta(String(args.pregunta || ''), j.respuesta || '');
+    return { respuesta: String(j.respuesta || '').replace(/[*#_`>|]/g, '').slice(0, 6000) };
+  }
+  return { error:'Herramienta desconocida' };
+}
+// lo que Polo trae del Hub aparece como un panel flotando junto a la esfera
+const poloResp = panel({ w:5.2, h:3.6, color:C.teal, title:'', alpha:.14 }); poloResp.position.set(4.6, 2.2, 2.5); poloResp.visible = false; scene.add(poloResp); bobbers.push({ m:poloResp, bill:true });
+function poloRespuesta(q, txt){ redraw(poloResp, { kicker:'Polo consultó el Hub', title:q.slice(0, 60), body:String(txt).replace(/[*#_`>|]/g, '').slice(0, 700), alpha:.14, bodySize:26 }); poloResp.visible = true; }
+async function poloEvento(ev){
+  let d; try { d = JSON.parse(ev.data); } catch { return; }
+  const t = d.type;
+  if (t === 'output_audio_buffer.started') poloEstado('Polo habla', POLO.tx);
+  else if (t === 'output_audio_buffer.stopped' || t === 'output_audio_buffer.cleared') poloEstado('Te escucho', '');
+  else if (t === 'input_audio_buffer.speech_started') poloEstado('Te escucho', '');
+  else if (t === 'conversation.item.input_audio_transcription.completed') poloEstado('Te escucho', 'Tú: ' + (d.transcript || ''));
+  else if (t === 'response.output_audio_transcript.delta' || t === 'response.audio_transcript.delta'){ POLO.tx += d.delta || ''; poloEstado('Polo habla', POLO.tx); }
+  else if (t === 'response.created') POLO.tx = '';
+  else if (t === 'response.function_call_arguments.done'){
+    let args = {}; try { args = JSON.parse(d.arguments || '{}'); } catch {}
+    poloEstado(d.name === 'consultar_hub' ? 'Consultando el Hub…' : 'Abriendo…', '');
+    let out; try { out = await poloHerramienta(d.name, args); } catch (e) { out = { error:String(e.message || e) }; }
+    poloEnviar({ type:'conversation.item.create', item:{ type:'function_call_output', call_id:d.call_id, output:JSON.stringify(out) } });
+    poloEnviar({ type:'response.create' });
+  } else if (t === 'error') poloEstado('Polo', 'Error: ' + ((d.error && d.error.message) || ''));
+}
+async function llamarPolo(){
+  if (POLO.vivo || POLO.pc) return colgarPolo();
+  if (!fbMods?.a?.currentUser){ toast('Entra con tu cuenta del Hub para hablar con Polo'); poloEstado('Entra con tu cuenta del Hub', 'Botón de arriba a la derecha'); return; }
+  poloEstado('Conectando…', '');
+  try {
+    POLO.mic = await navigator.mediaDevices.getUserMedia({ audio:{ echoCancellation:true, noiseSuppression:true, autoGainControl:true } });
+    const r = await fetch(POLO_PUENTE + '/session', { method:'POST', headers:{ 'Content-Type':'application/json' },
+      body: JSON.stringify({ agent:'polo', fb: await fbMods.a.currentUser.getIdToken(), voice: localStorage.getItem('poloVoz') || 'cedar', instructions: poloInstrucciones() }) });
+    const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error((j.error && (j.error.message || j.error)) || 'el puente respondió ' + r.status);
+    const ek = j.value || (j.client_secret && j.client_secret.value); if (!ek) throw new Error('sin llave de sesión');
+    const pc = new RTCPeerConnection(); POLO.pc = pc;
+    POLO.audio = new Audio(); POLO.audio.autoplay = true;
+    pc.ontrack = e => { POLO.audio.srcObject = e.streams[0];
+      // la voz de Polo mueve los polígonos de la esfera
+      const ac = new (window.AudioContext || window.webkitAudioContext)(), src = ac.createMediaStreamSource(e.streams[0]), an = ac.createAnalyser(); an.fftSize = 512; src.connect(an); POLO.an = an; POLO.buf = new Uint8Array(an.fftSize); POLO.ac = ac; };
+    POLO.mic.getTracks().forEach(tr => pc.addTrack(tr, POLO.mic));
+    const dc = pc.createDataChannel('oai-events'); POLO.dc = dc; dc.onmessage = poloEvento;
+    dc.onopen = () => { poloEnviar({ type:'conversation.item.create', item:{ type:'message', role:'user', content:[{ type:'input_text', text:'(Roberto acaba de tocar la esfera de Polo dentro de Mind Polar Palace. Salúdalo en una frase corta y pregúntale en qué le ayudas.)' }] } }); poloEnviar({ type:'response.create' }); };
+    pc.onconnectionstatechange = () => { if (['failed','closed','disconnected'].includes(pc.connectionState) && POLO.vivo) colgarPolo(); };
+    const of = await pc.createOffer(); await pc.setLocalDescription(of);
+    const an = await fetch('https://api.openai.com/v1/realtime/calls?model=gpt-realtime-2.1-mini', { method:'POST', body:of.sdp, headers:{ Authorization:'Bearer ' + ek, 'Content-Type':'application/sdp' } });
+    if (!an.ok) throw new Error('no se pudo abrir la llamada (' + an.status + ')');
+    await pc.setRemoteDescription({ type:'answer', sdp: await an.text() });
+    POLO.vivo = true; poloEstado('Te escucho', 'Toca la esfera otra vez para colgar');
+  } catch (e) { colgarPolo(); poloEstado('No pude conectar', String(e.message || e)); }
+}
+function colgarPolo(){
+  POLO.vivo = false;
+  try { POLO.dc && POLO.dc.close(); } catch {} try { POLO.pc && POLO.pc.close(); } catch {} try { POLO.ac && POLO.ac.close(); } catch {}
+  if (POLO.mic) POLO.mic.getTracks().forEach(t => t.stop());
+  POLO.pc = POLO.dc = POLO.mic = POLO.an = POLO.ac = null; POLO.nivel = 0;
+  poloEstado('Tócame para hablar', '');
+}
+function poloNivel(){
+  if (!POLO.an) { POLO.nivel *= .9; return POLO.nivel; }
+  POLO.an.getByteTimeDomainData(POLO.buf); let s = 0; for (let i = 0; i < POLO.buf.length; i++){ const v = (POLO.buf[i] - 128) / 128; s += v * v; }
+  const rms = Math.min(1, Math.sqrt(s / POLO.buf.length) * 4); POLO.nivel += (rms - POLO.nivel) * (rms > POLO.nivel ? .5 : .12); return POLO.nivel;
+}
+{ const orb = core.userData.orb; orb.userData.act = () => llamarPolo(); clickables.push(orb); }
+// polígonos de la esfera: cada vértice se mueve con la voz (los vértices repetidos se mueven juntos para no romper la malla)
+{ const ico = core.userData.ico, p = ico.geometry.attributes.position; ico.userData.base = p.array.slice();
+  ico.userData.seed = new Float32Array(p.count); for (let i = 0; i < p.count; i++){ const x = p.getX(i), y = p.getY(i), z = p.getZ(i); const h = Math.sin(x * 12.99 + y * 78.23 + z * 37.72) * 43758.55; ico.userData.seed[i] = h - Math.floor(h); } }
+function poloAnimar(t){
+  const lv = poloNivel(), ico = core.userData.ico, p = ico.geometry.attributes.position, b = ico.userData.base, sd = ico.userData.seed;
+  if (lv < 0.002 && !ico.userData.moved) return; ico.userData.moved = lv >= 0.002;
+  for (let i = 0; i < p.count; i++){ const k = 1 + lv * (0.25 + 0.55 * Math.abs(Math.sin(t * 9 + sd[i] * 20))); p.setXYZ(i, b[i*3] * k, b[i*3+1] * k, b[i*3+2] * k); }
+  p.needsUpdate = true; ico.material.opacity = .3 + lv * .6; core.userData.orb.scale.setScalar(1 + lv * .06);
+}
+
+buildPins();
 hubLogin(true); // si ya entraste antes en este navegador, se conecta solo
 
 // ---------- navegación ----------
@@ -850,6 +977,7 @@ renderer.setAnimationLoop((ms) => {
   if (renderer.xr.isPresenting) xrInput(dt);
   updatePolo();
   settle(dt);
+  poloAnimar(t);
   spinners.forEach(s => { s.o.rotation[s.ax] = t * s.v; if (s.bob !== undefined) s.o.position.y = VILLA.laboratorio.c.y + 2.3 + Math.sin(t * 1.3 + s.bob) * .15; });
   core.userData.ico.rotation.y = t*.25; core.userData.ico.rotation.x = t*.1; if (!reduce && !core.userData.grabbed) core.userData.orb.rotation.y = t*.3;
   if (!reduce) ring.rotation.y = t*.035;
