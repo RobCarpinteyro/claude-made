@@ -79,16 +79,56 @@ const AREAS = [
   { k:'prod', label:'Producción y logística', c:C.orange },
   { k:'fin', label:'Finanzas', c:C.yel }
 ];
+// historial curado de Isuzu (Drive y correo de Polar, solo lectura)
+const ISUZU = [
+  { name:'ISUZU HUB', kpi:['2 opciones', 'mensualidad o pago único'], when:'Oct a dic 2026', sort:'2026-11', status:'Esperando al cliente', stc:C.yel,
+    a:{ dir:['Portal propio de materiales de marca','Reemplaza Drive y WeTransfer para la red de concesionarios. Isuzu sería dueña del software; Polar lo opera con una póliza.'],
+        com:['Demo presentado el 6 nov','A Karla y Mariana. Seguimiento el 17 nov preguntando por el desglose, tiempos y usuarios.'],
+        cre:['Estilo «Showroom»','Con mapa de la red, validación de entrada y una Base Isuzu como en los hubs de Carnot.'],
+        fin:['Dos opciones','Mensualidad con hasta 8 plantillas nuevas al mes, o pago único. Los montos se ven en la Bóveda con tu sesión.'] },
+    next:'Que Mariana lo meta al presupuesto 2027; arranque posible en febrero.' },
+  { name:'Servicio mensual de diseño', kpi:['Desde 2024', 'factura y bitácora cada mes'], when:'2024 a 2026', sort:'2026-08', status:'En curso', stc:C.teal,
+    a:{ cre:['Diseños, carteles y folletos','Bitácora mensual con el enlace de descarga de materiales.'],
+        prod:['Fichas técnicas D-MAX','Modelos SE, HL y DX en digital (junio 2026).'],
+        com:['Medallones MAO · Irapuato','Cotización de publicidad de julio y agosto 2026 con Karla.'],
+        fin:['Factura cada mes','Ceci Cruz e Iraís Loranca confirman de recibido. '] },
+    next:'Seguir con la bitácora y la factura del mes.' },
+  { name:'Propuestas Polar 2026', when:'15 ene 2026', sort:'2026-01', status:'Entregado', stc:C.teal,
+    a:{ dir:['Nueva era de colaboración','Reunión con Mariana e Iraís; Roberto les envió las propuestas 2026.'],
+        com:['Reuniones de diciembre 2025','15 y 18 dic 2025 con notas de la reunión.'] },
+    next:'Base para ISUZU HUB.' },
+  { name:'Video intro de directivos', when:'Sep 2025', sort:'2025-09', status:'Entregado', stc:C.teal,
+    a:{ cre:['Intro con fotos de directivos','Correcciones de Isuzu: se agregó a Akio Yamaguchi, Director de Administración y Finanzas.'],
+        prod:['Edición en Premiere','Proyecto «IntroISUZU» en Drive con tres carpetas de fotos.'] },
+    next:'Entregado.' },
+  { name:'Presentación Polar Alpha', when:'1 abr 2025', sort:'2025-04', status:'Entregado', stc:C.teal,
+    a:{ com:['Nuevas soluciones para Isuzu','Paulette presentó Polar Alpha a Mariana; en mayo mandó ejemplos personalizados.'] },
+    next:'Entregado.' },
+  { name:'Karla Garcés', kind:'Relación', when:'Marketing Isuzu', sort:'2026-12', status:'Relación activa', stc:C.mag,
+    a:{ com:['ISUZU HUB','Recibió el demo el 6 nov; Roberto se comprometió con ella a tener demo y rango de precio.'],
+        pr:['Tarjeta navideña 2026','«Un gran abrazo de oso», hecha el 17 dic.'] },
+    ctx:{ title:'Karla Garcés', body:[{ head:'Qué sigue', c:C.yel }, 'Respuesta sobre el desglose de ISUZU HUB.', { head:'Últimos contactos', c:C.mag }, '17 nov · correo: ¿revisaron el desglose, tiempos y usuarios?', '3 nov · Vero le reenvía el test drive del portal tras hablar por WhatsApp.', '24 ago · cotización de medallones MAO Irapuato.'] },
+    next:'Esperar su respuesta sobre ISUZU HUB.' },
+  { name:'Mariana Cervantes', kind:'Relación', when:'Marketing Isuzu', sort:'2026-12', status:'Relación activa', stc:C.mag,
+    a:{ dir:['Impulsa ISUZU HUB','Para el presupuesto 2027, con posible arranque en febrero.'],
+        pr:['Tarjeta navideña 2026','«Un gran abrazo de oso», hecha el 17 dic.'] },
+    ctx:{ title:'Mariana Cervantes', body:[{ head:'Qué sigue', c:C.yel }, 'Presupuesto 2027 para ISUZU HUB.', { head:'Historia', c:C.mag }, 'Oct 2024 · primer correo de Roberto.', 'Abr 2025 · presentación de Polar Alpha.', '15 ene 2026 · propuestas 2026.', '6 nov 2026 · demo de ISUZU HUB.'] },
+    next:'Seguimiento al presupuesto 2027.' },
+  { name:'Ceci Cruz e Iraís Loranca', kind:'Relación', when:'Administración Isuzu', sort:'2026-03', status:'Relación activa', stc:C.mag,
+    a:{ fin:['Reciben las facturas','Confirman de recibido cada mes.'] },
+    ctx:{ title:'Ceci Cruz e Iraís Loranca', body:[{ head:'Qué hacen', c:C.yel }, 'Reciben la factura y la bitácora del servicio mensual.'] },
+    next:'Factura del mes.' }
+];
 const ADIUM = [
   { name:'Licitaciones Uro 2027', kpi:['Esperando', 'invitación de Compras'], when:'Dic 2026', status:'Esperando al cliente', stc:C.yel,
     a:{ dir:['Seducción Adium 27','Presentación para Susana Nieto (Compras). La junta del 14 dic se canceló y está por reagendar.'],
         com:['Vanessa avisa a Compras','16 dic por WhatsApp: las licitaciones de Uro arrancan entre esta semana y la primera de enero; consulta a Compras y avisa.'],
         pr:['Laura Zamora, One Team 2026','Recibió el premio el 10 dic. Ayuda con su LinkedIn como cortesía; sesión por agendar.'] },
     next:'Asegurar que Compras invite a Polar a la licitación de Uro.' },
-  { name:'Eventos de noviembre', kpi:['$142,101', '2 eventos · 45 invitados en Satélite'], when:'25 y 26 nov 2026', status:'Cerrado (ilustrativo)', stc:C.teal,
+  { name:'Eventos de noviembre', kpi:['2 eventos', '45 invitados en Satélite'], when:'25 y 26 nov 2026', status:'Cerrado (ilustrativo)', stc:C.teal,
     a:{ cre:['Regalo: pluma y libreta','Lo habitual para los médicos en eventos de Adium.'],
         prod:['Querétaro y Satélite','Holiday Inn Querétaro (25 nov): sede, alimentos y 4 habitaciones. Fiesta Americana Satélite (26 nov): 45 personas, cena emplatada.'],
-        fin:['$64,526 y $77,575','Querétaro: finiquito pagado. Satélite: $77,575, con cena de $26,100. Fee visible de 10% en hospedaje y alimentos.'] },
+        fin:['Dos facturas','Querétaro: finiquito pagado. Satélite: cena emplatada. Los montos se ven en la Bóveda con tu sesión.'] },
     next:'Confirmar que las dos facturas quedaron cobradas (ilustrativo).' },
   { name:'Temporada de premios 2026', img:'img/premios.jpg', kpi:['5', 'reconocimientos'], when:'Nov a dic 2026', status:'Entregado', stc:C.teal,
     a:{ pr:['Comunicado interno','Cinco reconocimientos: cuatro Oros en 28 Women\u2019s Health y Mejor Audiovisual en Aspid Latinoamérica.'],
@@ -400,11 +440,12 @@ const BASE_CLIENTES = [
   { name:'Ferrer', c:'#8E9AA3', keys:['ferrer'] },
   { name:'Canacintra', c:'#8E9AA3', keys:['canacintra'] },
   { name:'Alpharma', c:C.green, keys:['alpharma','losil','psicofarma'] },
-  { name:'28 Women\u2019s Health', c:C.vio, keys:['28 women','twentyeight','28wh'] }
+  { name:'28 Women\u2019s Health', c:C.vio, keys:['28 women','twentyeight','28wh'] },
+  { name:'Isuzu', c:'#C8102E', keys:['isuzu'] }
 ];
 const PALETA = [C.blue, C.yel, C.red, C.teal, C.mag];
 const ETAPAS = { pitch:['Pitch','cre'], cotizacion:['Cotización','fin'], propuesta:['Propuesta enviada','com'], go:['Go extraoficial','dir'], aprobado:['Aprobado · OC','prod'], cerrado:['Cerrado','fin'], perdido:['No se dio','dir'] };
-const curated = ADIUM.map((p, i) => ({ ...p, title:p.name, id:'adium_' + i, client:'Adium', kind:'Proyecto', ord:i }));
+const curated = ADIUM.map((p, i) => ({ ...p, title:p.name, id:'adium_' + i, client:'Adium', kind:'Proyecto', ord:i })).concat(ISUZU.map((p, i) => ({ ...p, title:p.name, id:'isuzu_' + i, client:'Isuzu', kind:p.kind || 'Proyecto', ord:i })));
 let liveBooks = [], liveState = 'off';
 function spineTex(title, color, sub, band, edge){
   // lomo de libro: cuerpo oscuro, cabezada y nervios en el color del cliente y etiqueta sólida con letra de alto contraste
@@ -434,7 +475,7 @@ function booksByClient(){
   BASE_CLIENTES.filter(c => c.name !== PREM28).forEach(c => map.set(c.name, []));
   all.forEach(b => { if (!map.has(b.client)) map.set(b.client, []); map.get(b.client).push(b); });
   for (const [k, arr] of map) arr.sort((a, b) => String(b.sort || '').localeCompare(String(a.sort || '')) || (a.ord ?? 0) - (b.ord ?? 0));
-  return [...map.entries()].slice(0, 9);
+  return [...map.entries()].slice(0, 12);
 }
 // sala de Premios: reacomodo propio del palacio (no cambia nada en el Hub)
 const PREM28 = '28 Women\u2019s Health';
@@ -617,7 +658,7 @@ function placeHere(){
   // la biblioteca sigue visible: puedes tocar otro libro y la ficha cambia sola
   L.ficha.pos = cp.clone(); L.ficha.tgt = anchor.clone(); FLOOR.ficha = null;
 }
-const CONTACTOS = { Adium:'Laura Zamora · Vanessa Mendoza · Daniel Salinas · Susana Nieto · Vero' };
+const CONTACTOS = { Adium:'Laura Zamora · Vanessa Mendoza · Daniel Salinas · Susana Nieto · Vero', Isuzu:'Karla Garcés · Mariana Cervantes · Ceci Cruz · Iraís Loranca · Vero' };
 
 function openBook(bk, nav=true){
   curBook = bk; try { refreshPinBtn(); } catch {}
