@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="mpp-version" content="2026-12-18 vitrina28">
+<meta name="mpp-version" content="2026-12-18 lab-cuartos">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Mind Polar Palace</title>
@@ -268,7 +268,7 @@ const L = {
   palace:{ pos:new THREE.Vector3(0,3.4,11.5), tgt:new THREE.Vector3(0,1.4,0), crumbs:['Mind Polar Palace'], hint:'Arrastra para girar. Toca «Seguimientos comerciales» para bajar a la biblioteca de clientes.' },
   biblioteca:{ pos:new THREE.Vector3(0,-7.9,-31.4), tgt:new THREE.Vector3(0,-7.95,-32.4), crumbs:['Mind Polar Palace','Seguimientos comerciales'], hint:'Cada estante es un cliente y cada libro una ficha, del más reciente al más viejo. Toca un libro para abrirlo.', up:'palace' },
   boveda:{ pos:new THREE.Vector3(-31,-6.2,-1.5), tgt:new THREE.Vector3(-42,-6.8,-7), crumbs:['Mind Polar Palace','La Bóveda'], hint:'Administración y finanzas en vivo del Hub: banco y flujo, conciliación, lo que te deben, lo que debes y los paquetes del Despacho. Solo lectura.', up:'palace' },
-  laboratorio:{ pos:new THREE.Vector3(29,-7.2,-4), tgt:new THREE.Vector3(38,-6.6,-4), crumbs:['Mind Polar Palace','El Laboratorio'], hint:'Dibuja en el pizarrón arrastrando el mouse (en el visor, con el gatillo o el pellizco). Toca un marco para poner un póster o pega una imagen con Ctrl+V. «+ Nota» pega una nota en el corcho.', up:'palace' },
+  laboratorio:{ pos:new THREE.Vector3(29,-7.2,-4), tgt:new THREE.Vector3(38,-6.6,-4), crumbs:['Mind Polar Palace','El Laboratorio'], hint:'Dibuja en el pizarrón arrastrando el mouse (en el visor, con el gatillo o el pellizco). Agrega imágenes al tablero de inspiración con «+ Imagen», «+ Google Drive» o Ctrl+V. «+ Nota» pega una nota en el corcho.', up:'palace' },
   premios:{ pos:new THREE.Vector3(0,-7.9,39.5), tgt:new THREE.Vector3(0,-8.1,33), crumbs:['Mind Polar Palace','Sala de Premios'], hint:'Reconocimientos: 28 Women\u2019s Health arriba y Aspid abajo. Toca un libro para abrirlo.', up:'palace' },
   ficha:{ pos:new THREE.Vector3(-3,-10.6,-47.5), tgt:new THREE.Vector3(1.8,-16,-64), crumbs:['Mind Polar Palace','Seguimientos comerciales','Ficha'], hint:'Cada plano es un área. El haz une lo que tocó la ficha. Abajo, las demás fichas del mismo cliente.', up:'biblioteca' }
 };
@@ -380,7 +380,7 @@ const BVP = [];
   { const c = V.laboratorio.c;
     floor(c.y, c.z, 9.5, 0x8C5CF5, c.x);
     // estatua monumental de Polo (Roberto, 18 dic): sin mesa; pedestal en la esquina entre el pizarrón y el corcho
-    const SP = new THREE.Vector3(c.x + 5.4, c.y, c.z - 5.2); POLO3D.at = SP;
+    const pa = doorTo(c, V.palace.c) + Math.PI / 2, SP = new THREE.Vector3(c.x + Math.sin(pa) * 7.9, c.y, c.z + Math.cos(pa) * 7.9); POLO3D.at = SP;
     const ped = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.75, .9, 64), metal('#8C5CF5', .2)); ped.position.set(SP.x, c.y + .45, SP.z); scene.add(ped);
     const ped2 = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.4, .25, 64), metal('#cfd8dc', .05)); ped2.position.set(SP.x, c.y + 1.02, SP.z); scene.add(ped2);
 
@@ -1095,21 +1095,30 @@ const LAB = VILLA.laboratorio.c, LS = (k, d) => { try { return JSON.parse(localS
 const labSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { toast('Ya no cabe más en este dispositivo: borra algo del laboratorio'); return false; } };
 function labFrame(w, h, col, g){ const f = new THREE.Mesh(new THREE.BoxGeometry(w + .16, h + .16, .08), metal(col, .35)); f.position.z = -.05; g.add(f);
   const e = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w + .2, h + .2, .1)), new THREE.LineBasicMaterial({ color:new THREE.Color(col), toneMapped:false })); e.position.z = -.05; g.add(e); }
+// Pared del laboratorio en cuartos (Roberto, 18 dic): pizarrón ¼, corcho ¼, tablero de inspiración ½. La puerta queda libre en la unión pizarrón/corcho; Polo en la unión pizarrón/inspiración.
+const LD = doorTo(VILLA.laboratorio.c, VILLA.palace.c), WALL_R = 9.6, Q = Math.PI / 2;
+const WALL = { board:[LD + .32, LD + Q - .26], mood:[LD + Q + .26, LD + 3 * Q - .1], cork:[LD + 3 * Q + .1, LD + 4 * Q - .32], y0:.75, y1:4.35 };
+function wallPlace(o, ang, y, r = WALL_R - .05){ o.position.set(LAB.x + Math.sin(ang) * r, LAB.y + y, LAB.z + Math.cos(ang) * r); o.lookAt(LAB.x, LAB.y + y, LAB.z); return o; }
+function wallSeg([a0, a1], y0, y1, mat, r = WALL_R){ const g = new THREE.CylinderGeometry(r, r, y1 - y0, 96, 1, true, a0, a1 - a0); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i));
+  const m = new THREE.Mesh(g, mat); m.material.side = THREE.BackSide; m.position.set(LAB.x, LAB.y + (y0 + y1) / 2, LAB.z); scene.add(m); return m; }
+function wallTrim(span, y0, y1, col){ const mt = metal(col, .3); mt.side = THREE.DoubleSide; [y0 - .05, y1 + .05].forEach(y => wallSeg(span, y - .05, y + .05, mt, WALL_R - .03));
+  span.forEach(a => { const p = new THREE.Mesh(new THREE.BoxGeometry(.1, y1 - y0 + .2, .1), metal(col, .3)); wallPlace(p, a, (y0 + y1) / 2, WALL_R - .03); scene.add(p); }); }
+const arcLen = sp => (sp[1] - sp[0]) * WALL_R;
 function labAt(g, x, z, y){ g.position.set(LAB.x + x, LAB.y + y, LAB.z + z); g.lookAt(LAB.x, LAB.y + y, LAB.z); scene.add(g); }
 // pizarrón
-const BW = 7, BH = 3.4, bcv = document.createElement('canvas'); bcv.width = 2048; bcv.height = Math.round(2048 * BH / BW);
+const BW = arcLen(WALL.board), BH = WALL.y1 - WALL.y0, bcv = document.createElement('canvas'); bcv.width = 4096; bcv.height = Math.round(4096 * BH / BW);
 const bx = bcv.getContext('2d'); function boardBg(){ bx.fillStyle = '#07141b'; bx.fillRect(0, 0, bcv.width, bcv.height); bx.strokeStyle = 'rgba(0,201,183,.08)'; bx.lineWidth = 2; for (let x = 0; x < bcv.width; x += 64){ bx.beginPath(); bx.moveTo(x, 0); bx.lineTo(x, bcv.height); bx.stroke(); } for (let y = 0; y < bcv.height; y += 64){ bx.beginPath(); bx.moveTo(0, y); bx.lineTo(bcv.width, y); bx.stroke(); } }
-boardBg(); { const saved = localStorage.getItem('mpp_lab_board'); if (saved){ const im = new Image(); im.onload = () => { bx.drawImage(im, 0, 0, bcv.width, bcv.height); btex.needsUpdate = true; }; im.src = saved; } }
+boardBg(); { const saved = localStorage.getItem('mpp_lab_board'); if (saved){ const im = new Image(); im.onload = () => { if (im.width === bcv.width) bx.drawImage(im, 0, 0); else bx.drawImage(im, 0, 0, bcv.height * im.width / im.height, bcv.height); btex.needsUpdate = true; }; im.src = saved; } }
 const btex = new THREE.CanvasTexture(bcv); btex.colorSpace = THREE.SRGBColorSpace; btex.anisotropy = 8;
-const boardG = new THREE.Group(); const board = new THREE.Mesh(new THREE.PlaneGeometry(BW, BH), new THREE.MeshBasicMaterial({ map:btex, toneMapped:false }));
-boardG.add(board); labFrame(BW, BH, C.vio, boardG); labAt(boardG, 7.6, 0, 3.4);
+const board = wallSeg(WALL.board, WALL.y0, WALL.y1, new THREE.MeshBasicMaterial({ map:btex, toneMapped:false })); wallTrim(WALL.board, WALL.y0, WALL.y1, C.vio);
 const pen = { c:'#EAF6F8', w:6 }; let penBtns = [];
 const PENS = [['Blanco', '#EAF6F8'], ['Turquesa', C.teal], ['Amarillo', C.yel], ['Magenta', C.mag], ['Borrador', 'erase']];
 function setPen(c){ pen.c = c; pen.w = c === 'erase' ? 46 : 6; penBtns.forEach(b => redraw(b, { alpha: b.userData.pen === c ? .55 : .15 })); }
-PENS.forEach(([n, c], i) => { const b = panel({ w:1.05, h:.42, px:500, color: c === 'erase' ? '#9fb8c0' : c, title:n, alpha: i ? .15 : .55, act:() => setPen(c) }); b.userData.pen = c; b.position.set(-BW / 2 + .55 + i * 1.12, -BH / 2 - .35, .05); boardG.add(b); penBtns.push(b); });
-[['Texto', C.teal, () => boardText()], ['Limpiar', '#ff5a6e', () => { boardBg(); btex.needsUpdate = true; boardStore(); }], ['💾 Guardar', C.yel, () => boardSave()]].forEach(([n, c, act], i) => {
-  const b = panel({ w:1.2, h:.42, px:500, color:c, title:n, alpha:.3, act }); b.position.set(BW / 2 - 3.25 + i * 1.3, -BH / 2 - .35, .05); boardG.add(b); });
-const bTitle = panel({ w:3.4, h:.5, px:600, color:C.vio, kicker:'', title:'Pizarrón del laboratorio', alpha:.25 }); bTitle.position.set(0, BH / 2 + .38, .05); boardG.add(bTitle);
+// barra de herramientas aparte, a la izquierda del pizarrón (fuera del área de dibujo)
+PENS.forEach(([n, c], i) => { const b = panel({ w:.82, h:.27, px:520, color: c === 'erase' ? '#9fb8c0' : c, title:n, alpha: i ? .15 : .55, act:() => setPen(c) }); b.userData.pen = c; wallPlace(b, WALL.board[1] - (.6 + i * .9) / WALL_R, .38, WALL_R - .15); scene.add(b); penBtns.push(b); });
+[['Texto', C.teal, () => boardText()], ['Borrar todo', '#ff5a6e', () => { boardBg(); btex.needsUpdate = true; boardStore(); toast('Pizarrón borrado'); }], ['💾 Guardar', C.yel, () => boardSave()]].forEach(([n, c, act], i) => {
+  const b = panel({ w:.82, h:.27, px:520, color:c, title:n, alpha:.3, act }); wallPlace(b, WALL.board[1] - (.6 + (PENS.length + i) * .9 + .3) / WALL_R, .38, WALL_R - .15); scene.add(b); });
+const bTitle = panel({ w:3.4, h:.5, px:300, color:C.vio, title:'Pizarrón del laboratorio', alpha:.25 }); wallPlace(bTitle, (WALL.board[0] + WALL.board[1]) / 2, WALL.y1 + .45, WALL_R - .15); scene.add(bTitle);
 let lastUV = null;
 function boardDraw(uv){ const x = uv.x * bcv.width, y = (1 - uv.y) * bcv.height;
   bx.lineCap = bx.lineJoin = 'round'; bx.lineWidth = pen.w; bx.strokeStyle = pen.c === 'erase' ? '#07141b' : pen.c; bx.shadowColor = pen.c === 'erase' ? 'transparent' : pen.c; bx.shadowBlur = pen.c === 'erase' ? 0 : 10;
@@ -1144,48 +1153,115 @@ function boardSave(){
   });
 }
 // corcho de notas
-const CW = 4.6, CH = 3.2, corkG = new THREE.Group();
-{ const cv = document.createElement('canvas'); cv.width = 512; cv.height = 356; const x = cv.getContext('2d'); x.fillStyle = '#3a2a1c'; x.fillRect(0, 0, 512, 356);
-  for (let i = 0; i < 5000; i++){ x.fillStyle = `rgba(${150 + Math.random() * 60},${100 + Math.random() * 50},${50 + Math.random() * 30},${.25 + Math.random() * .4})`; x.fillRect(Math.random() * 512, Math.random() * 356, 2, 2); }
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
-  corkG.add(new THREE.Mesh(new THREE.PlaneGeometry(CW, CH), new THREE.MeshStandardMaterial({ map:t, roughness:.9, emissive:0xffffff, emissiveMap:t, emissiveIntensity:.35 }))); }
-labFrame(CW, CH, C.yel, corkG); labAt(corkG, 3.4, -7, 2.4);
-const corkTitle = panel({ w:2.6, h:.5, px:300, color:C.yel, title:'Corcho de notas', alpha:.25 }); corkTitle.position.set(-CW / 2 + 1.3, CH / 2 + .38, .05); corkG.add(corkTitle);
-const addNote = panel({ w:1.3, h:.5, px:500, color:C.yel, title:'+ Nota', alpha:.4, act:() => newNote() }); addNote.position.set(CW / 2 - .65, CH / 2 + .38, .05); corkG.add(addNote);
-const corkItems = new THREE.Group(); corkG.add(corkItems);
+const CW = arcLen(WALL.cork), CH = WALL.y1 - WALL.y0;
+{ const cv = document.createElement('canvas'); cv.width = 512; cv.height = 512; const x = cv.getContext('2d'); x.fillStyle = '#3a2a1c'; x.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 7000; i++){ x.fillStyle = `rgba(${150 + Math.random() * 60},${100 + Math.random() * 50},${50 + Math.random() * 30},${.25 + Math.random() * .4})`; x.fillRect(Math.random() * 512, Math.random() * 512, 2, 2); }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(CW / 1.6, CH / 1.6);
+  wallSeg(WALL.cork, WALL.y0, WALL.y1, new THREE.MeshStandardMaterial({ map:t, roughness:.9, emissive:0xffffff, emissiveMap:t, emissiveIntensity:.35 })); wallTrim(WALL.cork, WALL.y0, WALL.y1, C.yel); }
+const corkMid = (WALL.cork[0] + WALL.cork[1]) / 2;
+const corkTitle = panel({ w:2.6, h:.5, px:300, color:C.yel, title:'Corcho de notas', alpha:.25 }); wallPlace(corkTitle, corkMid + .2, WALL.y1 + .45, WALL_R - .15); scene.add(corkTitle);
+const addNote = panel({ w:1.3, h:.5, px:500, color:C.yel, title:'+ Nota', alpha:.4, act:() => newNote() }); wallPlace(addNote, corkMid - .02, WALL.y1 + .45, WALL_R - .15); scene.add(addNote);
+const corkItems = new THREE.Group(); scene.add(corkItems);
 const STICKY = ['#FFE66B', '#7CF2E6', '#FF8FC7', '#B9A3FF', '#9CF29A'];
 function newNote(){ if (renderer.xr.isPresenting) return toast('Las notas se escriben en la computadora'); const t = prompt('Escribe la nota'); if (!t) return;
-  pickProject(bk => { const n = labNotes(); n.unshift({ id:'n' + Date.now(), tipo:'nota', txt:t, c:STICKY[n.length % STICKY.length], book: bk?.id || '', proyecto: bk ? bk.client + ' · ' + bk.title : 'Sin proyecto', t:Date.now() }); labSet('mpp_lab_notas', n.slice(0, 40)); buildCork(); toast('Nota pegada'); }); }
+  pickProject(bk => { const n = labNotes(); n.unshift({ id:'n' + Date.now(), tipo:'nota', txt:t, c:STICKY[n.length % STICKY.length], book: bk?.id || '', proyecto: bk ? bk.client + ' · ' + bk.title : 'Sin proyecto', t:Date.now() }); labSet('mpp_lab_notas', n.slice(0, 80)); buildCork(); toast('Nota pegada'); }); }
 function buildCork(){
   for (let i = corkItems.children.length - 1; i >= 0; i--){ const o = corkItems.children[i]; corkItems.remove(o); const k = clickables.indexOf(o); if (k >= 0) clickables.splice(k, 1); }
-  labNotes().slice(0, 12).forEach((nt, i) => {
-    const col = i % 4, row = Math.floor(i / 4), w = 1.0, h = .9;
+  const nCol = Math.floor((CW - .3) / 1.3), nRow = Math.floor((CH - .2) / 1.12);
+  labNotes().slice(0, nCol * nRow).forEach((nt, i) => {
+    const col = i % nCol, row = Math.floor(i / nCol), w = 1.15, h = 1.0;
     const p = nt.tipo === 'pizarrón'
       ? panel({ w, h, px:300, color:C.vio, kicker:nt.proyecto, img:nt.img, imgH:.62, alpha:.5, act:() => delNote(nt) })
       : panel({ w, h, px:300, color:nt.c, kicker:nt.proyecto, body:[nt.txt], bodySize:30, alpha:.85, act:() => delNote(nt) });
-    p.position.set(-CW / 2 + .62 + col * 1.12, CH / 2 - .58 - row * 1.0, .04 + i * .001); p.rotation.z = (Math.sin(i * 7.3) * .06); corkItems.add(p);
+    wallPlace(p, WALL.cork[1] - (.15 + .65 + col * 1.3) / WALL_R, WALL.y1 - .1 - .55 - row * 1.12, WALL_R - .08 - i * .001); p.rotateZ(Math.sin(i * 7.3) * .06); corkItems.add(p);
     const pin = new THREE.Mesh(new THREE.SphereGeometry(.045, 12, 8), new THREE.MeshStandardMaterial({ color:0xff4d5e, metalness:.3, roughness:.3 })); pin.position.set(0, h / 2 - .08, .04); p.add(pin);
   });
 }
 function delNote(nt){ if (renderer.xr.isPresenting) return; if (!confirm('¿Quitar esta nota del corcho?')) return; labSet('mpp_lab_notas', labNotes().filter(n => n.id !== nt.id)); buildCork(); }
 buildCork();
-// pósters: toca un marco para poner una imagen (o pega una con Ctrl+V estando en el laboratorio)
-const posterG = new THREE.Group(); labAt(posterG, 3.4, 7, 2.4);
-const PW = 1.7, PH = 2.3, posters = [];
-const fileIn = document.createElement('input'); fileIn.type = 'file'; fileIn.accept = 'image/*'; let fileSlot = 0;
-fileIn.onchange = () => { const f = fileIn.files[0]; if (f) posterFrom(f, fileSlot); fileIn.value = ''; };
-function posterFrom(blob, i){ const im = new Image(); im.onload = () => { const k = Math.min(1, 1100 / Math.max(im.width, im.height)), cv = document.createElement('canvas'); cv.width = im.width * k; cv.height = im.height * k; cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
-  const p = LS('mpp_lab_posters', []); p[i] = cv.toDataURL('image/jpeg', .82); if (labSet('mpp_lab_posters', p)) { setPoster(i, p[i]); toast('Póster pegado'); } URL.revokeObjectURL(im.src); }; im.src = URL.createObjectURL(blob); }
-function setPoster(i, src){ const m = posters[i]; if (!src){ m.material.map = null; m.material.color.set(0x0b1d26); m.material.needsUpdate = true; m.userData.empty.visible = true; return; }
-  new THREE.TextureLoader().load(src, t => { t.colorSpace = THREE.SRGBColorSpace; m.material.map = t; m.material.color.set(0xffffff); m.material.needsUpdate = true; m.userData.empty.visible = false; }); }
-[-1, 0, 1].forEach((k, i) => { const g = new THREE.Group(); g.position.x = k * (PW + .35); posterG.add(g);
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(PW, PH), new THREE.MeshBasicMaterial({ color:0x0b1d26, toneMapped:false })); g.add(m); labFrame(PW, PH, C.mag, g);
-  m.userData.act = () => { if (renderer.xr.isPresenting) return toast('Los pósters se ponen desde la computadora'); fileSlot = i; fileIn.click(); }; clickables.push(m);
-  const e = panel({ w:1.4, h:.7, px:400, color:C.mag, title:'+ Póster', alpha:.2 }); e.position.z = .01; g.add(e); m.userData.empty = e; posters.push(m); });
-const pTitle = panel({ w:2.6, h:.5, px:600, color:C.mag, title:'Pósters e inspiración', alpha:.25 }); pTitle.position.set(0, PH / 2 + .42, .05); posterG.add(pTitle);
-LS('mpp_lab_posters', []).forEach((src, i) => src && setPoster(i, src));
-addEventListener('paste', e => { if (level !== 'laboratorio') return; const it = [...(e.clipboardData?.items || [])].find(x => x.type.startsWith('image/')); if (!it) return;
-  const p = LS('mpp_lab_posters', []); let i = [0, 1, 2].find(j => !p[j]); if (i === undefined) i = (LS('mpp_lab_pnext', 0)) % 3; labSet('mpp_lab_pnext', i + 1); posterFrom(it.getAsFile(), i); });
+// ---------- Tablero de inspiración: ocupa la pared libre del laboratorio, cada imagen en su proporción, sin límite ----------
+// Se guarda en este dispositivo (IndexedDB). Agrega con «+ Imagen», «+ Google Drive» o pegando (Ctrl+V) estando en el laboratorio.
+const MOOD = { a0:WALL.mood[0], a1:WALL.mood[1], R:WALL_R - .1, y0:WALL.y0, y1:WALL.y1 + .35 };   // la mitad de la pared, frente a la puerta
+const moodG = new THREE.Group(); scene.add(moodG);
+wallSeg(WALL.mood, MOOD.y0 - .05, MOOD.y1 + .05, new THREE.MeshStandardMaterial({ color:0x0c1820, roughness:.85, emissive:0x0a1a22, emissiveIntensity:.6 }), WALL_R); wallTrim(WALL.mood, MOOD.y0 - .05, MOOD.y1 + .05, C.mag); let moodItems = [], moodSel = null;
+const idb = new Promise((ok, no) => { const r = indexedDB.open('mpp_lab', 1); r.onupgradeneeded = () => r.result.createObjectStore('mood', { keyPath:'id' }); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+async function moodTx(mode, fn){ const db = await idb; return new Promise((ok, no) => { const t = db.transaction('mood', mode), st = t.objectStore('mood'); const r = fn(st); t.oncomplete = () => ok(r && r.result); t.onerror = () => no(t.error); }); }
+const moodAll = async () => ((await moodTx('readonly', st => st.getAll())) || []).sort((x, y) => x.t - y.t);
+function moodAdd(blob){ return new Promise(ok => { const im = new Image(); im.onload = async () => {
+  const k = Math.min(1, 1400 / Math.max(im.width, im.height)), cv = document.createElement('canvas'); cv.width = Math.round(im.width * k); cv.height = Math.round(im.height * k);
+  cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); URL.revokeObjectURL(im.src);
+  const it = { id:'m' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t:Date.now(), a:cv.width / cv.height, src:cv.toDataURL('image/jpeg', .84) };
+  try { await moodTx('readwrite', st => st.put(it)); } catch { toast('Ya no cabe más en este dispositivo'); return ok(); }
+  await buildMood(); toast('Imagen agregada al tablero'); ok(); }; im.onerror = () => { toast('Ese archivo no es una imagen'); ok(); }; im.src = URL.createObjectURL(blob); }); }
+async function moodDel(id){ await moodTx('readwrite', st => st.delete(id)); moodSel = null; await buildMood(); toast('Imagen quitada'); }
+// traer los 3 pósters que ya tenías al tablero nuevo (una sola vez)
+(async () => { const old = LS('mpp_lab_posters', []).filter(Boolean); if (!old.length) return;
+  for (const src of old){ const im = new Image(); await new Promise(r => { im.onload = r; im.onerror = r; im.src = src; });
+    await moodTx('readwrite', st => st.put({ id:'m' + Math.random().toString(36).slice(2, 10), t:Date.now(), a:(im.width / im.height) || .75, src })); }
+  localStorage.removeItem('mpp_lab_posters'); buildMood(); })();
+const fileIn = document.createElement('input'); fileIn.type = 'file'; fileIn.accept = 'image/*'; fileIn.multiple = true;
+fileIn.onchange = async () => { for (const f of fileIn.files) await moodAdd(f); fileIn.value = ''; };
+const texCache = new Map();
+function moodPlace(o, ang, y){ o.position.set(LAB.x + Math.sin(ang) * MOOD.R, LAB.y + y, LAB.z + Math.cos(ang) * MOOD.R); o.lookAt(LAB.x, LAB.y + y, LAB.z); }
+async function buildMood(){
+  for (let i = moodG.children.length - 1; i >= 0; i--){ const o = moodG.children[i]; moodG.remove(o); o.traverse(q => { const k = clickables.indexOf(q); if (k >= 0) clickables.splice(k, 1); }); }
+  moodItems = await moodAll();
+  const arc = (MOOD.a1 - MOOD.a0) * MOOD.R, H = MOOD.y1 - MOOD.y0, gap = .14;
+  // filas justificadas: busca la altura de fila más grande con la que todo cabe en la pared
+  const tiles = [{ tool:'add', a:1.3 }, { tool:'drive', a:1.3 }, ...moodItems];
+  let rows, rh;
+  for (let n = 1; n <= 14; n++){ rh = Math.min(2.6, (H - gap * (n - 1)) / n); rows = [[]]; let x = 0;
+    for (const t of tiles){ const w = rh * t.a; if (x + w > arc && rows[rows.length - 1].length){ rows.push([]); x = 0; } rows[rows.length - 1].push(t); x += w + gap; }
+    if (rows.length <= n) break; }
+  const top = MOOD.y1 - (H - rows.length * rh - gap * (rows.length - 1)) / 2;
+  rows.forEach((row, r) => { const y = top - rh / 2 - r * (rh + gap); let x = 0;
+    const used = row.reduce((s, t) => s + rh * t.a, 0) + gap * (row.length - 1); x = (arc - used) / 2;
+    row.forEach(t => { const w = rh * t.a, ang = MOOD.a1 - (x + w / 2) / MOOD.R; x += w + gap;
+      if (t.tool){ const add = t.tool === 'add';
+        const p = panel({ w:w * .92, h:Math.min(rh * .7, .9), px:300, color:add ? C.mag : '#2F7DE1', kicker:add ? 'Tablero de inspiración' : 'Solo lectura', title:add ? '+ Imagen' : '+ Google Drive', alpha:.35,
+          act:() => { if (renderer.xr.isPresenting) return toast('Las imágenes se agregan desde la computadora'); add ? fileIn.click() : traerDeDrive(); } });
+        moodPlace(p, ang, y); moodG.add(p); return; }
+      const g = new THREE.Group(); moodPlace(g, ang, y); moodG.add(g);
+      let tx = texCache.get(t.id); if (!tx){ tx = new THREE.TextureLoader().load(t.src); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4; texCache.set(t.id, tx); }
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, rh), new THREE.MeshBasicMaterial({ map:tx, toneMapped:false })); g.add(m);
+      const fr = new THREE.Mesh(new THREE.BoxGeometry(w + .05, rh + .05, .03), metal(t.id === moodSel ? '#ff5a6e' : '#1d2a30', .4)); fr.position.z = -.025; g.add(fr);
+      m.userData.act = () => { moodSel = moodSel === t.id ? null : t.id; buildMood(); }; clickables.push(m);
+      if (t.id === moodSel){ const q = panel({ w:Math.min(1.1, w * .8), h:.3, px:520, color:'#ff5a6e', title:'Quitar', alpha:.85, act:() => moodDel(t.id) }); q.position.set(0, -rh / 2 + .22, .03); g.add(q); }
+    }); });
+  // letrero arriba del tablero
+  const tt = panel({ w:4.2, h:.5, px:300, color:C.mag, title:`Tablero de inspiración · ${moodItems.length}`, alpha:.25 }); moodPlace(tt, (MOOD.a0 + MOOD.a1) / 2, MOOD.y1 + .5); moodG.add(tt);
+}
+buildMood();
+// Traer imágenes de tu Google Drive (Google Picker, solo lectura: permiso drive.file, únicamente lo que elijas)
+let driveTok = null, driveTokT = 0, pickerOk = null;
+function cargaPicker(){ return pickerOk ||= new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'https://apis.google.com/js/api.js';
+  sc.onload = () => gapi.load('picker', { callback:ok, onerror:no }); sc.onerror = no; document.head.appendChild(sc); }); }
+async function tokenDrive(){
+  if (driveTok && Date.now() - driveTokT < 50 * 60e3) return driveTok;
+  if (!fbMods) { await hubLogin(true); }
+  if (!fbMods) throw new Error('Primero entra con tu cuenta del Hub');
+  const { auth, a } = fbMods, pr = new auth.GoogleAuthProvider(); pr.addScope('https://www.googleapis.com/auth/drive.file');
+  const res = a.currentUser ? await auth.reauthenticateWithPopup(a.currentUser, pr) : await auth.signInWithPopup(a, pr);
+  driveTok = auth.GoogleAuthProvider.credentialFromResult(res)?.accessToken; driveTokT = Date.now();
+  if (!driveTok) throw new Error('Google no dio permiso de Drive'); return driveTok;
+}
+async function traerDeDrive(){
+  try {
+    toast('Abriendo tu Google Drive…');
+    const [tok] = await Promise.all([tokenDrive(), cargaPicker()]);
+    const P = google.picker;
+    new P.PickerBuilder().addView(new P.DocsView(P.ViewId.DOCS_IMAGES).setIncludeFolders(true)).addView(new P.DocsView(P.ViewId.DOCS_IMAGES).setEnableDrives(true).setIncludeFolders(true))
+      .enableFeature(P.Feature.MULTISELECT_ENABLED).enableFeature(P.Feature.SUPPORT_DRIVES)
+      .setOAuthToken(tok).setDeveloperKey(FB.apiKey).setAppId(FB.messagingSenderId).setLocale('es').setTitle('Elige imágenes para el tablero de inspiración')
+      .setCallback(async d => { if (d.action !== P.Action.PICKED) return;
+        for (const doc of d.docs){
+          const r = await fetch(`https://www.googleapis.com/drive/v3/files/${doc.id}?alt=media&supportsAllDrives=true`, { headers:{ Authorization:'Bearer ' + tok } });
+          if (!r.ok){ toast('No pude bajar ' + doc.name + ' (' + r.status + ')'); continue; }
+          await moodAdd(await r.blob());
+        } }).build().setVisible(true);
+  } catch (e) { console.error('drive', e); toast('Drive: ' + (e.code || e.message || e.type || 'no se pudo abrir')); }
+}
+addEventListener('paste', e => { if (level !== 'laboratorio') return; const its = [...(e.clipboardData?.items || [])].filter(x => x.type.startsWith('image/')); its.forEach(it => moodAdd(it.getAsFile())); });
 // dibujar con el mouse
 renderer.domElement.addEventListener('pointerdown', e => { if (level !== 'laboratorio') return; ptr.set(e.clientX/innerWidth*2-1, -(e.clientY/innerHeight)*2+1); ray.setFromCamera(ptr, camera);
   const h = ray.intersectObject(board, false)[0]; if (!h) return; e.stopImmediatePropagation(); controls.enabled = false; lastUV = null; boardDraw(h.uv);
