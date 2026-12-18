@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="mpp-version" content="2026-12-18 estudio">
+<meta name="mpp-version" content="2026-12-18 cochera">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Mind Polar Palace</title>
@@ -39,7 +39,7 @@ button:focus-visible{outline:2px solid #E8E038;outline-offset:2px}
 <div id="load">Preparando el palacio</div>
 </div>
 <div id="hud"><div id="crumbs"></div><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end"><button id="login">Entrar con tu cuenta del Hub</button><button id="back">Volver</button></div></div>
-<nav id="nav"><button data-l="palace">Palacio</button><button data-l="biblioteca">Biblioteca</button><button data-l="boveda">Bóveda</button><button data-l="laboratorio">Laboratorio</button><button data-l="premios">Premios</button><button data-l="estudio">Estudio</button><button data-l="ficha">Ficha abierta</button></nav>
+<nav id="nav"><button data-l="palace">Palacio</button><button data-l="biblioteca">Biblioteca</button><button data-l="boveda">Bóveda</button><button data-l="laboratorio">Laboratorio</button><button data-l="premios">Premios</button><button data-l="estudio">Estudio</button><button data-l="cochera">Cochera</button><button data-l="ficha">Ficha abierta</button></nav>
 <div id="hint"></div>
 <div id="toast"></div>
 <div id="tag">Prototipo · historial de Adium tomado del proyecto; con tu cuenta del Hub se suman las fichas en vivo</div>
@@ -271,9 +271,10 @@ const L = {
   laboratorio:{ pos:new THREE.Vector3(29,-7.2,-4), tgt:new THREE.Vector3(38,-6.6,-4), crumbs:['Mind Polar Palace','El Laboratorio'], hint:'Dibuja en el pizarrón arrastrando el mouse (en el visor, con el gatillo o el pellizco). Agrega imágenes al tablero de inspiración con «+ Imagen», «+ Google Drive» o Ctrl+V. «+ Nota» pega una nota en el corcho.', up:'palace' },
   premios:{ pos:new THREE.Vector3(0,-7.9,39.5), tgt:new THREE.Vector3(0,-8.1,33), crumbs:['Mind Polar Palace','Sala de Premios'], hint:'Reconocimientos: 28 Women\u2019s Health arriba y Aspid abajo. Toca un libro para abrirlo.', up:'palace' },
   estudio:{ pos:new THREE.Vector3(-21.4,-7.4,21.4), tgt:new THREE.Vector3(-28.5,-7.0,28.5), crumbs:['Mind Polar Palace','Estudio de Polar'], hint:'Lo que hace Polar por su propia marca: el video de hibernación, las historias de Polo, posts y PR. Toca la pantalla para el video completo.', up:'palace' },
+  cochera:{ pos:new THREE.Vector3(21.4,-7.2,21.4), tgt:new THREE.Vector3(28.2,-7.6,28.2), crumbs:['Mind Polar Palace','La Cochera'], hint:'El trineo lleva los entregables que mandaste con Trineo: quién los abrió, cuánto los leyó y si bajaron el PDF. Solo lectura. Toca uno para abrir su panel de Seguimiento.', up:'palace' },
   ficha:{ pos:new THREE.Vector3(-3,-10.6,-47.5), tgt:new THREE.Vector3(1.8,-16,-64), crumbs:['Mind Polar Palace','Seguimientos comerciales','Ficha'], hint:'Cada plano es un área. El haz une lo que tocó la ficha. Abajo, las demás fichas del mismo cliente.', up:'biblioteca' }
 };
-const FLOOR = { palace:-1.6, biblioteca:-9.5, boveda:-9.5, laboratorio:-9.5, premios:-9.5, estudio:-9.5, ficha:-17.8 };
+const FLOOR = { palace:-1.6, biblioteca:-9.5, boveda:-9.5, laboratorio:-9.5, premios:-9.5, estudio:-9.5, cochera:-9.5, ficha:-17.8 };
 const bobbers = [];
 
 // Nivel 1: el palacio
@@ -299,7 +300,8 @@ const VILLA = {
   boveda:{ c:new THREE.Vector3(-36, -9.5, -4), R:11 },
   laboratorio:{ c:new THREE.Vector3(36, -9.5, -4), R:11 },
   premios:{ c:new THREE.Vector3(0, -9.5, 36), R:11 },
-  estudio:{ c:new THREE.Vector3(-26, -9.5, 26), R:11 }
+  estudio:{ c:new THREE.Vector3(-26, -9.5, 26), R:11 },
+  cochera:{ c:new THREE.Vector3(26, -9.5, 26), R:11 }
 };
 const doorTo = (from, to) => Math.atan2(to.x - from.x, to.z - from.z);
 const FROST = (() => {
@@ -332,12 +334,12 @@ function igloo(c, R, doors, rings = 12, seg = 2){
 }
 {
   const V = VILLA;
-  igloo(V.palace.c, V.palace.R, [doorTo(V.palace.c, V.biblioteca.c), doorTo(V.palace.c, V.boveda.c), doorTo(V.palace.c, V.laboratorio.c), doorTo(V.palace.c, V.premios.c), doorTo(V.palace.c, V.estudio.c)], 12, 2);
-  ['biblioteca','boveda','laboratorio','premios','estudio'].forEach(k => igloo(V[k].c, V[k].R, [doorTo(V[k].c, V.palace.c)], 9, 1));
+  igloo(V.palace.c, V.palace.R, [doorTo(V.palace.c, V.biblioteca.c), doorTo(V.palace.c, V.boveda.c), doorTo(V.palace.c, V.laboratorio.c), doorTo(V.palace.c, V.premios.c), doorTo(V.palace.c, V.estudio.c), doorTo(V.palace.c, V.cochera.c)], 12, 2);
+  ['biblioteca','boveda','laboratorio','premios','estudio','cochera'].forEach(k => igloo(V[k].c, V[k].R, [doorTo(V[k].c, V.palace.c)], 9, 1));
   // caminos: escalones de hielo con luz guía, de la puerta del palacio a la de cada iglú
   const step = new THREE.MeshStandardMaterial({ color:0xa9d9e4, roughness:.25, metalness:.1, emissive:0x51C4CA, emissiveIntensity:.08, normalMap:NG });
-  const COL = { biblioteca:C.mag, boveda:C.yel, laboratorio:C.vio, premios:'#E5B53A', estudio:'#F9258D' };
-  ['biblioteca','boveda','laboratorio','premios','estudio'].forEach(k => {
+  const COL = { biblioteca:C.mag, boveda:C.yel, laboratorio:C.vio, premios:'#E5B53A', estudio:'#F9258D', cochera:'#2F7DE1' };
+  ['biblioteca','boveda','laboratorio','premios','estudio','cochera'].forEach(k => {
     const a = V.palace.c, b = V[k].c, d1 = doorTo(a, b), d2 = doorTo(b, a);
     const p0 = a.clone().add(new THREE.Vector3(Math.sin(d1), 0, Math.cos(d1)).multiplyScalar(V.palace.R + 4.2));
     const p2 = b.clone().add(new THREE.Vector3(Math.sin(d2), 0, Math.cos(d2)).multiplyScalar(V[k].R + 4.2));
@@ -352,6 +354,7 @@ function igloo(c, R, doors, rings = 12, seg = 2){
 }
 floor(-9.5, 36, 9.5, 0xE5B53A, 0);
 floor(-9.5, 26, 9.5, 0xF9258D, -26);
+floor(-9.5, 26, 9.5, 0x2F7DE1, 26);
 // salas nuevas (en diseño): la bóveda y el laboratorio
 const spinners = [];
 const POLO3D = { g:null, off:-Math.PI / 2, at:null };
@@ -839,7 +842,7 @@ async function hubLogin(silent){
         import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js'),
         import('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js'),
         import('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js')]);
-      const fa = app.initializeApp(FB); fbMods = { auth, fs, a:auth.getAuth(fa), db:fs.getFirestore(fa) };
+      const fa = app.initializeApp(FB); fbMods = { auth, fs, app:fa, a:auth.getAuth(fa), db:fs.getFirestore(fa) };
     }
     const { auth, fs, a, db } = fbMods;
     await a.authStateReady();
@@ -847,7 +850,7 @@ async function hubLogin(silent){
     fs.onSnapshot(fs.collection(db, 'hub_seguimiento'), qs => {
       qs.forEach(d => { if (d.id === 'espejo') { try { espejoCorreos = (JSON.parse(d.data().json || '{}').correos) || []; } catch { espejoCorreos = []; } } });
       const out = []; qs.forEach(d => { const v = d.data(); if (d.id.startsWith('rel_') && v.tipo === 'relacion') out.push(fromRel(d.id, v)); else if (d.id.startsWith('pry_') && v.tipo === 'proyecto') out.push(fromPry(d.id, v)); });
-      liveBooks = out; liveState = 'on'; bovedaLive(); buildLibrary(); buildPins(); const nd = qs.size; btn.textContent = `En vivo · ${out.length} fichas de ${nd} documentos · ${a.currentUser?.email || ''}`; btn.disabled = true;
+      liveBooks = out; liveState = 'on'; bovedaLive(); trineoLive(); buildLibrary(); buildPins(); const nd = qs.size; btn.textContent = `En vivo · ${out.length} fichas de ${nd} documentos · ${a.currentUser?.email || ''}`; btn.disabled = true;
     }, err => { btn.disabled = false; btn.textContent = 'Sin acceso al Hub (' + (a.currentUser?.email || '') + ' · ' + err.code + ')'; console.error('hub_seguimiento', err); });
   } catch (e) {
     btn.textContent = 'No entró: ' + (e.code || e.message); console.error('login', e);
@@ -1166,6 +1169,72 @@ function labAt(g, x, z, y){ g.position.set(LAB.x + x, LAB.y + y, LAB.z + z); g.l
   const pr = panel({ w:3.0, h:2.2, px:300, color:'#E5B53A', kicker:'PR · Premios y PR 2026', title:'La temporada de premios', body:['11 reconocimientos: 8 en 28 Women\u2019s Health y 3 en Aspid LATAM.', 'Comunicados y posts para Adium y Carnot, con el cliente al frente.', 'Toca para ir a la Sala de Premios.'], bodySize:28, alpha:.22, act:() => go('premios') });
   at(pr, back - 2.25, 2.4, 7.6);
   const L = new THREE.PointLight(0xff7ac0, 8, 14, 1.6); L.position.set(E.x, E.y + 4.5, E.z); scene.add(L); }
+// ---------- La Cochera: el trineo con los entregables de Trineo (solo lectura de trineo/ en la Realtime Database) ----------
+const TRN = { docs:{}, trk:{}, seg:{}, on:false, panels:[], boxes:[] };
+const cochG = new THREE.Group(); scene.add(cochG);
+{ const K = VILLA.cochera.c, back = doorTo(K, VILLA.palace.c) + Math.PI, BLU = '#2F7DE1';
+  const t = panel({ w:5.2, h:1.3, color:BLU, kicker:'Envíos con Trineo', title:'La Cochera', alpha:.18 });
+  t.position.set(K.x + Math.sin(back) * 6, K.y + 6.2, K.z + Math.cos(back) * 6); t.lookAt(K.x, K.y + 6.2, K.z); scene.add(t);
+  // el trineo: caja de madera laqueada, patines curvos de metal y un farol
+  const sl = new THREE.Group(); sl.position.set(K.x, K.y, K.z); sl.rotation.y = back; scene.add(sl);
+  const wood = new THREE.MeshStandardMaterial({ color:0x8a1f2a, roughness:.45, metalness:.1 }), gold = new THREE.MeshStandardMaterial({ color:0xd4a640, metalness:1, roughness:.3 });
+  const body = new THREE.Mesh(new RoundedBoxGeometry(3.4, .7, 1.6, 3, .12), wood); body.position.y = .95; sl.add(body);
+  const seat = new THREE.Mesh(new RoundedBoxGeometry(.9, 1.1, 1.6, 3, .15), wood); seat.position.set(-1.25, 1.35, 0); sl.add(seat);
+  [-.7, .7].forEach(z => { const pts = [[-1.9, .55], [-1.6, .15], [1.4, .15], [1.9, .3], [2.05, .7], [1.85, .95]].map(([x, y]) => new THREE.Vector3(x, y, z));
+    sl.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 48, .05, 8), gold));
+    [-1.1, 0, 1.1].forEach(x => { const st = new THREE.Mesh(new THREE.CylinderGeometry(.035, .035, .5, 8), gold); st.position.set(x, .4, z); sl.add(st); }); });
+  const lamp = new THREE.PointLight(0xffd27a, 2, 6, 1.6); lamp.position.set(2.0, 1.4, 0); sl.add(lamp);
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(.12, 16, 12), new THREE.MeshBasicMaterial({ color:0xffe2a0, toneMapped:false })); bulb.position.copy(lamp.position); sl.add(bulb);
+  TRN.sleigh = sl; TRN.c = K; TRN.back = back;
+  const L2 = new THREE.PointLight(0x7fb4ff, 6, 14, 1.6); L2.position.set(K.x, K.y + 4.5, K.z); scene.add(L2); }
+const HEATC = { 'Sin abrir':'#7d8a92', 'Frío':'#2F7DE1', 'Tibio':'#FFC23D', 'Caliente':'#ff5a6e' };
+function trnHeat(r){ let s = Math.min(3, r.opens) * 12 + Math.min(40, r.secs / 6) + (r.dl ? 25 : 0); if (r.last && Date.now() - r.last < 864e5) s += 8; s = Math.min(100, Math.round(s));
+  return !r.opens ? 'Sin abrir' : s >= 65 ? 'Caliente' : s >= 35 ? 'Tibio' : 'Frío'; }
+function trnResumen(doc){ const T = TRN.trk[doc] || {}, S = TRN.seg[doc] || {}, desde = Math.max(S.desde || 0, TRN.docs[doc]?.desde || 0); let opens = 0, secs = 0, last = 0, dl = 0, quien = 0;
+  Object.entries(T.visits || {}).forEach(([code, vs]) => { if (code === 'prueba') return; let any = false; Object.values(vs || {}).forEach(v => { if ((v.start || 0) < desde) return; opens++; any = true; secs += +v.secs || 0; last = Math.max(last, v.last || v.start || 0); }); if (any) quien++; });
+  Object.entries(T.downloads || {}).forEach(([code, ds]) => { if (code === 'prueba') return; Object.values(ds || {}).forEach(d => { if ((d.ts || 0) >= desde) { dl++; last = Math.max(last, d.ts || 0); } }); });
+  return { opens, secs, last, dl, quien, estatus:S.estatus || '', accion:S.accion || '', fecha:S.fecha || '' }; }
+const haceT = t => { if (!t) return '—'; const m = (Date.now() - t) / 60000; return m < 60 ? `hace ${Math.max(1, Math.round(m))} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : `hace ${Math.round(m / 1440)} d`; };
+function buildCochera(){
+  for (let i = cochG.children.length - 1; i >= 0; i--){ const o = cochG.children[i]; cochG.remove(o); o.traverse(q => { const k = clickables.indexOf(q); if (k >= 0) clickables.splice(k, 1); }); }
+  const K = TRN.c, docs = Object.keys(TRN.docs), n = docs.length; if (!K) return;
+  if (!n){ const p = panel({ w:3.4, h:1, color:'#2F7DE1', title:'Cargando entregables de Trineo…', alpha:.3 }); p.position.set(K.x, K.y + 2.8, K.z); p.lookAt(L.cochera.pos.x, K.y + 2.8, L.cochera.pos.z); cochG.add(p); return; }
+  docs.forEach((doc, i) => { const d = TRN.docs[doc], r = trnResumen(doc), h = TRN.on ? trnHeat({ ...r, dl:r.dl > 0 }) : 'Sin abrir', col = TRN.on ? HEATC[h] : '#7d8a92';
+    // paquete en el trineo (moño del color de su interés)
+    const bx = new THREE.Group(), sz = .42 + (i % 3) * .06;
+    const box = new THREE.Mesh(new RoundedBoxGeometry(sz, sz, sz, 2, .03), new THREE.MeshStandardMaterial({ color:0xf1ece2, roughness:.6 })); bx.add(box);
+    const rib = new THREE.MeshStandardMaterial({ color:new THREE.Color(col), roughness:.4, metalness:.2, emissive:new THREE.Color(col), emissiveIntensity:.25 });
+    [[sz + .01, .07, sz + .01], [.07, sz + .01, sz + .01]].forEach(([a, b, c2]) => bx.add(new THREE.Mesh(new THREE.BoxGeometry(a, b, c2), rib)));
+    const slot = i % 6, row = Math.floor(i / 6); bx.position.set(-.55 + (slot % 3) * .62, 1.3 + sz / 2 + row * .5, (slot < 3 ? -.35 : .35)); bx.rotation.y = Math.sin(i * 3.1) * .3;
+    TRN.sleigh.add(bx); cochG.attach(bx);
+    // tarjeta flotante alrededor del trineo
+    const a = TRN.back + (i - (n - 1) / 2) * Math.min(.55, 2.6 / Math.max(1, n - 1)), R = 6.2;
+    const body = TRN.on ? [{ head:`${h}${r.estatus ? ' · ' + r.estatus : ''}`, c:col }, `${r.opens} aperturas de ${r.quien} persona${r.quien === 1 ? '' : 's'} · ${Math.round(r.secs / 60)} min de lectura`, `${r.dl ? 'Bajaron el PDF ' + r.dl + ' vez' + (r.dl === 1 ? '' : 'es') : 'Sin descargas'} · última actividad ${haceT(r.last)}`, ...(r.accion ? ['Siguiente: ' + r.accion + (r.fecha ? ' · ' + r.fecha : '')] : [])]
+                         : ['Entra con tu cuenta del Hub para ver quién lo abrió.'];
+    const p = panel({ w:3.0, h:1.9, px:300, color:col, kicker:d.cliente || 'Trineo', title:d.titulo || doc, body, bodySize:26, alpha:.22,
+      act:() => { if (renderer.xr.isPresenting) return toast('El panel de Seguimiento se abre desde la computadora'); window.open('https://polar-multimedia.github.io/trineo/panel/', '_blank'); } });
+    p.position.set(K.x + Math.sin(a) * R, K.y + 2.6, K.z + Math.cos(a) * R); p.lookAt(K.x, K.y + 2.6, K.z); cochG.add(p); });
+}
+// lista de entregables: el registro público de Trineo (solo títulos y clientes; no se usan montos)
+fetch('https://polar-multimedia.github.io/trineo/cotizaciones.js').then(r => r.text()).then(tx => {
+  const re = /"([a-z0-9-]+)":\s*\{([\s\S]*?)codigos:/g; let m;
+  while ((m = re.exec(tx))){ const b = m[2], g = k => (b.match(new RegExp(k + ':\\s*"([^"]*)"')) || [])[1], ds = +(b.match(/desde:\s*(\d+)/) || [])[1] || 0;
+    TRN.docs[m[1]] = { titulo:g('titulo') || m[1], cliente:g('cliente') || '', desde:ds }; }
+  buildCochera(); if (TRN.on) trineoLive(true);
+}).catch(e => console.warn('trineo', e));
+buildCochera();
+let trnSubs = false;
+async function trineoLive(force){
+  if (!fbMods || (trnSubs && !force)) return; TRN.on = true;
+  try {
+    fbMods.rtdb ||= await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js');
+    const R = fbMods.rtdb, db = R.getDatabase(fbMods.app, 'https://polaradminhub-default-rtdb.firebaseio.com');
+    Object.keys(TRN.docs).forEach(doc => {
+      R.onValue(R.ref(db, `trineo/tracking/${doc}`), s => { TRN.trk[doc] = s.val() || {}; buildCochera(); }, e => console.warn('trineo tracking', doc, e.code));
+      R.onValue(R.ref(db, `trineo/seguimiento/${doc}`), s => { TRN.seg[doc] = s.val() || {}; buildCochera(); }, e => console.warn('trineo seguimiento', doc, e.code)); });
+    trnSubs = Object.keys(TRN.docs).length > 0; buildCochera();
+  } catch (e) { console.warn('trineo live', e); }
+}
 // pizarrón
 const BW = arcLen(WALL.board), BH = WALL.y1 - WALL.y0, bcv = document.createElement('canvas'); bcv.width = 4096; bcv.height = Math.round(4096 * BH / BW);
 const bx = bcv.getContext('2d'); function boardBg(){ bx.fillStyle = '#07141b'; bx.fillRect(0, 0, bcv.width, bcv.height); bx.strokeStyle = 'rgba(0,201,183,.08)'; bx.lineWidth = 2; for (let x = 0; x < bcv.width; x += 64){ bx.beginPath(); bx.moveTo(x, 0); bx.lineTo(x, bcv.height); bx.stroke(); } for (let y = 0; y < bcv.height; y += 64){ bx.beginPath(); bx.moveTo(0, y); bx.lineTo(bcv.width, y); bx.stroke(); } }
@@ -1413,7 +1482,7 @@ const tmp = new THREE.Matrix4();
 const ctls = [];
 // menú de muñeca: aparece en el control izquierdo cuando lo volteas a ver
 const wrist = new THREE.Group(); wrist.position.set(0, 0.06, -0.02); wrist.rotation.x = -Math.PI/2.6;
-[['Girar a la izquierda', '#9fb8c0', () => turnHead(Math.PI/6)], ['Girar a la derecha', '#9fb8c0', () => turnHead(-Math.PI/6)], ['Guardar todas las fichas', '#E8E038', () => storeAll()], ['Palacio', C.teal, () => go('palace')], ['Biblioteca', C.mag, () => go('biblioteca')], ['Bóveda', C.yel, () => go('boveda')], ['Laboratorio', C.vio, () => go('laboratorio')], ['Premios', '#E5B53A', () => go('premios')], ['Estudio de Polar', '#F9258D', () => go('estudio')], ['Ficha de Adium', C.yel, () => openBook(curated[0])], ['Regresar / cerrar ficha', '#9fb8c0', () => goUp()]].forEach(([t, c, act], i) => {
+[['Girar a la izquierda', '#9fb8c0', () => turnHead(Math.PI/6)], ['Girar a la derecha', '#9fb8c0', () => turnHead(-Math.PI/6)], ['Guardar todas las fichas', '#E8E038', () => storeAll()], ['Palacio', C.teal, () => go('palace')], ['Biblioteca', C.mag, () => go('biblioteca')], ['Bóveda', C.yel, () => go('boveda')], ['Laboratorio', C.vio, () => go('laboratorio')], ['Premios', '#E5B53A', () => go('premios')], ['Estudio de Polar', '#F9258D', () => go('estudio')], ['Cochera · Trineo', '#2F7DE1', () => go('cochera')], ['Ficha de Adium', C.yel, () => openBook(curated[0])], ['Regresar / cerrar ficha', '#9fb8c0', () => goUp()]].forEach(([t, c, act], i) => {
   const p = panel({ w:0.16, h:0.045, px:2400, color:c, title:t, alpha:.35, act }); p.position.set(0, 0.125 - i*0.05, 0); wrist.add(p);
 });
 
