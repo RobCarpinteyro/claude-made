@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="mpp-version" content="2026-12-18 manos">
+<meta name="mpp-version" content="2026-12-18 boveda-clientes">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Mind Polar Palace</title>
@@ -398,6 +398,10 @@ floor(-9.5, 26, 9.5, 0x2F7DE1, 26);
 const spinners = [];
 const POLO3D = { g:null, off:-Math.PI / 2, at:null };
 const BVP = [];
+// clientes de la bóveda: los mismos de los libreros; Alpharma, Ferrer, Canacintra y el resto van a «Otros clientes»
+const BV_CLI = [['Adium','#FFA62B',['adium','asofarma']],['Carnot','#2F7DE1',['carnot','techsphere']],['Licon','#E5383B',['licon']],['Weser Pharma','#3A8FE8',['weser']],
+  ['28 Women\u2019s Health','#8C5CF5',['28 women','twentyeight','28wh','women s health']],['Isuzu','#C8102E',['isuzu']],['Otros clientes','#8E9AA3',[]]].map(([name, c, keys]) => ({ name, c, keys }));
+let BV_DET = null;
 {
   const V = VILLA, gold = metal('#E8E038', .12);
   // bóveda: puerta de bóveda de banco al fondo y paredes de cajas de seguridad
@@ -417,10 +421,18 @@ const BVP = [];
     const t = panel({ w:5.4, h:1.5, color:C.yel, kicker:'Administración y finanzas', title:'La Bóveda', alpha:.18 }); t.position.set(c.x, c.y + 6.8, c.z); t.lookAt(V.palace.c.x, c.y + 6.8, V.palace.c.z); scene.add(t);
     // hologramas de la bóveda: se llenan en vivo del Hub después de entrar (nada de dinero vive en la página)
     const lv = L.boveda, eye = lv.pos.clone().lerp(lv.tgt, .3), fwd = lv.tgt.clone().sub(lv.pos).setY(0).normalize(), a0 = Math.atan2(fwd.x, fwd.z);
-    [1.12, 0.58, -0.58, -1.12].forEach((da, i) => { const a = a0 + da, p = panel({ w:2.5, h:3.1, color:[C.teal, C.yel, '#7BE08A', C.mag][i], kicker:'La Bóveda', title:'Cerrada', body:'Entra con tu cuenta del Hub para abrirla.', alpha:.16, bodySize:30, act:() => bovedaToque(i) });
-      p.position.set(eye.x + Math.sin(a) * 5, c.y + 2.7, eye.z + Math.cos(a) * 5); p.lookAt(eye.x, c.y + 2.5, eye.z); scene.add(p); BVP.push(p); });
+    [1.12, 0.58, -0.58, -1.12].forEach((da, i) => { const a = a0 + da, p = panel({ w:2.4, h:2.6, color:[C.teal, C.yel, '#7BE08A', C.mag][i], kicker:'La Bóveda', title:'Cerrada', body:'Entra con tu cuenta del Hub para abrirla.', alpha:.16, bodySize:30, act:() => bovedaToque(i) });
+      p.position.set(eye.x + Math.sin(a) * 5, c.y + 4.5, eye.z + Math.cos(a) * 5); p.lookAt(eye.x, c.y + 2.2, eye.z); scene.add(p); BVP.push(p); });
     { const p = panel({ w:3.4, h:1.05, color:C.yel, kicker:'Paquetes del Despacho', title:'Cerrada', alpha:.16, act:() => bovedaToque(4) });
-      p.position.set(eye.x + Math.sin(a0) * 4.4, c.y + .95, eye.z + Math.cos(a0) * 4.4); p.lookAt(eye.x, c.y + 1.6, eye.z); scene.add(p); BVP.push(p); } }
+      p.position.set(eye.x + Math.sin(a0) * 4.4, c.y + .95, eye.z + Math.cos(a0) * 4.4); p.lookAt(eye.x, c.y + 1.6, eye.z); scene.add(p); BVP.push(p); }
+    // una caja fuerte por cliente sobre las paredes de cajas de seguridad (Roberto, 18 dic): su cifra en su lugar; tócala para ver el detalle
+    BV_CLI.forEach((cl, i) => { const sd = i % 2 ? 1 : -1, q = Math.floor(i / 2), a = back + sd * (0.78 + q * 0.3), rr = 7.75;
+      const g = new THREE.Group(); g.position.set(c.x + Math.sin(a) * rr, c.y + 1.95, c.z + Math.cos(a) * rr); g.lookAt(c.x, c.y + 1.95, c.z); scene.add(g);
+      const fr = new THREE.Mesh(new RoundedBoxGeometry(1.95, 1.55, .16, 2, .05), metal(cl.c, .1)); fr.position.z = -.1; g.add(fr);
+      const dial = new THREE.Mesh(new THREE.CylinderGeometry(.11, .11, .06, 24).rotateX(Math.PI/2), metal('#cfd8dc', .05)); dial.position.set(.8, -.58, .02); g.add(dial);
+      const p = panel({ w:1.8, h:1.38, px:300, color:cl.c, kicker:'Caja fuerte', title:cl.name, body:'Cerrada', alpha:.55, bodySize:30, act:() => bovedaCliente(i) }); p.position.z = .01; g.add(p); cl.p = p; });
+    BV_DET = panel({ w:3.6, h:3.3, px:280, color:C.yel, kicker:'Cliente', title:'', body:'', alpha:.3, bodySize:26, act:() => { BV_DET.visible = false; } });
+    BV_DET.visible = false; BV_DET.position.set(eye.x + Math.sin(a0) * 3.0, c.y + 1.95, eye.z + Math.cos(a0) * 3.0); BV_DET.lookAt(eye.x, c.y + 2.2, eye.z); scene.add(BV_DET); }
   // laboratorio: mesa de trabajo y piezas creativas flotando
   { const c = V.laboratorio.c;
     floor(c.y, c.z, 9.5, 0x8C5CF5, c.x);
@@ -940,7 +952,7 @@ function bvSaldo(){
   return { hoy: sal.saldo_final + des.reduce((t, m) => t + (+m.ab || 0), 0) - des.reduce((t, m) => t + (+m.ca || 0), 0), hasta: sal.hasta, ult: des.map(m => m.d).sort().pop() || sal.hasta };
 }
 function pintaBoveda(){
-  if (!BVP.length) return;
+  if (!BVP.length) return; pintaClientes(); if (BV.estado && BV.on) bovedaMeses();
   const k = BV.kpi, pc = (BV.ingresos?.por_cobrar || []).slice().sort((a, b) => String(a.esperado).localeCompare(String(b.esperado))), hoy = isoHoy();
   const cargando = { title:'Abriendo…', body: BV.err ? 'Sin acceso a ' + BV.err : 'Leyendo el Hub.', kpi:null };
   // 0 · banco y flujo
@@ -967,6 +979,27 @@ function pintaBoveda(){
     redraw(BVP[4], { kicker:'Paquetes del Despacho · ' + (e.meses || []).length + ' meses', title:'Abrir en Drive', body:`Última corrida: ${f}${av ? ' · ' + av + ' avisos' : ''}`, bodySize:26 });
   } else redraw(BVP[4], { kicker:'Paquetes del Despacho', ...cargando });
 }
+const bvNorm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+function bvCli(nombre){ const n = bvNorm(nombre); const i = BV_CLI.findIndex(c => c.keys.some(k => n.includes(k))); return i < 0 ? BV_CLI.length - 1 : i; }
+const BV_ANIO = String(new Date().getFullYear()), BV_MESES = {};
+async function bovedaMeses(){ const { fs, db } = fbMods; for (const p of (BV.estado?.meses || [])){ if (BV_MESES[p] || !String(p).startsWith(BV_ANIO)) continue; BV_MESES[p] = [];
+    try { const d = await fs.getDoc(fs.doc(db, 'hub_meses', p)); BV_MESES[p] = d.exists() ? (d.data().cobros || []) : []; } catch (e) { BV_MESES[p] = []; } } pintaClientes(); }
+function bvPorCliente(){ const R = BV_CLI.map(() => ({ cobrado:0, nCob:0, cobros:[], debe:0, pend:[] }));
+  Object.entries(BV_MESES).forEach(([p, cobros]) => cobros.forEach(cb => (cb.facturas || []).forEach(f => { const r = R[bvCli(f.cliente)]; r.cobrado += +f.total || 0; r.nCob++; r.cobros.push({ fecha:cb.fecha, folio:f.folio, total:+f.total || 0 }); })));
+  (BV.ingresos?.por_cobrar || []).forEach(x => { const r = R[bvCli(x.cliente)]; r.debe += +x.total || 0; r.pend.push(x); });
+  return R; }
+let BV_SEL = -1;
+function pintaClientes(){ if (!BV_CLI[0].p || !BV.on) return; const R = bvPorCliente(), hoy = isoHoy();
+  BV_CLI.forEach((cl, i) => { const r = R[i], venc = r.pend.filter(x => x.esperado < hoy).length;
+    redraw(cl.p, { kicker:'Caja fuerte · ' + BV_ANIO, title:cl.name, kpi:[pesos(r.cobrado), `cobrado en ${BV_ANIO}`], body:[`Te debe ${pesos(r.debe)} (${r.pend.length})`, venc ? `⚠ ${venc} vencida${venc > 1 ? 's' : ''}` : 'Nada vencido'], bodySize:26 }); });
+  if (BV_SEL >= 0 && BV_DET?.visible) bovedaCliente(BV_SEL, true); }
+function bovedaCliente(i, refresh){ if (!BV.on){ hubLogin(false); return; } if (!refresh && BV_SEL === i && BV_DET.visible){ BV_DET.visible = false; return; }
+  BV_SEL = i; const cl = BV_CLI[i], r = bvPorCliente()[i], hoy = isoHoy();
+  const pend = r.pend.slice().sort((a, b) => String(a.esperado).localeCompare(String(b.esperado))).slice(0, 6).map(x => `${x.esperado < hoy ? '⚠ ' : ''}${x.folio || 's/f'} · ${pesos(x.total)} · ${x.esperado < hoy ? 'vencida ' : ''}${fechaCorta(x.esperado)}`);
+  const cob = r.cobros.sort((a, b) => String(b.fecha).localeCompare(String(a.fecha))).slice(0, 5).map(x => `${fechaCorta(x.fecha)} · ${x.folio || 's/f'} · ${pesos(x.total)}`);
+  redraw(BV_DET, { color:cl.c, kicker:'Caja fuerte · toca para cerrar', title:cl.name, kpi:[pesos(r.cobrado), `cobrado en ${BV_ANIO} · ${r.nCob} facturas`],
+    body:[{ head:`Te debe ${pesos(r.debe)}`, c:cl.c }, ...(pend.length ? pend : ['Sin facturas por cobrar']), { head:'Últimos cobros', c:cl.c }, ...(cob.length ? cob : ['Sin cobros ligados este año'])], bodySize:24 });
+  BV_DET.visible = true; }
 function bovedaToque(i){
   if (!BV.on){ hubLogin(false); return; }
   if (i === 4 && BV.estado?.drive?.reportes) window.open(BV.estado.drive.reportes, '_blank', 'noopener');
