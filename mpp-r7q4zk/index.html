@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="mpp-version" content="2026-12-21 proyectos-lab">
+<meta name="mpp-version" content="2026-12-21 taller-medidas">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Mind Polar Palace</title>
@@ -17,13 +17,25 @@ canvas{display:block;touch-action:none}
 #crumbs span.now{color:#E8E038;padding:6px 2px}
 #login,#back{pointer-events:auto;min-height:44px;padding:0 16px;border-radius:12px;border:1.5px solid #51C4CA;background:rgba(7,23,34,.6);color:#EAF6F8;font:700 15px Manrope,sans-serif;cursor:pointer;display:none}
 #login{display:block}
-#taller{position:fixed;right:14px;top:84px;width:228px;display:none;flex-direction:column;gap:8px;padding:12px;border-radius:16px;background:rgba(7,23,34,.85);border:1.5px solid rgba(255,166,43,.6);color:#EAF6F8;font:600 13px Manrope,sans-serif;z-index:5}
-#taller h4{margin:2px 0 0;font:800 12px Manrope;color:#FFA62B;letter-spacing:.04em;text-transform:uppercase}
-#taller .row{display:flex;flex-wrap:wrap;gap:6px}
-#taller button{flex:1 1 auto;padding:6px 8px;border-radius:9px;border:1.5px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#EAF6F8;font:700 12px Manrope;cursor:pointer}
-#taller button.on{border-color:#FFA62B;background:rgba(255,166,43,.25)}
+#taller{position:fixed;right:14px;top:84px;width:300px;max-height:calc(100vh - 110px);overflow:auto;display:none;flex-direction:column;gap:8px;padding:14px 14px 12px;border-radius:18px;background:linear-gradient(180deg,rgba(9,28,40,.94),rgba(6,18,26,.94));border:1.5px solid rgba(255,166,43,.55);box-shadow:0 12px 40px rgba(0,0,0,.45);color:#EAF6F8;font:600 13px Manrope,sans-serif;z-index:5;backdrop-filter:blur(8px)}
+#taller .th{display:flex;align-items:baseline;justify-content:space-between;padding-bottom:6px;border-bottom:1px solid rgba(255,166,43,.3)}
+#taller .th b{font:800 18px Manrope;color:#FFA62B}#taller .th small{color:#9fb8c0;font:600 11px Manrope}
+#taller h4{margin:6px 0 0;font:800 11px Manrope;color:#FFA62B;letter-spacing:.06em;text-transform:uppercase}
+#taller .row{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#taller button{padding:8px 6px;border-radius:10px;border:1.5px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#EAF6F8;font:700 12px Manrope;cursor:pointer;transition:background .15s,border-color .15s}
+#taller button:hover{background:rgba(255,255,255,.12)}
+#taller button.on{border-color:#FFA62B;background:rgba(255,166,43,.28);color:#fff}
+#taller button.none{grid-column:1/-1}#taller button.none.on{border-color:#9fb8c0;background:rgba(159,184,192,.25)}
+#taller button.danger:hover{border-color:#ff5a6e;background:rgba(255,90,110,.2)}
+#taller kbd{font:700 10px Manrope;opacity:.55;margin-left:2px}
 #taller .sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
-#taller .tot{font:600 12px Manrope;color:#9fb8c0}
+#taller .mode{margin:0;font:600 11.5px Manrope;color:#9fb8c0;line-height:1.35}
+#taller .dim{display:grid;grid-template-columns:60px 1fr 18px;align-items:center;gap:8px;margin:4px 0}
+#taller .dim span{font:700 12px Manrope;color:#cfe3e8}#taller .dim em{font-style:normal;color:#9fb8c0}
+#taller .dim input{width:100%;padding:7px 8px;border-radius:9px;border:1.5px solid rgba(255,166,43,.45);background:rgba(0,0,0,.3);color:#fff;font:700 14px Manrope}
+#taller .hint{margin:2px 0;font:600 11.5px Manrope;color:#9fb8c0;line-height:1.35}
+#taller #tSelBox{transition:opacity .2s}
+#taller .tot{font:600 12px Manrope;color:#9fb8c0;padding-top:4px;border-top:1px solid rgba(255,255,255,.08)}
 #dock{position:fixed;left:14px;top:64px;bottom:14px;width:236px;display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:18px;background:linear-gradient(180deg,rgba(9,30,42,.86),rgba(5,16,24,.86));border:1.5px solid rgba(81,196,202,.45);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);overflow:auto;z-index:5;transition:transform .35s}
 #dock.min{transform:translateX(calc(-100% + 46px))}
 #dockT{align-self:flex-end;width:34px;height:34px;border-radius:10px;border:0;background:rgba(81,196,202,.15);color:#EAF6F8;font-size:18px;cursor:pointer}
@@ -58,7 +70,12 @@ button:focus-visible{outline:2px solid #E8E038;outline-offset:2px}
 <div id="load">Preparando el palacio</div>
 </div>
 <div id="hud"><div id="crumbs"></div><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end"><button id="login">Entrar con tu cuenta del Hub</button><button id="back">Volver</button></div></div>
-<div id="taller"><h4>Material</h4><div class="row" id="tMat"></div><h4>Pieza</h4><div class="row" id="tForma"></div><h4>Pieza elegida</h4><div class="row"><button id="tRot">Girar (R)</button><button id="tDup">Duplicar (D)</button><button id="tDel">Borrar (Supr)</button></div><h4>Proyecto</h4><div class="row"><button id="tCsv">Exportar CSV</button><button id="tClr">Empezar de cero</button></div><div class="tot" id="tTot"></div></div>
+<div id="taller"><div class="th"><b>El Taller</b><small>medidas en metros</small></div>
+<h4>1 · Qué vas a poner</h4><div class="row" id="tTipo"></div><p class="mode" id="tMode"></p>
+<h4>2 · Material</h4><div class="row" id="tMat"></div>
+<h4 id="tDimT">Medidas</h4><div id="tDims"></div>
+<div id="tSelBox"><h4>Pieza elegida</h4><div class="row"><button id="tRot">⟳ Girar <kbd>R</kbd></button><button id="tDup">⧉ Duplicar <kbd>D</kbd></button><button id="tDel" class="danger">✕ Borrar <kbd>Supr</kbd></button></div></div>
+<h4>Proyecto</h4><div class="row"><button id="tCsv">⬇ Exportar CSV</button><button id="tClr" class="danger">Empezar de cero</button></div><div class="tot" id="tTot"></div></div>
 <aside id="dock"><button id="dockT" aria-label="Mostrar u ocultar el menú">☰</button>
 <div class="sec">Salas</div>
 <nav id="nav">
@@ -374,7 +391,7 @@ const L = {
   estudio:{ pos:new THREE.Vector3(-21.4,-7.4,21.4), tgt:new THREE.Vector3(-28.5,-7.0,28.5), crumbs:['Mind Polar Palace','Estudio de Polar'], hint:'Lo que hace Polar por su propia marca: el video de hibernación, las historias de Polo, posts y PR. Toca la pantalla para el video completo.', up:'palace' },
   cochera:{ pos:new THREE.Vector3(21.4,-7.2,21.4), tgt:new THREE.Vector3(28.2,-7.6,28.2), crumbs:['Mind Polar Palace','La Cochera'], hint:'El trineo lleva los entregables que mandaste con Trineo: quién los abrió, cuánto los leyó y si bajaron el PDF. Solo lectura. Toca uno para abrir su panel de Seguimiento.', up:'palace' },
   eventos:{ pos:new THREE.Vector3(22.4,-7.0,-22.4), tgt:new THREE.Vector3(29.6,-8.1,-29.6), crumbs:['Mind Polar Palace','Eventos 2027'], hint:'El corcho de eventos 2027: de enero a julio, de izquierda a derecha. Toca una tarjeta para ver su detalle. El hilo rojo marca los eventos que chocan.', up:'palace' },
-  taller:{ pos:new THREE.Vector3(-20,-4.6,-20), tgt:new THREE.Vector3(-26.5,-9.2,-26.5), crumbs:['Mind Polar Palace','El Taller'], hint:'Elige material y pieza en el panel de la izquierda y haz clic en el piso o sobre otra pieza para ponerla. Mayús + clic selecciona una pieza. R gira, D duplica, Supr borra. Medidas en metros.', up:'palace' },
+  taller:{ pos:new THREE.Vector3(-20,-4.6,-20), tgt:new THREE.Vector3(-26.5,-9.2,-26.5), crumbs:['Mind Polar Palace','El Taller'], hint:'Elige qué poner y sus medidas en el panel de la derecha, y haz clic en el piso o sobre otra pieza. Con «✋ Sin pieza» (o Esc) el clic solo elige piezas: cámbiales medidas, material, gíralas o bórralas.', up:'palace' },
   ficha:{ pos:new THREE.Vector3(-3,-10.6,-47.5), tgt:new THREE.Vector3(1.8,-16,-64), crumbs:['Mind Polar Palace','Seguimientos comerciales','Ficha'], hint:'Cada plano es un área. El haz une lo que tocó la ficha. Abajo, las demás fichas del mismo cliente.', up:'biblioteca' }
 };
 const FLOOR = { palace:-1.6, biblioteca:-9.5, boveda:-9.5, laboratorio:-9.5, premios:-9.5, estudio:-9.5, cochera:-9.5, taller:-9.5, eventos:-9.5, ficha:-17.8 };
@@ -1544,78 +1561,133 @@ const CORK_TEX = (() => { const n = 512, c = document.createElement('canvas'); c
     'Tela magenta': { c:'#ED1A8E', m:() => new THREE.MeshStandardMaterial({ color:0xED1A8E, roughness:.9 }) },
     'Acrílico turquesa': { c:'#51C4CA', m:() => new THREE.MeshPhysicalMaterial({ color:0x51C4CA, roughness:.1, clearcoat:1, transparent:true, opacity:.8 }) },
     'LED':     { c:'#FFFFFF', m:() => new THREE.MeshStandardMaterial({ color:0xffffff, emissive:0xbfefff, emissiveIntensity:1.4 }) } };
-  const FORMA = { 'Cubo 1 m':[1, 1, 1], 'Cubo 0.5 m':[.5, .5, .5], 'Panel 2×1 m':[2, 1, .1], 'Muro 2×2.4 m':[2, 2.4, .1], 'Viga 2 m':[2, .2, .2], 'Columna 2.4 m':[.3, 2.4, .3], 'Tarima 2×1 m':[2, .3, 1] };
+  // tipos de pieza: cada uno con medidas de inicio que tú cambias (base, alto, fondo, en metros)
+  const TIPO = { 'Cubo':[1, 1, 1], 'Muro':[2, 2.4, .1], 'Panel':[2, 1, .1], 'Viga':[2, .2, .2], 'Columna':[.3, 2.4, .3], 'Tarima':[2, .3, 1] };
+  const OLD = { 'Cubo 1 m':['Cubo', [1, 1, 1]], 'Cubo 0.5 m':['Cubo', [.5, .5, .5]], 'Panel 2×1 m':['Panel', [2, 1, .1]], 'Muro 2×2.4 m':['Muro', [2, 2.4, .1]], 'Viga 2 m':['Viga', [2, .2, .2]], 'Columna 2.4 m':['Columna', [.3, 2.4, .3]], 'Tarima 2×1 m':['Tarima', [2, .3, 1]] };
+  const DIM = [['Base', 0], ['Alto', 1], ['Fondo', 2]];
   const mats = Object.fromEntries(Object.entries(MAT).map(([k, v]) => [k, v.m()]));
   const G = new THREE.Group(); G.position.set(T.x, T.y, T.z); scene.add(G);
   const grid = new THREE.GridHelper(14, 56, 0xFFA62B, 0x3a4a52); grid.position.y = .012; grid.material.transparent = true; grid.material.opacity = .45; G.add(grid);
   const base = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), new THREE.MeshBasicMaterial({ visible:false })); base.rotation.x = -Math.PI / 2; G.add(base);
   const tt = panel({ w:4.6, h:1.2, color:'#FFA62B', kicker:'Construcción por bloques · medidas en metros', title:'El Taller', alpha:.18 }); tt.position.set(T.x, T.y + 6.2, T.z); tt.lookAt(L.taller.pos.x, T.y + 6.2, L.taller.pos.z); scene.add(tt);
-  const st = { mat:'Madera', forma:'Cubo 1 m', sel:null, items:LS('mpp_taller', []) };
+  const items0 = LS('mpp_taller', []).map(it => it.d ? it : (OLD[it.f] ? { m:it.m, t:OLD[it.f][0], d:[...OLD[it.f][1]], x:it.x, y:it.y, z:it.z, r:it.r || 0 } : null)).filter(Boolean);
+  const st = { mat:'Madera', tipo:null, dim:Object.fromEntries(Object.entries(TIPO).map(([k, d]) => [k, [...d]])), sel:null, items:items0 };
   const meshes = new Map(); const ghost = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color:0xFFA62B, transparent:true, opacity:.3, depthWrite:false })); ghost.visible = false; G.add(ghost);
   const selBox = new THREE.BoxHelper(undefined, 0xFFA62B); selBox.visible = false; scene.add(selBox);
-  const dims = it => { const d = FORMA[it.f]; return it.r % 2 ? [d[2], d[1], d[0]] : d; };
-  const save = () => { labSet('mpp_taller', st.items); tot(); };
-  function meshFor(it){ const d = FORMA[it.f], m = new THREE.Mesh(new THREE.BoxGeometry(...d), mats[it.m]); m.position.set(it.x, it.y, it.z); m.rotation.y = it.r * Math.PI / 2; m.userData.it = it; return m; }
-  function rebuild(){ meshes.forEach(m => G.remove(m)); meshes.clear(); st.items.forEach(it => { const m = meshFor(it); G.add(m); meshes.set(it, m); }); select(st.sel && st.items.includes(st.sel) ? st.sel : null); tot(); }
-  function select(it){ st.sel = it; if (it){ selBox.setFromObject(meshes.get(it)); selBox.visible = true; } else selBox.visible = false; }
+  const unit = new THREE.BoxGeometry(1, 1, 1);
+  const dims = it => it.r % 2 ? [it.d[2], it.d[1], it.d[0]] : it.d;
+  const save = () => { labSet('mpp_taller', st.items); ui(); };
+  const fmt = v => (Math.round(v * 100) / 100).toFixed(2) + ' m';
+  function meshFor(it){ const m = new THREE.Mesh(unit, mats[it.m]); m.scale.set(...it.d); m.position.set(it.x, it.y, it.z); m.rotation.y = it.r * Math.PI / 2; m.userData.it = it; return m; }
+  function rebuild(){ meshes.forEach(m => G.remove(m)); meshes.clear(); st.items.forEach(it => { const m = meshFor(it); G.add(m); meshes.set(it, m); }); select(st.sel && st.items.includes(st.sel) ? st.sel : null); }
+  function select(it){ st.sel = it; if (it){ selBox.setFromObject(meshes.get(it)); selBox.visible = true; } else selBox.visible = false; ui(); }
+  function setTipo(k){ st.tipo = k; if (k) select(null); else ui(); ghost.visible = false; }
+  // medidas: si hay una pieza elegida se cambia esa; si no, la siguiente que pongas
+  const curDim = () => st.sel ? st.sel.d : st.tipo ? st.dim[st.tipo] : null;
+  function setDim(i, v){ v = Math.min(20, Math.max(.05, Math.round(v * 100) / 100));
+    if (st.sel){ const it = st.sel, oh = it.d[1]; it.d[i] = v; if (i === 1) it.y += (v - oh) / 2; const m = meshes.get(it); m.scale.set(...it.d); m.position.y = it.y; select(it); save(); }
+    else if (st.tipo){ st.dim[st.tipo][i] = v; ui(); } }
   const snap = (v, g = .25) => Math.round(v / g) * g;
-  function placeAt(p, n, ref){ const it = { m:st.mat, f:st.forma, r:0 }; const [w, h, dd] = dims(it);
+  function placeAt(p, n, ref){ const it = { m:st.mat, t:st.tipo, d:[...st.dim[st.tipo]], r:0 }; const [w, h, dd] = dims(it);
     let x = snap(p.x), z = snap(p.z), y = h / 2;
     if (ref){ const [rw, rh, rd] = dims(ref); if (n.y > .5) y = ref.y + rh / 2 + h / 2; else { y = snap(ref.y - rh / 2 + h / 2, .05); if (Math.abs(n.x) > .5) x = ref.x + Math.sign(n.x) * (rw / 2 + w / 2); else z = ref.z + Math.sign(n.z) * (rd / 2 + dd / 2); } }
     return Object.assign(it, { x, y, z }); }
-  function hit(e){ ptr.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ptr, camera);
-    const h = ray.intersectObjects([...meshes.values(), base], false)[0]; if (!h) return null;
-    const lp = G.worldToLocal(h.point.clone()), it = h.object.userData.it || null, n = h.face ? h.face.normal.clone().applyQuaternion(h.object.quaternion) : new THREE.Vector3(0, 1, 0);
-    if (Math.abs(lp.x) > 7 || Math.abs(lp.z) > 7) return null; return { lp, it, n }; }
+  const fromHit = h => { if (!h) return null; const lp = G.worldToLocal(h.point.clone()), it = h.object.userData.it || null, n = h.face ? h.face.normal.clone().applyQuaternion(h.object.quaternion) : new THREE.Vector3(0, 1, 0);
+    if (Math.abs(lp.x) > 7 || Math.abs(lp.z) > 7) return null; return { lp, it, n }; };
+  function hit(e){ ptr.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ptr, camera); return fromHit(ray.intersectObjects([...meshes.values(), base], false)[0]); }
+  function put(h){ const it = placeAt(h.lp, h.n, h.it); st.items.push(it); const m = meshFor(it); G.add(m); meshes.set(it, m); select(it); save(); }
+  function showGhost(h){ if (!h || !st.tipo){ ghost.visible = false; return; } const it = placeAt(h.lp, h.n, h.it), [w, hh, d] = dims(it); ghost.scale.set(w, hh, d); ghost.position.set(it.x, it.y, it.z); ghost.rotation.y = 0; ghost.visible = true; }
   let dn = null;
   renderer.domElement.addEventListener('pointerdown', e => { if (level === 'taller') dn = [e.clientX, e.clientY]; });
-  renderer.domElement.addEventListener('pointermove', e => { if (level !== 'taller' || renderer.xr.isPresenting){ ghost.visible = false; return; } const h = hit(e); if (!h){ ghost.visible = false; return; }
-    const it = placeAt(h.lp, h.n, h.it), [w, hh, d] = dims(it); ghost.scale.set(w, hh, d); ghost.position.set(it.x, it.y, it.z); ghost.visible = !e.shiftKey; });
+  renderer.domElement.addEventListener('pointermove', e => { if (level !== 'taller' || renderer.xr.isPresenting){ ghost.visible = false; return; } showGhost(e.shiftKey ? null : hit(e)); });
   renderer.domElement.addEventListener('pointerup', e => { if (level !== 'taller' || !dn) return; const moved = Math.hypot(e.clientX - dn[0], e.clientY - dn[1]); dn = null; if (moved > 6 || e.button !== 0) return;
     const h = hit(e); if (!h) return;
-    if (e.shiftKey){ select(h.it); return; }
-    const it = placeAt(h.lp, h.n, h.it); st.items.push(it); const m = meshFor(it); G.add(m); meshes.set(it, m); select(it); save(); });
-  const act = { rot(){ const it = st.sel; if (!it) return toast('Primero elige una pieza con Mayús + clic'); it.r = (it.r + 1) % 4; const m = meshes.get(it); m.rotation.y = it.r * Math.PI / 2; select(it); save(); },
-    dup(){ const it = st.sel; if (!it) return toast('Primero elige una pieza con Mayús + clic'); const [w] = dims(it); const c = { ...it, x:it.x + w }; st.items.push(c); const m = meshFor(c); G.add(m); meshes.set(c, m); select(c); save(); },
-    del(){ const it = st.sel; if (!it) return toast('Primero elige una pieza con Mayús + clic'); G.remove(meshes.get(it)); meshes.delete(it); st.items.splice(st.items.indexOf(it), 1); select(null); save(); } };
+    if (e.shiftKey || !st.tipo){ select(h.it); return; }   // sin pieza elegida, el clic solo elige
+    put(h); });
+  const need = () => { toast(renderer.xr.isPresenting ? 'Primero elige una pieza con el agarre' : 'Primero haz clic en una pieza (con «Sin pieza» o Mayús + clic)'); };
+  const act = { rot(){ const it = st.sel; if (!it) return need(); it.r = (it.r + 1) % 4; const m = meshes.get(it); m.rotation.y = it.r * Math.PI / 2; select(it); save(); },
+    dup(){ const it = st.sel; if (!it) return need(); const [w] = dims(it); const c = { ...it, d:[...it.d], x:it.x + w }; st.items.push(c); const m = meshFor(c); G.add(m); meshes.set(c, m); select(c); save(); },
+    del(){ const it = st.sel; if (!it) return need(); G.remove(meshes.get(it)); meshes.delete(it); st.items.splice(st.items.indexOf(it), 1); select(null); save(); },
+    mat(k){ st.mat = k; if (st.sel){ st.sel.m = k; meshes.get(st.sel).material = mats[k]; save(); } ui(); } };
   addEventListener('keydown', e => { if (level !== 'taller' || /INPUT|TEXTAREA/.test(document.activeElement?.tagName || '')) return; const k = e.key.toLowerCase();
-    if (k === 'r') act.rot(); else if (k === 'd') act.dup(); else if (k === 'delete' || k === 'backspace') act.del(); });
-  function tot(){ const n = st.items.length, vol = st.items.reduce((s, it) => s + FORMA[it.f].reduce((a, b) => a * b, 1), 0);
-    document.getElementById('tTot').textContent = n ? `${n} pieza${n === 1 ? '' : 's'} · ${vol.toFixed(2)} m³ de material` : 'Aún no hay piezas.'; }
-  const mk = (id, obj, key, sw) => { const el = document.getElementById(id); Object.keys(obj).forEach(k => { const b = document.createElement('button'); b.innerHTML = (sw ? `<span class="sw" style="background:${obj[k].c}"></span>` : '') + k; b.onclick = () => { st[key] = k; [...el.children].forEach(x => x.classList.toggle('on', x === b)); }; if (st[key] === k) b.classList.add('on'); el.append(b); }); };
-  mk('tMat', MAT, 'mat', true); mk('tForma', FORMA, 'forma', false);
-  document.getElementById('tRot').onclick = act.rot; document.getElementById('tDup').onclick = act.dup; document.getElementById('tDel').onclick = act.del;
-  document.getElementById('tClr').onclick = () => { if (!st.items.length) return; if (!confirm('¿Quitar todas las piezas del taller?')) return; st.items = []; rebuild(); save(); };
-  document.getElementById('tCsv').onclick = () => { const head = ['Pieza', 'Material', 'Ancho (m)', 'Alto (m)', 'Fondo (m)', 'X (m)', 'Y (m)', 'Z (m)', 'Giro (°)'];
-    const rows = st.items.map(it => { const [w, h, d] = dims(it); return [it.f, it.m, w, h, d, it.x.toFixed(2), (it.y - h / 2).toFixed(2), it.z.toFixed(2), it.r * 90]; });
-    const res = {}; st.items.forEach(it => { const k = it.f + ' · ' + it.m; res[k] = (res[k] || 0) + 1; });
-    const csv = '\ufeff' + [head, ...rows, [], ['Resumen'], ['Pieza · material', 'Cantidad'], ...Object.entries(res)].map(l => l.map(x => `"${String(x).replace(/"/g, '""')}"`).join(',')).join('\r\n');
+    if (k === 'r') act.rot(); else if (k === 'd') act.dup(); else if (k === 'delete' || k === 'backspace') act.del(); else if (k === 'escape') { setTipo(null); select(null); } });
+  // ---- panel de la compu ----
+  const $ = id => document.getElementById(id);
+  const btn = (el, html, on, f) => { const b = document.createElement('button'); b.innerHTML = html; if (on) b.className = 'on'; b.onclick = f; el.appendChild(b); return b; };
+  function totTxt(){ const n = st.items.length, vol = st.items.reduce((s, it) => s + it.d[0] * it.d[1] * it.d[2], 0); return n ? `${n} pieza${n === 1 ? '' : 's'} · ${vol.toFixed(2)} m³ de material` : 'Aún no hay piezas.'; }
+  function ui(){ const tp = $('tTipo'), tm = $('tMat'), td = $('tDims'); if (!tp) return;
+    tp.innerHTML = ''; btn(tp, '✋ Sin pieza', !st.tipo, () => setTipo(null)).classList.add('none');
+    Object.keys(TIPO).forEach(k => btn(tp, k, st.tipo === k, () => setTipo(k)));
+    tm.innerHTML = ''; Object.keys(MAT).forEach(k => btn(tm, `<span class="sw" style="background:${MAT[k].c}"></span>${k}`, st.mat === k, () => act.mat(k)));
+    const d = curDim(); $('tDimT').textContent = st.sel ? `Medidas · ${st.sel.t} elegido` : st.tipo ? `Medidas · ${st.tipo} nuevo` : 'Medidas';
+    td.innerHTML = ''; if (!d){ td.innerHTML = '<p class="hint">Elige una pieza para poner, o haz clic en una que ya esté puesta para cambiarla.</p>'; }
+    else DIM.forEach(([n, i]) => { const r = document.createElement('label'); r.className = 'dim'; r.innerHTML = `<span>${n}</span>`; const inp = document.createElement('input'); inp.type = 'number'; inp.step = '0.05'; inp.min = '0.05'; inp.max = '20'; inp.value = d[i];
+      inp.onchange = () => setDim(i, parseFloat(inp.value) || d[i]); r.appendChild(inp); r.insertAdjacentHTML('beforeend', '<em>m</em>'); td.appendChild(r); });
+    $('tSelBox').style.opacity = st.sel ? 1 : .45;
+    $('tMode').textContent = st.tipo ? `Clic en el piso o sobre otra pieza pone un ${st.tipo.toLowerCase()}. Esc para dejar de poner.` : 'Modo libre: el clic solo elige piezas, no crea nada.';
+    $('tTot').textContent = totTxt(); pinfo(); }
+  $('tRot').onclick = act.rot; $('tDup').onclick = act.dup; $('tDel').onclick = act.del;
+  $('tClr').onclick = () => { if (!st.items.length) return; if (!confirm('¿Quitar todas las piezas del taller?')) return; st.items = []; select(null); rebuild(); save(); };
+  $('tCsv').onclick = () => { const head = ['Pieza', 'Material', 'Base (m)', 'Alto (m)', 'Fondo (m)', 'X (m)', 'Y (m)', 'Z (m)', 'Giro (°)'];
+    const rows = st.items.map(it => [it.t, it.m, it.d[0], it.d[1], it.d[2], it.x.toFixed(2), (it.y - it.d[1] / 2).toFixed(2), it.z.toFixed(2), it.r * 90]);
+    const res = {}; st.items.forEach(it => { const k = `${it.t} ${it.d.map(v => v.toFixed(2)).join(' × ')} m · ${it.m}`; res[k] = (res[k] || 0) + 1; });
+    const csv = '\ufeff' + [head, ...rows, [], ['Resumen'], ['Pieza · medidas · material', 'Cantidad'], ...Object.entries(res)].map(l => l.map(x => `"${String(x).replace(/"/g, '""')}"`).join(',')).join('\r\n');
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type:'text/csv' })); a.download = 'taller-polar.csv'; a.click(); };
-  // ---- en el Quest: mesa de herramientas flotante, gatillo pone la pieza, agarre elige una pieza ----
+  // ---- en el Quest: mesa de herramientas ----
   const lvT = L.taller, eyeT = lvT.pos.clone().lerp(lvT.tgt, .3), fT = lvT.tgt.clone().sub(lvT.pos).setY(0).normalize(), rT = new THREE.Vector3(-fT.z, 0, fT.x);
-  const PAL = new THREE.Group(); PAL.position.copy(eyeT).addScaledVector(fT, 1.1).addScaledVector(rT, -.75); PAL.position.y = T.y + 1.15; PAL.lookAt(eyeT.x, T.y + 1.6, eyeT.z); scene.add(PAL);
-  const back = new THREE.Mesh(new RoundedBoxGeometry(1.06, 1.12, .03, 2, .02), new THREE.MeshStandardMaterial({ color:0x081a24, roughness:.4, metalness:.3, transparent:true, opacity:.9 })); back.position.set(0, -.03, -.02); PAL.add(back);
-  const hdr = panel({ w:1.0, h:.1, px:900, color:'#FFA62B', kicker:'Taller · gatillo pone · agarre elige', alpha:0 }); hdr.position.set(0, .47, 0); PAL.add(hdr);
-  const tiles = { mat:{}, forma:{} }, TW = .32, TH = .1;
-  const tile = (txt, c, on, act, x, y) => { const p = new THREE.Mesh(new THREE.PlaneGeometry(TW, TH), new THREE.MeshBasicMaterial({ map:tileTex(txt, c, null, on), transparent:true, depthWrite:false }));
-    p.position.set(x, y, .001); p.userData = { act, t:txt, c }; clickables.push(p); PAL.add(p); return p; };
-  const mark = (key) => Object.entries(tiles[key]).forEach(([k, p]) => { p.material.map.dispose(); p.material.map = tileTex(p.userData.t, p.userData.c, null, k === st[key]); });
-  Object.keys(MAT).forEach((k, i) => { tiles.mat[k] = tile(k, MAT[k].c, k === st.mat, () => { st.mat = k; mark('mat'); }, (i % 3 - 1) * .34, .36 - Math.floor(i / 3) * .115); });
-  Object.keys(FORMA).forEach((k, i) => { tiles.forma[k] = tile(k, '#51C4CA', k === st.forma, () => { st.forma = k; mark('forma'); }, (i % 3 - 1) * .34, .1 - Math.floor(i / 3) * .115); });
-  [['Girar', () => act.rot()], ['Duplicar', () => act.dup()], ['Borrar', () => act.del()]].forEach(([t, f], i) => tile(t, '#FFA62B', false, f, (i - 1) * .34, -.3)); setTimeout(() => { mark('mat'); mark('forma'); }, 2500);
-  const info = panel({ w:1.0, h:.12, px:900, color:'#FFA62B', title:'', body:'', alpha:0, bodySize:40 }); info.position.set(0, -.44, 0); PAL.add(info);
-  const pinfo = () => redraw(info, { body:document.getElementById('tTot').textContent + (st.sel ? ' · elegida: ' + st.sel.f : '') });
+  const PAL = new THREE.Group(); PAL.position.copy(eyeT).addScaledVector(fT, 1.1).addScaledVector(rT, -.8); PAL.position.y = T.y + 1.25; PAL.lookAt(eyeT.x, T.y + 1.5, eyeT.z); scene.add(PAL);
+  const PW = 1.16, PH = 1.5;
+  const back = new THREE.Mesh(new RoundedBoxGeometry(PW, PH, .035, 3, .03), new THREE.MeshStandardMaterial({ color:0x07161f, roughness:.35, metalness:.35, emissive:0x0b2633, emissiveIntensity:.35 })); back.position.set(0, 0, -.025); PAL.add(back);
+  const edge = new THREE.Mesh(new THREE.PlaneGeometry(PW - .02, .012), new THREE.MeshBasicMaterial({ color:0xFFA62B, toneMapped:false })); edge.position.set(0, PH / 2 - .02, .001); PAL.add(edge);
+  // texto limpio, sin marco
+  const txtTex = (t, col, fs, wt = 800) => { const cv = document.createElement('canvas'); cv.width = 2048; cv.height = Math.round(fs * 1.5); const x = cv.getContext('2d'); x.font = `${wt} ${fs}px Manrope`; x.fillStyle = col; x.textBaseline = 'middle'; x.fillText(t, 8, cv.height / 2);
+    const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8; return tx; };
+  const lbl = (txt, y, col = '#FFA62B', fs = 64, wt = 800) => { const w = PW - .08, h = w * fs * 1.5 / 2048, p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map:txtTex(txt, col, fs, wt), transparent:true, depthWrite:false }));
+    p.position.set(0, y, .002); p.userData.lbl = [txt, col, fs, wt]; PAL.add(p); return p; };
+  const relbl = (p, txt) => { p.userData.lbl[0] = txt; p.material.map.dispose(); p.material.map = txtTex(...p.userData.lbl); };
+  lbl('El Taller', .675, '#FFA62B', 110); lbl('Gatillo: pone la pieza  ·  Agarre: elige una que ya está', .61, '#cfe3e8', 54, 600);
+  const TL = []; const tile = (txt, c, sub, act, x, y, w = .26) => { const p = new THREE.Mesh(new THREE.PlaneGeometry(w, w * 160 / 512), new THREE.MeshBasicMaterial({ map:tileTex(txt, c, sub, false), transparent:true, depthWrite:false }));
+    p.position.set(x, y, .003); p.userData = { act, t:txt, c, sub, on:false }; clickables.push(p); PAL.add(p); TL.push(p); return p; };
+  const paint = (p, t, sub, on) => { if (p.userData.t === t && p.userData.sub === sub && p.userData.on === on) return; Object.assign(p.userData, { t, sub, on }); p.material.map.dispose(); p.material.map = tileTex(t, p.userData.c, sub, on); };
+  const col4 = i => (i % 4 - 1.5) * .275;
+  // botón grande de − o +
+  const pmTex = (g) => { const cv = document.createElement('canvas'); cv.width = 256; cv.height = 192; const x = cv.getContext('2d');
+    x.fillStyle = 'rgba(255,166,43,.22)'; x.beginPath(); x.roundRect(6, 6, 244, 180, 36); x.fill(); x.lineWidth = 6; x.strokeStyle = '#FFA62B'; x.stroke();
+    x.fillStyle = '#FFA62B'; x.fillRect(78, 88, 100, 16); if (g === '+') x.fillRect(120, 46, 16, 100);
+    const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; return tx; };
+  const pm = (g, act, x, y) => { const p = new THREE.Mesh(new THREE.PlaneGeometry(.133, .1), new THREE.MeshBasicMaterial({ map:pmTex(g), transparent:true, depthWrite:false })); p.position.set(x, y, .003); p.userData = { act }; clickables.push(p); PAL.add(p); return p; };
+  lbl('1 · Qué vas a poner', .54);
+  const tT = {}; tT[''] = tile('✋ Sin pieza', '#9fb8c0', 'solo elegir', () => setTipo(null), col4(0), .465);
+  Object.keys(TIPO).forEach((k, i) => { const j = i + 1; tT[k] = tile(k, '#51C4CA', null, () => setTipo(k), col4(j), .465 - Math.floor(j / 4) * .095); });
+  lbl('2 · Material', .29);
+  const tM = {}; Object.keys(MAT).forEach((k, i) => { tM[k] = tile(k, MAT[k].c, null, () => act.mat(k), (i % 3 - 1) * .37, .215 - Math.floor(i / 3) * .095, .35); });
+  const dimL = lbl('3 · Medidas', .045);
+  const tD = DIM.map(([n, i], r) => { const y = -.035 - r * .115;
+    pm('−', () => { const d = curDim(); if (d) setDim(i, d[i] - (d[i] > 1 ? .1 : .05)); }, -.29, y);
+    pm('+', () => { const d = curDim(); if (d) setDim(i, d[i] + (d[i] >= 1 ? .1 : .05)); }, .29, y);
+    return tile(n, '#EAF6F8', '', () => {}, 0, y, .34); });
+  lbl('4 · Pieza elegida', -.37);
+  const tS = [['Girar', () => act.rot()], ['Duplicar', () => act.dup()], ['Borrar', () => act.del()], ['Soltar', () => select(null)]].map(([t, f], i) => tile(t, '#FFA62B', null, f, col4(i), -.445));
+  const info = lbl('', -.6, '#9fb8c0', 54, 600);
+  function pinfo(){ if (!PAL.visible) return;
+    Object.entries(tT).forEach(([k, p]) => paint(p, p.userData.t, p.userData.sub, (st.tipo || '') === k));
+    Object.entries(tM).forEach(([k, p]) => paint(p, k, null, st.mat === k));
+    const d = curDim(); tD.forEach((p, r) => paint(p, d ? fmt(d[DIM[r][1]]) : '—', DIM[r][0], false));
+    const dl = st.sel ? `3 · Medidas del ${st.sel.t.toLowerCase()} elegido` : st.tipo ? `3 · Medidas del ${st.tipo.toLowerCase()} nuevo` : '3 · Medidas (elige una pieza)'; if (dimL.userData.lbl[0] !== dl) relbl(dimL, dl);
+    tS.forEach(p => p.material.opacity = st.sel ? 1 : .4);
+    const it = totTxt() + (st.tipo ? '' : '  ·  Modo libre: el gatillo no crea nada'); if (info.userData.lbl[0] !== it) relbl(info, it); }
   const xray = st2 => { tmp.identity().extractRotation(st2.ctl.matrixWorld); ray.ray.origin.setFromMatrixPosition(st2.ctl.matrixWorld); ray.ray.direction.set(0, 0, -1).applyMatrix4(tmp); ray.far = 30;
-    const h = ray.intersectObjects([...meshes.values(), base], false)[0]; if (!h) return null;
-    const lp = G.worldToLocal(h.point.clone()), it = h.object.userData.it || null, n = h.face ? h.face.normal.clone().applyQuaternion(h.object.quaternion) : new THREE.Vector3(0, 1, 0);
-    if (Math.abs(lp.x) > 7 || Math.abs(lp.z) > 7) return null; return { lp, it, n }; };
+    return fromHit(ray.intersectObjects([...meshes.values(), base], false)[0]); };
   TALLER_XR = {
-    hover(st2){ const h = xray(st2); if (!h){ ghost.visible = false; return; } const it = placeAt(h.lp, h.n, h.it), [w, hh, d] = dims(it); ghost.scale.set(w, hh, d); ghost.position.set(it.x, it.y, it.z); ghost.visible = true; },
-    place(st2){ const h = xray(st2); if (!h) return false; const it = placeAt(h.lp, h.n, h.it); st.items.push(it); const m = meshFor(it); G.add(m); meshes.set(it, m); select(it); save(); pinfo(); return true; },
-    select(st2){ const h = xray(st2); if (!h?.it) return false; select(h.it); pinfo(); return true; } };
-  setInterval(() => { const on = level === 'taller' && !renderer.xr.isPresenting; document.getElementById('taller').style.display = on ? 'flex' : 'none'; if (!on && !renderer.xr.isPresenting) ghost.visible = false;
-    const vr = level === 'taller' && renderer.xr.isPresenting; PAL.visible = vr; PAL.traverse(o => { if (o.userData.act) o.visible = vr; }); if (vr) pinfo(); if (!vr && renderer.xr.isPresenting) ghost.visible = false; }, 400);
-  rebuild(); }
+    hover(st2){ showGhost(xray(st2)); },
+    place(st2){ const h = xray(st2); if (!h) return false; if (!st.tipo){ if (h.it){ select(h.it); return true; } return false; } put(h); return true; },
+    select(st2){ const h = xray(st2); if (!h?.it) return false; select(h.it); return true; } };
+  let wasVR = null;
+  setInterval(() => { const on = level === 'taller' && !renderer.xr.isPresenting; $('taller').style.display = on ? 'flex' : 'none'; if (!on && !renderer.xr.isPresenting) ghost.visible = false;
+    const vr = level === 'taller' && renderer.xr.isPresenting; if (vr !== wasVR){ PAL.visible = vr; PAL.traverse(o => { if (o.userData.act) o.visible = vr; }); wasVR = vr; if (vr) pinfo(); }
+    if (!vr && renderer.xr.isPresenting) ghost.visible = false; }, 400);
+  document.fonts.ready.then(() => { TL.forEach(p => { const u = p.userData; u.on = !u.on; paint(p, u.t, u.sub, !u.on); }); PAL.traverse(o => { if (o.userData.lbl) relbl(o, o.userData.lbl[0]); }); rebuild(); ui(); });
+  rebuild(); ui(); }
 // pizarrón
 const BW = arcLen(WALL.board), BH = WALL.y1 - WALL.y0, bcv = document.createElement('canvas'); bcv.width = 4096; bcv.height = Math.round(4096 * BH / BW);
 const bx = bcv.getContext('2d'); function boardBg(){ bx.fillStyle = '#07141b'; bx.fillRect(0, 0, bcv.width, bcv.height); bx.strokeStyle = 'rgba(0,201,183,.08)'; bx.lineWidth = 2; for (let x = 0; x < bcv.width; x += 64){ bx.beginPath(); bx.moveTo(x, 0); bx.lineTo(x, bcv.height); bx.stroke(); } for (let y = 0; y < bcv.height; y += 64){ bx.beginPath(); bx.moveTo(0, y); bx.lineTo(bcv.width, y); bx.stroke(); } }
