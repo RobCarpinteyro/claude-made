@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="mpp-version" content="2026-12-21 eventos-controles">
+<meta name="mpp-version" content="2026-12-21 menu-fix">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Mind Polar Palace</title>
@@ -884,7 +884,7 @@ const FR = new THREE.Group(); FR.position.copy(A3); scene.add(FR);
 const DEF_FICHA = { pos:L.ficha.pos.clone(), tgt:L.ficha.tgt.clone() };
 function placeHere(){
   // abre la ficha holográfica frente a donde estás parado
-  const cam = renderer.xr.isPresenting ? renderer.xr.getCamera() : camera, cp = new THREE.Vector3(), d = new THREE.Vector3();
+  const cam = camera, cp = new THREE.Vector3(), d = new THREE.Vector3();
   cam.getWorldPosition(cp); cam.getWorldDirection(d); d.y = 0; d.normalize();
   const sc = 0.16, anchor = cp.clone().addScaledVector(d, 3.3); anchor.y = cp.y;
   FR.position.copy(anchor); FR.lookAt(cp.x, anchor.y, cp.z); FR.scale.setScalar(sc);
@@ -1208,7 +1208,7 @@ function buddyUpdate(t){
     return; }
   buddy.visible = true;
   bMute.visible = bHang.visible = POLO.vivo;
-  const cam = renderer.xr.isPresenting ? renderer.xr.getCamera() : camera; cam.getWorldPosition(bP); cam.getWorldQuaternion(bQ);
+  const cam = camera; cam.getWorldPosition(bP); cam.getWorldQuaternion(bQ);
   bOff.set(renderer.xr.isPresenting ? .3 : .62, renderer.xr.isPresenting ? -.08 : .05, renderer.xr.isPresenting ? -.8 : -1.4).applyQuaternion(bQ).add(bP);
   if (buddy.userData.init && buddy.position.distanceTo(bOff) < 4) buddy.position.lerp(bOff, .08); else { buddy.position.copy(bOff); buddy.userData.init = true; }
   buddy.position.y += Math.sin(t * 1.6) * .0015; buddy.lookAt(bP);
@@ -1732,6 +1732,8 @@ const AYUDA = { left:[['Gatillo', 'Tocar y elegir'], ['Agarre (lado)', 'Tomar un
 function ayudaPanel(side){ const p = panel({ w:.2, h:.27, px:1800, color:C.teal, kicker:side === 'left' ? 'Control izquierdo' : 'Control derecho',
   body:AYUDA[side].flatMap(([b, t]) => [{ head:b, c:C.yel }, t]), bodySize:22, alpha:.6 }); p.visible = false; p.renderOrder = 20; p.material.depthTest = false; scene.add(p); return p; }
 const AYP = { left:ayudaPanel('left'), right:ayudaPanel('right') };
+// etiqueta fija sobre cada control: siempre a la vista, sin depender de la cabeza
+function etiquetaControl(grip, side){ const p = panel({ w:.1, h:.03, px:2400, color:C.yel, title:side === 'left' ? 'X · Menú' : 'A · Menú', alpha:.7 }); p.position.set(0, .07, .02); p.rotation.x = -.6; grip.add(p); return p; }
 // ---------- Polo: patas de oso polar en primera persona (pelo blanco, saco de lino, botón magenta, tatuaje en el brazo derecho) ----------
 const FUR = new THREE.MeshStandardMaterial({ color:0xe6e2d8, roughness:.95, metalness:0, normalMap:NG, normalScale:new THREE.Vector2(1.2,1.2) });
 const PAD = new THREE.MeshStandardMaterial({ color:0x2b2b31, roughness:.6 });
@@ -1831,23 +1833,23 @@ function updatePolo(){
     if (!st.side) return; paws.forEach(p => p.visible = false); jpaws.forEach(p => p.g.visible = false);
     const ay = AYP[st.side === 'left' ? 'left' : 'right']; if (!ay) return;
     if (!xr || st.hand || !st.gp){ ay.visible = false; return; }
-    const cam = renderer.xr.getCamera(), cp = new THREE.Vector3(), gp = new THREE.Vector3(); cam.getWorldPosition(cp); st.grip.getWorldPosition(gp);
+    const cam = camera, cp = new THREE.Vector3(), gp = new THREE.Vector3(); cam.getWorldPosition(cp); st.grip.getWorldPosition(gp);
     const d = cp.distanceTo(gp); ay.visible = ay.visible ? d < .42 : d < .34;
     if (ay.visible){ const side = new THREE.Vector3(st.side === 'left' ? -1 : 1, 0, 0).applyQuaternion(cam.getWorldQuaternion(new THREE.Quaternion()));
       ay.position.copy(gp).addScaledVector(side, .13).add(new THREE.Vector3(0, .07, 0)); ay.lookAt(cp); }
   });
   feet.visible = false;
-  if (xr){ const cam = renderer.xr.getCamera(), p = new THREE.Vector3(), q = new THREE.Quaternion(); cam.getWorldPosition(p); cam.getWorldQuaternion(q);
+  if (xr){ const cam = camera, p = new THREE.Vector3(), q = new THREE.Quaternion(); cam.getWorldPosition(p); cam.getWorldQuaternion(q);
     rig.worldToLocal(p); feet.position.set(p.x, 0, p.z);
     const e = new THREE.Euler().setFromQuaternion(q.premultiply(rig.getWorldQuaternion(new THREE.Quaternion()).invert()), 'YXZ'); feet.rotation.set(0, e.y, 0); }
 }
 // girar alrededor de la cabeza (no del centro del mundo) para que el giro se sienta natural
-function turnHead(a){ const cam = renderer.xr.getCamera(), cp = new THREE.Vector3(); cam.getWorldPosition(cp);
+function turnHead(a){ const cam = camera, cp = new THREE.Vector3(); cam.getWorldPosition(cp);
   rig.position.sub(cp).applyAxisAngle(new THREE.Vector3(0,1,0), a).add(cp); rig.rotateY(a); }
 const floating = []; let wristSt = null;
 // A o X: abre el menú frente a ti (se queda ahí hasta que lo cierres o cambies de sala)
 function menuFrente(){ if (!wrist.parent) scene.add(wrist); menuFijo = !menuFijo; if (!menuFijo){ wrist.visible = false; return; }
-  const cam = renderer.xr.getCamera(), cp = new THREE.Vector3(), q = new THREE.Quaternion(); cam.getWorldPosition(cp); cam.getWorldQuaternion(q);
+  const cam = camera, cp = new THREE.Vector3(), q = new THREE.Quaternion(); cam.getWorldPosition(cp); cam.getWorldQuaternion(q);
   const f = new THREE.Vector3(0, 0, -1).applyQuaternion(q); f.y = 0; f.normalize(); wrist.position.copy(cp).addScaledVector(f, .5); wrist.position.y -= .12; wrist.lookAt(cp); wrist.visible = true; wristSala(); }
 const tmp = new THREE.Matrix4();
 const ctls = [];
@@ -1883,9 +1885,9 @@ for (let i=0;i<2;i++){
   const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0), new THREE.Vector3(0,0,-1)]), new THREE.LineBasicMaterial({ color:0x51C4CA, transparent:true, opacity:.6 }));
   line.scale.z = 12; ctl.add(line);
   const dot = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 12), new THREE.MeshBasicMaterial({ color:0xE8E038, depthTest:false })); dot.renderOrder = 10; dot.visible = false; scene.add(dot);
-  const grip = renderer.xr.getControllerGrip(i); rig.add(grip); grip.add(ctlFactory.createControllerModel(grip));
+  const grip = renderer.xr.getControllerGrip(i); rig.add(grip); grip.add(ctlFactory.createControllerModel(grip)); let etq = null;
   const st = { ctl, grip, line, dot, gp:null, hover:null, prev:[], cool:0, vel:new THREE.Vector3(), last:null };
-  ctl.addEventListener('connected', e => { st.gp = e.data.gamepad || null; st.hand = !!e.data.hand; st.side = e.data.handedness; if (st.side === 'left') { scene.add(wrist); wristSt = st; line.visible = false; } });
+  ctl.addEventListener('connected', e => { st.gp = e.data.gamepad || null; st.hand = !!e.data.hand; st.side = e.data.handedness; if (!etq && !st.hand) etq = etiquetaControl(grip, st.side); if (etq) etq.visible = !st.hand; if (st.side === 'left') { scene.add(wrist); wristSt = st; line.visible = false; } });
   ctl.addEventListener('disconnected', () => { st.gp = null; });
   // gatillo o pellizco: abrir lo que apunta el rayo
   ctl.addEventListener('selectstart', () => {
@@ -1922,7 +1924,7 @@ function release(st){
   const o = st.grab; if (!o) return; st.grab = null; st.pull = null;
   const hm = o.userData.home;
   // aventarla lejos de ti la regresa a su lugar; soltarla con calma la deja flotando junto a ti
-  const cam = renderer.xr.getCamera(), fwd = new THREE.Vector3(); cam.getWorldDirection(fwd);
+  const cam = camera, fwd = new THREE.Vector3(); cam.getWorldDirection(fwd);
   const sp = st.vel.length(), away = sp > 0 ? st.vel.dot(fwd) / sp : 0;
   if (sp > 1.1 && away > 0.35){ hm.parent.attach(o); returning.push({ o, home:hm, p0:o.position.clone(), q0:o.quaternion.clone(), s0:o.scale.clone(), t:0 }); return; }
   scene.attach(o); o.userData.grabbed = true; floating.push(o);
@@ -1951,13 +1953,13 @@ function fire(st){
   const h = aim(st); if (h && h.object.visible !== false && (h.object.parent !== wrist || wrist.visible)) return h.object.userData.act();
   const f = ray.ray.direction.y < -0.3 ? ray.intersectObjects(FLOORS, false)[0] : null;
   if (f && f.distance > 0.8){ // teletransporte: apunta al piso y aprieta (o pellizca) para ir ahí
-    const cam = renderer.xr.getCamera(), cp = new THREE.Vector3(); cam.getWorldPosition(cp);
+    const cam = camera, cp = new THREE.Vector3(); cam.getWorldPosition(cp);
     rig.position.x += f.point.x - cp.x; rig.position.z += f.point.z - cp.z; rig.position.y = f.point.y + .02; return; }
 }
 function storeAll(){ floating.splice(0).forEach(o => { const hm = o.userData.home; hm.parent.attach(o); returning.push({ o, home:hm, p0:o.position.clone(), q0:o.quaternion.clone(), s0:o.scale.clone(), t:0 }); }); }
 let turnLock = false;
 function xrInput(dt){
-  if (menuFijo){ wristSala(); } else if (wristSt){ const cam = renderer.xr.getCamera(), cp = new THREE.Vector3(), ap = new THREE.Vector3(), fw = new THREE.Vector3(0,0,-1); cam.getWorldPosition(cp); fw.applyQuaternion(cam.getWorldQuaternion(new THREE.Quaternion()));
+  if (menuFijo){ wristSala(); } else if (wristSt){ const cam = camera, cp = new THREE.Vector3(), ap = new THREE.Vector3(), fw = new THREE.Vector3(0,0,-1); cam.getWorldPosition(cp); fw.applyQuaternion(cam.getWorldQuaternion(new THREE.Quaternion()));
     const i = ctls.indexOf(wristSt), wj = hands[i]?.joints?.['wrist'];
     if (wristSt.hand && wj && wj.visible !== false) wj.getWorldPosition(ap); else wristSt.grip.getWorldPosition(ap);
     const up = new THREE.Vector3(0, .28, 0), toCam = cp.clone().sub(ap); const d = toCam.length(); toCam.normalize();
@@ -1995,7 +1997,7 @@ function xrInput(dt){
     // palanca izquierda: caminar hacia donde miras (adelante, atrás y de lado, sin subir ni bajar)
     if (st.side !== 'right'){
       if (Math.hypot(ax[0], ax[1]) > 0.2){
-        const q = new THREE.Quaternion(); renderer.xr.getCamera().getWorldQuaternion(q);
+        const q = new THREE.Quaternion(); camera.getWorldQuaternion(q);
         const f = new THREE.Vector3(0,0,-1).applyQuaternion(q); f.y = 0; f.normalize(); const rt = new THREE.Vector3(-f.z, 0, f.x);
         rig.position.addScaledVector(f, -ax[1] * dt * 3).addScaledVector(rt, ax[0] * dt * 3);
       }
@@ -2022,14 +2024,14 @@ renderer.setAnimationLoop((ms) => {
   spinners.forEach(s => { if (s.ax === 'bob') { s.o.position.y = s.y0 + Math.sin(t * s.v) * .12; return; } s.o.rotation[s.ax] = t * s.v; if (s.bob !== undefined) s.o.position.y = VILLA.laboratorio.c.y + 2.3 + Math.sin(t * 1.3 + s.bob) * .15; });
   AUR.uniforms.t.value = t; core.userData.ico.rotation.y = t*.25; core.userData.ico.rotation.x = t*.1; if (!reduce && !core.userData.grabbed) core.userData.orb.rotation.y = t*.3;
   if (!reduce) ring.rotation.y = t*.035;
-  if (POLO3D.g && !reduce){ const g = POLO3D.g, lv = POLO.nivel || 0, cam = renderer.xr.isPresenting ? renderer.xr.getCamera() : camera; cam.getWorldPosition(tmpV);
+  if (POLO3D.g && !reduce){ const g = POLO3D.g, lv = POLO.nivel || 0, cam = camera; cam.getWorldPosition(tmpV);
     const want = Math.atan2(tmpV.x - g.position.x, tmpV.z - g.position.z); let d = want + POLO3D.off - g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); g.rotation.y += d * .06;
     g.scale.set(1, 1 + Math.sin(t * 1.6) * .008 + lv * .02, 1); g.rotation.z = Math.sin(t * .7) * .012; g.position.y = VILLA.laboratorio.c.y + 1.14 + Math.abs(Math.sin(t * 9)) * lv * .08; }
   for (const b of bobbers){
     if (b.m.userData.grabbed) continue;
     if (b.base !== undefined && !reduce) b.m.position.y = b.base + Math.sin(t*.8 + b.ph)*.12;
     if (b.spin && !reduce) b.spin.rotation.y = t*.4;
-    if (b.bill){ const cam = renderer.xr.isPresenting ? renderer.xr.getCamera() : camera; cam.getWorldPosition(tmpV); b.m.lookAt(tmpV.x, b.m.getWorldPosition(new THREE.Vector3()).y, tmpV.z); }
+    if (b.bill){ const cam = camera; cam.getWorldPosition(tmpV); b.m.lookAt(tmpV.x, b.m.getWorldPosition(new THREE.Vector3()).y, tmpV.z); }
   }
   if (flight){
     const k = Math.min(1, (performance.now()-flight.s)/flight.d), e = ease(k);
