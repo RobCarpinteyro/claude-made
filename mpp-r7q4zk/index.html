@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="mpp-version" content="2026-12-21 menu-fix">
+<meta name="mpp-version" content="2026-12-21 taller-quest">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Mind Polar Palace</title>
@@ -464,7 +464,7 @@ floor(-9.5, -26, 9.5, 0x3DBE6A, 26);
 // salas nuevas (en diseño): la bóveda y el laboratorio
 const spinners = [];
 const POLO3D = { g:null, off:-Math.PI / 2, at:null };
-const BVP = []; let menuFijo = false;
+const BVP = []; let menuFijo = false, TALLER_XR = null;
 // clientes de la bóveda: los mismos de los libreros; Alpharma, Ferrer, Canacintra y el resto van a «Otros clientes»
 const BV_CLI = [['Adium','#FFA62B',['adium','asofarma']],['Carnot','#2F7DE1',['carnot','techsphere']],['Licon','#E5383B',['licon']],['Weser Pharma','#3A8FE8',['weser']],
   ['28 Women\u2019s Health','#8C5CF5',['28 women','twentyeight','28wh','women s health']],['Isuzu','#C8102E',['isuzu']],['Otros clientes','#8E9AA3',[]]].map(([name, c, keys]) => ({ name, c, keys }));
@@ -1549,7 +1549,30 @@ const CORK_TEX = (() => { const n = 512, c = document.createElement('canvas'); c
     const res = {}; st.items.forEach(it => { const k = it.f + ' · ' + it.m; res[k] = (res[k] || 0) + 1; });
     const csv = '\ufeff' + [head, ...rows, [], ['Resumen'], ['Pieza · material', 'Cantidad'], ...Object.entries(res)].map(l => l.map(x => `"${String(x).replace(/"/g, '""')}"`).join(',')).join('\r\n');
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type:'text/csv' })); a.download = 'taller-polar.csv'; a.click(); };
-  setInterval(() => { const on = level === 'taller' && !renderer.xr.isPresenting; document.getElementById('taller').style.display = on ? 'flex' : 'none'; if (!on) ghost.visible = false; }, 400);
+  // ---- en el Quest: mesa de herramientas flotante, gatillo pone la pieza, agarre elige una pieza ----
+  const lvT = L.taller, eyeT = lvT.pos.clone().lerp(lvT.tgt, .3), fT = lvT.tgt.clone().sub(lvT.pos).setY(0).normalize(), rT = new THREE.Vector3(-fT.z, 0, fT.x);
+  const PAL = new THREE.Group(); PAL.position.copy(eyeT).addScaledVector(fT, 1.1).addScaledVector(rT, -.75); PAL.position.y = T.y + 1.15; PAL.lookAt(eyeT.x, T.y + 1.6, eyeT.z); scene.add(PAL);
+  const back = new THREE.Mesh(new RoundedBoxGeometry(1.06, 1.12, .03, 2, .02), new THREE.MeshStandardMaterial({ color:0x081a24, roughness:.4, metalness:.3, transparent:true, opacity:.9 })); back.position.set(0, -.03, -.02); PAL.add(back);
+  const hdr = panel({ w:1.0, h:.1, px:900, color:'#FFA62B', kicker:'Taller · gatillo pone · agarre elige', alpha:0 }); hdr.position.set(0, .47, 0); PAL.add(hdr);
+  const tiles = { mat:{}, forma:{} }, TW = .32, TH = .1;
+  const tile = (txt, c, on, act, x, y) => { const p = new THREE.Mesh(new THREE.PlaneGeometry(TW, TH), new THREE.MeshBasicMaterial({ map:tileTex(txt, c, null, on), transparent:true, depthWrite:false }));
+    p.position.set(x, y, .001); p.userData = { act, t:txt, c }; clickables.push(p); PAL.add(p); return p; };
+  const mark = (key) => Object.entries(tiles[key]).forEach(([k, p]) => { p.material.map.dispose(); p.material.map = tileTex(p.userData.t, p.userData.c, null, k === st[key]); });
+  Object.keys(MAT).forEach((k, i) => { tiles.mat[k] = tile(k, MAT[k].c, k === st.mat, () => { st.mat = k; mark('mat'); }, (i % 3 - 1) * .34, .36 - Math.floor(i / 3) * .115); });
+  Object.keys(FORMA).forEach((k, i) => { tiles.forma[k] = tile(k, '#51C4CA', k === st.forma, () => { st.forma = k; mark('forma'); }, (i % 3 - 1) * .34, .1 - Math.floor(i / 3) * .115); });
+  [['Girar', () => act.rot()], ['Duplicar', () => act.dup()], ['Borrar', () => act.del()]].forEach(([t, f], i) => tile(t, '#FFA62B', false, f, (i - 1) * .34, -.3)); setTimeout(() => { mark('mat'); mark('forma'); }, 2500);
+  const info = panel({ w:1.0, h:.12, px:900, color:'#FFA62B', title:'', body:'', alpha:0, bodySize:40 }); info.position.set(0, -.44, 0); PAL.add(info);
+  const pinfo = () => redraw(info, { body:document.getElementById('tTot').textContent + (st.sel ? ' · elegida: ' + st.sel.f : '') });
+  const xray = st2 => { tmp.identity().extractRotation(st2.ctl.matrixWorld); ray.ray.origin.setFromMatrixPosition(st2.ctl.matrixWorld); ray.ray.direction.set(0, 0, -1).applyMatrix4(tmp); ray.far = 30;
+    const h = ray.intersectObjects([...meshes.values(), base], false)[0]; if (!h) return null;
+    const lp = G.worldToLocal(h.point.clone()), it = h.object.userData.it || null, n = h.face ? h.face.normal.clone().applyQuaternion(h.object.quaternion) : new THREE.Vector3(0, 1, 0);
+    if (Math.abs(lp.x) > 7 || Math.abs(lp.z) > 7) return null; return { lp, it, n }; };
+  TALLER_XR = {
+    hover(st2){ const h = xray(st2); if (!h){ ghost.visible = false; return; } const it = placeAt(h.lp, h.n, h.it), [w, hh, d] = dims(it); ghost.scale.set(w, hh, d); ghost.position.set(it.x, it.y, it.z); ghost.visible = true; },
+    place(st2){ const h = xray(st2); if (!h) return false; const it = placeAt(h.lp, h.n, h.it); st.items.push(it); const m = meshFor(it); G.add(m); meshes.set(it, m); select(it); save(); pinfo(); return true; },
+    select(st2){ const h = xray(st2); if (!h?.it) return false; select(h.it); pinfo(); return true; } };
+  setInterval(() => { const on = level === 'taller' && !renderer.xr.isPresenting; document.getElementById('taller').style.display = on ? 'flex' : 'none'; if (!on && !renderer.xr.isPresenting) ghost.visible = false;
+    const vr = level === 'taller' && renderer.xr.isPresenting; PAL.visible = vr; PAL.traverse(o => { if (o.userData.act) o.visible = vr; }); if (vr) pinfo(); if (!vr && renderer.xr.isPresenting) ghost.visible = false; }, 400);
   rebuild(); }
 // pizarrón
 const BW = arcLen(WALL.board), BH = WALL.y1 - WALL.y0, bcv = document.createElement('canvas'); bcv.width = 4096; bcv.height = Math.round(4096 * BH / BW);
@@ -1904,6 +1927,7 @@ for (let i=0;i<2;i++){
   });
   // agarre: tomar una tarjeta o libro, moverla y soltarla para que regrese sola a su lugar
   ctl.addEventListener('squeezestart', () => {
+    if (level === 'taller' && renderer.xr.isPresenting && TALLER_XR?.select(st)) return;
     const other = ctls.find(c => c !== st && c.grab);
     if (other){ const a = new THREE.Vector3(), b = new THREE.Vector3(); st.ctl.getWorldPosition(a); other.ctl.getWorldPosition(b);
       st.scaleOf = { o:other.grab, d0:a.distanceTo(b), s0:other.grab.scale.x, other }; return; }
@@ -1951,6 +1975,7 @@ function aim(st){
 function fire(st){
   if (performance.now() < st.cool) return; st.cool = performance.now() + 350;
   const h = aim(st); if (h && h.object.visible !== false && (h.object.parent !== wrist || wrist.visible)) return h.object.userData.act();
+  if (level === 'taller' && TALLER_XR?.place(st)) return;
   const f = ray.ray.direction.y < -0.3 ? ray.intersectObjects(FLOORS, false)[0] : null;
   if (f && f.distance > 0.8){ // teletransporte: apunta al piso y aprieta (o pellizca) para ir ahí
     const cam = camera, cp = new THREE.Vector3(); cam.getWorldPosition(cp);
@@ -1980,6 +2005,7 @@ function xrInput(dt){
     if (h?.object !== st.hover){ if (st.hover) st.hover.scale.setScalar(1); st.hover = h?.object || null; if (st.hover) st.hover.scale.setScalar(st.hover.parent === wrist ? 1.05 : 1.06); }
     if (st.scaleOf){ const a = new THREE.Vector3(), b = new THREE.Vector3(); st.ctl.getWorldPosition(a); st.scaleOf.other.ctl.getWorldPosition(b);
       const k = THREE.MathUtils.clamp(st.scaleOf.s0 * a.distanceTo(b) / Math.max(0.02, st.scaleOf.d0), 0.05, 8); st.scaleOf.o.scale.setScalar(k); }
+    if (level === 'taller' && st.side === 'right' && TALLER_XR) TALLER_XR.hover(st);
     const gp = st.gp; if (!gp) continue;
     const b = gp.buttons.map(x => x.pressed);
     if (b[0] && !st.prev[0]) fire(st);
