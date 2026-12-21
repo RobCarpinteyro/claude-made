@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="mpp-version" content="2026-12-18 texturas">
+<meta name="mpp-version" content="2026-12-21 eventos-controles">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Mind Polar Palace</title>
@@ -70,6 +70,7 @@ button:focus-visible{outline:2px solid #E8E038;outline-offset:2px}
 <button data-l="estudio" style="--c:#F9258D"><i></i><b>Estudio</b><small>Video, Polo y posts</small></button>
 <button data-l="cochera" style="--c:#2F7DE1"><i></i><b>Cochera</b><small>Entregables de Trineo</small></button>
 <button data-l="taller" style="--c:#FFA62B"><i></i><b>Taller</b><small>Construcción por bloques</small></button>
+<button data-l="eventos" style="--c:#3DBE6A"><i></i><b>Eventos 2027</b><small>Corcho de enero a julio</small></button>
 <button data-l="ficha" style="--c:#9fb8c0"><i></i><b>Ficha abierta</b><small>La última que abriste</small></button>
 </nav>
 <div class="sec">Ambiente</div>
@@ -91,6 +92,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { XRHandModelFactory } from 'three/addons/webxr/XRHandModelFactory.js';
+import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { FontLoader } from 'three/addons/loaders/FontLoader.js';
@@ -371,10 +373,11 @@ const L = {
   premios:{ pos:new THREE.Vector3(0,-7.9,39.5), tgt:new THREE.Vector3(0,-8.1,33), crumbs:['Mind Polar Palace','Sala de Premios'], hint:'Los Aspid que ha ganado Polar, año por año (toca un año para ver las obras), la vitrina de 28 Women\u2019s Health y el radar de premios con la estrategia.', up:'palace' },
   estudio:{ pos:new THREE.Vector3(-21.4,-7.4,21.4), tgt:new THREE.Vector3(-28.5,-7.0,28.5), crumbs:['Mind Polar Palace','Estudio de Polar'], hint:'Lo que hace Polar por su propia marca: el video de hibernación, las historias de Polo, posts y PR. Toca la pantalla para el video completo.', up:'palace' },
   cochera:{ pos:new THREE.Vector3(21.4,-7.2,21.4), tgt:new THREE.Vector3(28.2,-7.6,28.2), crumbs:['Mind Polar Palace','La Cochera'], hint:'El trineo lleva los entregables que mandaste con Trineo: quién los abrió, cuánto los leyó y si bajaron el PDF. Solo lectura. Toca uno para abrir su panel de Seguimiento.', up:'palace' },
+  eventos:{ pos:new THREE.Vector3(22.4,-7.0,-22.4), tgt:new THREE.Vector3(29.6,-8.1,-29.6), crumbs:['Mind Polar Palace','Eventos 2027'], hint:'El corcho de eventos 2027: de enero a julio, de izquierda a derecha. Toca una tarjeta para ver su detalle. El hilo rojo marca los eventos que chocan.', up:'palace' },
   taller:{ pos:new THREE.Vector3(-20,-4.6,-20), tgt:new THREE.Vector3(-26.5,-9.2,-26.5), crumbs:['Mind Polar Palace','El Taller'], hint:'Elige material y pieza en el panel de la izquierda y haz clic en el piso o sobre otra pieza para ponerla. Mayús + clic selecciona una pieza. R gira, D duplica, Supr borra. Medidas en metros.', up:'palace' },
   ficha:{ pos:new THREE.Vector3(-3,-10.6,-47.5), tgt:new THREE.Vector3(1.8,-16,-64), crumbs:['Mind Polar Palace','Seguimientos comerciales','Ficha'], hint:'Cada plano es un área. El haz une lo que tocó la ficha. Abajo, las demás fichas del mismo cliente.', up:'biblioteca' }
 };
-const FLOOR = { palace:-1.6, biblioteca:-9.5, boveda:-9.5, laboratorio:-9.5, premios:-9.5, estudio:-9.5, cochera:-9.5, taller:-9.5, ficha:-17.8 };
+const FLOOR = { palace:-1.6, biblioteca:-9.5, boveda:-9.5, laboratorio:-9.5, premios:-9.5, estudio:-9.5, cochera:-9.5, taller:-9.5, eventos:-9.5, ficha:-17.8 };
 const bobbers = [];
 
 // Nivel 1: el palacio
@@ -402,7 +405,8 @@ const VILLA = {
   premios:{ c:new THREE.Vector3(0, -9.5, 36), R:11 },
   estudio:{ c:new THREE.Vector3(-26, -9.5, 26), R:11 },
   cochera:{ c:new THREE.Vector3(26, -9.5, 26), R:11 },
-  taller:{ c:new THREE.Vector3(-26, -9.5, -26), R:11 }
+  taller:{ c:new THREE.Vector3(-26, -9.5, -26), R:11 },
+  eventos:{ c:new THREE.Vector3(26, -9.5, -26), R:11 }
 };
 const doorTo = (from, to) => Math.atan2(to.x - from.x, to.z - from.z);
 const FROST = (() => {
@@ -435,12 +439,12 @@ function igloo(c, R, doors, rings = 12, seg = 2){
 }
 {
   const V = VILLA;
-  igloo(V.palace.c, V.palace.R, [doorTo(V.palace.c, V.biblioteca.c), doorTo(V.palace.c, V.boveda.c), doorTo(V.palace.c, V.laboratorio.c), doorTo(V.palace.c, V.premios.c), doorTo(V.palace.c, V.estudio.c), doorTo(V.palace.c, V.cochera.c), doorTo(V.palace.c, V.taller.c)], 12, 2);
-  ['biblioteca','boveda','laboratorio','premios','estudio','cochera','taller'].forEach(k => igloo(V[k].c, V[k].R, [doorTo(V[k].c, V.palace.c)], 9, 1));
+  igloo(V.palace.c, V.palace.R, [doorTo(V.palace.c, V.biblioteca.c), doorTo(V.palace.c, V.boveda.c), doorTo(V.palace.c, V.laboratorio.c), doorTo(V.palace.c, V.premios.c), doorTo(V.palace.c, V.estudio.c), doorTo(V.palace.c, V.cochera.c), doorTo(V.palace.c, V.taller.c), doorTo(V.palace.c, V.eventos.c)], 12, 2);
+  ['biblioteca','boveda','laboratorio','premios','estudio','cochera','taller','eventos'].forEach(k => igloo(V[k].c, V[k].R, [doorTo(V[k].c, V.palace.c)], 9, 1));
   // caminos: escalones de hielo con luz guía, de la puerta del palacio a la de cada iglú
   const step = new THREE.MeshStandardMaterial({ color:0xa9d9e4, roughness:.25, metalness:.1, emissive:0x51C4CA, emissiveIntensity:.08, normalMap:NG });
-  const COL = { biblioteca:C.mag, boveda:C.yel, laboratorio:C.vio, premios:'#E5B53A', estudio:'#F9258D', cochera:'#2F7DE1', taller:'#FFA62B' };
-  ['biblioteca','boveda','laboratorio','premios','estudio','cochera','taller'].forEach(k => {
+  const COL = { biblioteca:C.mag, boveda:C.yel, laboratorio:C.vio, premios:'#E5B53A', estudio:'#F9258D', cochera:'#2F7DE1', taller:'#FFA62B', eventos:'#3DBE6A' };
+  ['biblioteca','boveda','laboratorio','premios','estudio','cochera','taller','eventos'].forEach(k => {
     const a = V.palace.c, b = V[k].c, d1 = doorTo(a, b), d2 = doorTo(b, a);
     const p0 = a.clone().add(new THREE.Vector3(Math.sin(d1), 0, Math.cos(d1)).multiplyScalar(V.palace.R + 4.2));
     const p2 = b.clone().add(new THREE.Vector3(Math.sin(d2), 0, Math.cos(d2)).multiplyScalar(V[k].R + 4.2));
@@ -456,10 +460,11 @@ function igloo(c, R, doors, rings = 12, seg = 2){
 floor(-9.5, 36, 9.5, 0xE5B53A, 0);
 floor(-9.5, 26, 9.5, 0xF9258D, -26);
 floor(-9.5, 26, 9.5, 0x2F7DE1, 26);
+floor(-9.5, -26, 9.5, 0x3DBE6A, 26);
 // salas nuevas (en diseño): la bóveda y el laboratorio
 const spinners = [];
 const POLO3D = { g:null, off:-Math.PI / 2, at:null };
-const BVP = [];
+const BVP = []; let menuFijo = false;
 // clientes de la bóveda: los mismos de los libreros; Alpharma, Ferrer, Canacintra y el resto van a «Otros clientes»
 const BV_CLI = [['Adium','#FFA62B',['adium','asofarma']],['Carnot','#2F7DE1',['carnot','techsphere']],['Licon','#E5383B',['licon']],['Weser Pharma','#3A8FE8',['weser']],
   ['28 Women\u2019s Health','#8C5CF5',['28 women','twentyeight','28wh','women s health']],['Isuzu','#C8102E',['isuzu']],['Otros clientes','#8E9AA3',[]]].map(([name, c, keys]) => ({ name, c, keys }));
@@ -550,14 +555,34 @@ let BV_DET = null;
   scene.add(chunk);
 }
 const ring = new THREE.Group(); scene.add(ring);
-FRENTES.forEach((f, i) => {
-  const a = i/FRENTES.length*Math.PI*2, r = 7.2;
-  const p = panel({ w:3.4, h:1.9, color:f.c, kicker:f.mod, title:f.name, alpha:.22, act:()=> f.go ? go(f.go) : toast(`${f.name}: se conecta en la siguiente fase`) });
-  p.position.set(Math.sin(a)*r, 0.8 + (i%2?0.5:-0.3), Math.cos(a)*r);
-  ring.add(p); bobbers.push({ m:p, bill:true, base:p.position.y, ph:i });
-  const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0.8,0), p.position.clone()]);
-  ring.add(new THREE.Line(g, new THREE.LineBasicMaterial({ color:f.c, transparent:true, opacity:.35 })));
+// tarjetas del palacio (Roberto, 21 dic): lo que necesita ver de primera mano en cada sala; al tocarla te lleva ahí. Sin montos.
+const SALAS_HOME = [['eventos', 'Eventos 2027', '#3DBE6A'], ['biblioteca', 'Biblioteca', C.mag], ['boveda', 'Bóveda', C.yel], ['cochera', 'Cochera · Trineo', '#2F7DE1'],
+  ['premios', 'Premios', '#E5B53A'], ['laboratorio', 'Laboratorio', C.vio], ['estudio', 'Estudio', '#F9258D'], ['taller', 'Taller', '#FFA62B']];
+const HOME_P = {};
+SALAS_HOME.forEach(([k, nm, c], i) => {
+  const a = i / SALAS_HOME.length * Math.PI * 2, r = 7.2;
+  const p = panel({ w:3.4, h:2.1, px:260, color:c, kicker:nm, title:'…', alpha:.22, bodySize:30, act:() => go(k) });
+  p.position.set(Math.sin(a) * r, 0.8 + (i % 2 ? 0.5 : -0.3), Math.cos(a) * r);
+  ring.add(p); bobbers.push({ m:p, bill:true, base:p.position.y, ph:i }); HOME_P[k] = p;
+  const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0.8, 0), p.position.clone()]);
+  ring.add(new THREE.Line(g, new THREE.LineBasicMaterial({ color:c, transparent:true, opacity:.35 })));
 });
+function faltan(d){ const h = new Date(Date.now() - 6 * 3600e3); h.setHours(0, 0, 0, 0); const n = Math.round((d - h) / 864e5); return n <= 0 ? 'hoy' : n === 1 ? 'mañana' : `faltan ${n} días`; }
+function pintaSalas(){ const set = (k, title, body) => { const p = HOME_P[k]; if (p) redraw(p, { title, body:[].concat(body), bodySize:30 }); };
+  try { const hoy = new Date(Date.now() - 6 * 3600e3); hoy.setHours(0, 0, 0, 0);
+    const prox = EVT.filter(e => e.m >= 0 && new Date(2027, e.m, e.d1 || e.d0) >= hoy).sort((a, b) => a.m - b.m || a.d0 - b.d0);
+    const ch = EVT.find(e => e.choca);
+    set('eventos', prox[0] ? prox[0].t : 'Sin eventos próximos', [prox[0] ? `${prox[0].cl} · ${prox[0].f} · ${faltan(new Date(2027, prox[0].m, prox[0].d0))}` : '', ...(prox[1] ? [`Luego: ${prox[1].t} (${prox[1].f})`] : []), ...(ch ? [`⚠ Choque: ${ch.t} y Stand Alone (${ch.f})`] : [])]); } catch (e) {}
+  set('biblioteca', 'Seguimientos de clientes', liveState === 'on' ? [`${(liveBooks || []).length} fichas vivas del Hub`, 'Un estante por cliente'] : ['Entra con tu cuenta para ver las fichas vivas', 'Un estante por cliente']);
+  if (BV.ingresos){ const pc = BV.ingresos.por_cobrar || [], hoyS = isoHoy(), v = pc.filter(x => x.esperado < hoyS).length;
+    set('boveda', v ? `⚠ ${v} cobro${v > 1 ? 's' : ''} vencido${v > 1 ? 's' : ''}` : 'Cobros al día', [`${pc.length} facturas por cobrar`, 'Una caja fuerte por cliente']); }
+  else set('boveda', 'Finanzas por cliente', ['Cerrada: entra con tu cuenta del Hub', 'Una caja fuerte por cliente']);
+  set('cochera', 'Entregables enviados', ['Quién abrió cada cotización y cuánto la leyó', 'Trineo, solo lectura']);
+  set('premios', 'Clio Health 2027', [`Primer cierre: 8 ene · ${faltan(new Date(2027, 0, 8))}`, 'Cannes Lions abre el 14 ene']);
+  set('laboratorio', 'Ideas y proyectos', ['Pizarrón, corcho de notas e inspiración', 'Polo te escucha ahí']);
+  set('estudio', 'Lo que no viste', ['Video de hibernación, historias de Polo y posts']);
+  set('taller', 'Construcción por bloques', ['Piezas en metros; exporta la lista para cotizar']); }
+setTimeout(pintaSalas, 500); setInterval(pintaSalas, 60000);
 
 // Nivel 2: biblioteca holográfica (cada cliente es un estante; cada ficha, un libro)
 floor(-9.5, -32, 12, 0xEC0F8F);
@@ -980,7 +1005,7 @@ async function hubLogin(silent){
     fs.onSnapshot(fs.collection(db, 'hub_seguimiento'), qs => {
       qs.forEach(d => { if (d.id === 'espejo') { try { espejoCorreos = (JSON.parse(d.data().json || '{}').correos) || []; } catch { espejoCorreos = []; } } });
       const out = []; qs.forEach(d => { const v = d.data(); if (d.id.startsWith('rel_') && v.tipo === 'relacion') out.push(fromRel(d.id, v)); else if (d.id.startsWith('pry_') && v.tipo === 'proyecto') out.push(fromPry(d.id, v)); });
-      liveBooks = out; liveState = 'on'; bovedaLive(); trineoLive(); buildLibrary(); buildPins(); const nd = qs.size; btn.textContent = `En vivo · ${out.length} fichas de ${nd} documentos · ${a.currentUser?.email || ''}`; btn.disabled = true;
+      liveBooks = out; liveState = 'on'; bovedaLive(); trineoLive(); setTimeout(pintaSalas, 4000); buildLibrary(); buildPins(); const nd = qs.size; btn.textContent = `En vivo · ${out.length} fichas de ${nd} documentos · ${a.currentUser?.email || ''}`; btn.disabled = true;
     }, err => { btn.disabled = false; btn.textContent = 'Sin acceso al Hub (' + (a.currentUser?.email || '') + ' · ' + err.code + ')'; console.error('hub_seguimiento', err); });
   } catch (e) {
     btn.textContent = 'No entró: ' + (e.code || e.message); console.error('login', e);
@@ -1014,7 +1039,7 @@ function bvSaldo(){
   return { hoy: sal.saldo_final + des.reduce((t, m) => t + (+m.ab || 0), 0) - des.reduce((t, m) => t + (+m.ca || 0), 0), hasta: sal.hasta, ult: des.map(m => m.d).sort().pop() || sal.hasta };
 }
 function pintaBoveda(){
-  if (!BVP.length) return; pintaClientes(); if (BV.estado && BV.on) bovedaMeses();
+  if (!BVP.length) return; pintaClientes(); pintaSalas(); if (BV.estado && BV.on) bovedaMeses();
   const k = BV.kpi, pc = (BV.ingresos?.por_cobrar || []).slice().sort((a, b) => String(a.esperado).localeCompare(String(b.esperado))), hoy = isoHoy();
   const cargando = { title:'Abriendo…', body: BV.err ? 'Sin acceso a ' + BV.err : 'Leyendo el Hub.', kpi:null };
   // 0 · banco y flujo
@@ -1224,7 +1249,7 @@ function ui(){
   document.querySelectorAll('#nav button').forEach(b => b.toggleAttribute('aria-current', b.dataset.l === level)); hintEl.textContent = lv.hint;
 }
 function go(to, dur=2600){
-  level = to; ui(); sunFollow(); const lv = L[to];
+  level = to; ui(); sunFollow(); if (menuFijo){ menuFijo = false; wrist.visible = false; } const lv = L[to];
   if (renderer.xr.isPresenting){
     // en el visor: te paramos sobre el piso de cada nivel, a tu altura real
     const fy = FLOOR[to] ?? (lv.pos.y - 1.6), p = lv.pos.clone().lerp(lv.tgt, to === 'palace' ? 0.35 : 0.3);
@@ -1392,6 +1417,84 @@ async function trineoLive(force){
 }
 // ---------- El Taller: construcción por bloques con medidas reales (fase 1, en la computadora) ----------
 // Estilo propio de Polar: materiales de producción de eventos (hielo, madera, metal, tela, acrílico, LED), piezas a escala real.
+// ---------- Eventos 2027: el corcho de eventos (Roberto, 21 dic). Sin montos ni nombres de personas del cliente ----------
+const EVENTOS_URL = 'https://claude.ai/artifact/APqiKruHdqoAPQfZP8bjyS';
+const EVT = [
+  { t:'Entrega de la licitación Summits', cl:'Weser Pharma', c:'#3A8FE8', m:0, d0:11, d1:11, f:'11 ene', sede:'Hito', est:'Confirmado' },
+  { t:'Regresa Laura Zamora', cl:'Adium', c:'#FFA62B', m:0, d0:11, d1:11, f:'11 ene', sede:'Hito', est:'Confirmado' },
+  { t:'Lanzamiento Bifenot D', cl:'Carnot', c:'#2F7DE1', m:1, d0:8, d1:14, f:'Febrero, de la 2a semana en adelante', sede:'InSpace Del Valle, CDMX', est:'Por confirmar: falta la agenda de Carnot' },
+  { t:'Top Gyn', cl:'Adium', c:'#FFA62B', m:4, d0:28, d1:30, f:'28 al 30 may', sede:'Quinta Avelinas (Cuernavaca) o Marriott Mesón del Ángel (Puebla)', est:'Confirmado · sede por elegir' },
+  { t:'Summit Dolor', cl:'Weser Pharma', c:'#3A8FE8', m:5, d0:3, d1:6, f:'3 al 6 jun', sede:'Nacional o Cartagena / Costa Rica', est:'Licitación', choca:'stand' },
+  { t:'Stand Alone (todas las marcas)', cl:'Adium', c:'#FFA62B', m:5, d0:4, d1:6, f:'4 al 6 jun', sede:'Cozumel o Vallarta', est:'Confirmado', id:'stand' },
+  { t:'Summit Respi-Antibióticos', cl:'Weser Pharma', c:'#3A8FE8', m:5, d0:17, d1:20, f:'17 al 20 jun', sede:'Nacional o Cartagena / Costa Rica', est:'Licitación' },
+  { t:'Summit Gastro', cl:'Weser Pharma', c:'#3A8FE8', m:6, d0:1, d1:4, f:'1 al 4 jul (podría adelantarse)', sede:'Nacional o Cartagena / Costa Rica', est:'Licitación' },
+  { t:'Vital D 2.0', cl:'Adium', c:'#FFA62B', m:-1, f:'Sin fecha', sede:'Por definir', est:'Sin fecha' },
+  { t:'Geslutin', cl:'Adium', c:'#FFA62B', m:-1, f:'Sin fecha', sede:'Por definir', est:'Sin fecha' } ];
+function evCardTex(e, on){ const W = 640, H = 420, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d');
+  // tarjeta de papel con cinta del color del cliente
+  x.fillStyle = on ? '#fffbe6' : '#f4efe2'; x.beginPath(); x.roundRect(6, 10, W - 12, H - 16, 14); x.fill();
+  for (let i = 0; i < 1400; i++){ x.fillStyle = `rgba(120,100,70,${Math.random() * .05})`; x.fillRect(Math.random() * W, Math.random() * H, 2, 2); }
+  x.fillStyle = e.c; x.fillRect(6, 10, W - 12, 18);
+  const choca = e.choca || EVT.some(o => o.choca === e.id && e.id);
+  x.fillStyle = '#5b6770'; x.font = '800 28px Manrope'; x.fillText(e.cl.toUpperCase(), 34, 70);
+  x.fillStyle = '#10232c'; let fs = 52; x.font = `800 ${fs}px Manrope`; const lines = wrap(x, e.t, W - 68); if (lines.length > 2){ fs = 42; x.font = `800 ${fs}px Manrope`; }
+  let y = 82; for (const l of wrap(x, e.t, W - 68).slice(0, 2)){ y += fs + 6; x.fillText(l, 34, y); }
+  x.font = '700 30px Manrope'; x.fillStyle = '#10232c'; y += 46; x.fillText('📅 ' + e.f, 34, y);
+  x.font = '600 26px Manrope'; x.fillStyle = '#3f4d55'; for (const l of wrap(x, '📍 ' + e.sede, W - 68).slice(0, 2)){ y += 36; x.fillText(l, 34, y); }
+  const chip = choca ? '⚠ Choca de fechas' : e.est.split(':')[0], cc = choca ? '#E5383B' : /Confirmado/.test(e.est) ? '#3DBE6A' : /Licitaci/.test(e.est) ? '#3A8FE8' : '#E5B53A';
+  x.font = '800 26px Manrope'; const tw = x.measureText(chip).width; x.fillStyle = cc; x.beginPath(); x.roundRect(34, H - 70, tw + 32, 44, 22); x.fill(); x.fillStyle = '#fff'; x.fillText(chip, 50, H - 39);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
+const CORK_TEX = (() => { const n = 512, c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d'); x.fillStyle = '#a67a4a'; x.fillRect(0, 0, n, n);
+  for (let i = 0; i < 9000; i++){ const v = Math.random(); x.fillStyle = v < .5 ? `rgba(70,42,18,${.15 + Math.random() * .3})` : `rgba(220,180,130,${.1 + Math.random() * .25})`; x.beginPath(); x.arc(Math.random() * n, Math.random() * n, .6 + Math.random() * 2.2, 0, 6.3); x.fill(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(10, 2); return t; })();
+{ const c = VILLA.eventos.c, back = doorTo(c, VILLA.palace.c) + Math.PI, R = 9.35, HALF = 1.35, Y0 = 0.45, Y1 = 4.95, col = '#3DBE6A';
+  const G = new THREE.Group(); scene.add(G);
+  const at = (ang, y, r = R) => new THREE.Vector3(c.x + Math.sin(ang) * r, c.y + y, c.z + Math.cos(ang) * r);
+  const face = (o, ang, y) => { o.position.copy(at(ang, y, o.userData.r || R)); o.lookAt(c.x, c.y + y, c.z); };
+  // corcho curvo con marco de madera
+  const cork = new THREE.Mesh(new THREE.CylinderGeometry(R + .05, R + .05, Y1 - Y0, 96, 1, true, back - HALF, HALF * 2), new THREE.MeshStandardMaterial({ map:CORK_TEX, roughness:.95, side:THREE.BackSide, normalMap:NG, normalScale:new THREE.Vector2(1.2, 1.2) }));
+  cork.position.set(c.x, c.y + (Y0 + Y1) / 2, c.z); cork.receiveShadow = true; G.add(cork);
+  const wood = new THREE.MeshStandardMaterial({ color:0x6b4426, roughness:.6, roughnessMap:SMUDGE, normalMap:NB, normalScale:new THREE.Vector2(.4, .4) });
+  const arc = (a0, a1, y, r, rad, mat) => { const pts = []; for (let i = 0; i <= 48; i++) pts.push(at(a0 + (a1 - a0) * i / 48, y, r)); const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 96, rad, 8), mat); G.add(m); return m; };
+  [Y0, Y1].forEach(y => arc(back - HALF, back + HALF, y, R - .02, .07, wood));
+  [back - HALF, back + HALF].forEach(a => { const p = new THREE.Mesh(new THREE.BoxGeometry(.16, Y1 - Y0 + .14, .16), wood); p.position.copy(at(a, (Y0 + Y1) / 2, R - .02)); G.add(p); });
+  // línea de tiempo: enero a julio, de izquierda a derecha
+  const MES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio'], N = MES.length, SPAN = HALF * 2 - .5, A0 = back + HALF - .12;
+  const angOf = (m, d) => A0 - ((m + (d - 1) / 30.5) / N) * SPAN;
+  MES.forEach((nm, i) => { const a = angOf(i, 16), p = panel({ w:1.5, h:.42, px:400, color:col, title:nm, alpha:.55 }); p.userData.r = R - .05; face(p, a, Y1 - .28); G.add(p);
+    if (i){ const ln = new THREE.Mesh(new THREE.BoxGeometry(.015, Y1 - Y0 - .7, .01), new THREE.MeshBasicMaterial({ color:0x3b2412, transparent:true, opacity:.5 })); ln.position.copy(at(angOf(i, 1), (Y0 + Y1) / 2 - .3, R - .02)); ln.lookAt(c.x, ln.position.y, c.z); G.add(ln); } });
+  arc(A0, A0 - SPAN, Y1 - .58, R - .04, .012, new THREE.MeshBasicMaterial({ color:0x2a1608 }));
+  // tarjetas con chincheta
+  const pinG = new THREE.SphereGeometry(.055, 16, 12), needle = new THREE.CylinderGeometry(.008, .008, .08, 6), slot = {}, pins = {}, cards = [];
+  const sinFecha = []; EVT.forEach(e => { if (e.m < 0){ sinFecha.push(e); return; }
+    const k = e.m, row = (slot[k] = (slot[k] || 0) + 1) - 1, a = angOf(e.m, Math.max(1, Math.min(28, e.d0))) - row * .05, y = Y1 - 1.4 - row * 1.15;
+    const card = new THREE.Mesh(new THREE.PlaneGeometry(1.55, 1.02), new THREE.MeshStandardMaterial({ map:evCardTex(e), roughness:.85 })); card.userData.r = R - .06; face(card, a, y); card.rotation.z += (Math.random() - .5) * .06; card.castShadow = true; G.add(card); cards.push([card, e]);
+    const pin = new THREE.Mesh(pinG, new THREE.MeshStandardMaterial({ color:e.c, roughness:.25, metalness:.2 })); pin.position.copy(at(a, y + .44, R - .13)); G.add(pin); pins[e.id || e.t] = pin;
+    const nd = new THREE.Mesh(needle, metal('#cfd8dc', .02)); nd.position.copy(at(a, y + .44, R - .09)); nd.lookAt(c.x, nd.position.y, c.z); nd.rotateX(Math.PI / 2); G.add(nd);
+    card.userData.act = () => { toast(`${e.t} · ${e.cl} · ${e.f} · ${e.sede} · ${e.est}`); evDet(e); }; clickables.push(card); });
+  // sin fecha: columna a la derecha del corcho
+  { const a = back - HALF + .22, hd = panel({ w:1.3, h:.42, px:400, color:'#9fb8c0', title:'Sin fecha', alpha:.55 }); hd.userData.r = R - .05; face(hd, a, Y1 - .28); G.add(hd);
+    sinFecha.forEach((e, i) => { const card = new THREE.Mesh(new THREE.PlaneGeometry(1.55, 1.02), new THREE.MeshStandardMaterial({ map:evCardTex(e), roughness:.85 })); card.userData.r = R - .06; face(card, a, Y1 - 1.4 - i * 1.15); G.add(card); cards.push([card, e]);
+      const pin = new THREE.Mesh(pinG, new THREE.MeshStandardMaterial({ color:e.c, roughness:.25 })); pin.position.copy(at(a, Y1 - .96 - i * 1.15, R - .13)); G.add(pin);
+      card.userData.act = () => { toast(`${e.t} · ${e.cl} · sin fecha todavía`); evDet(e); }; clickables.push(card); }); }
+  // hilo rojo entre los eventos que chocan
+  EVT.filter(e => e.choca && pins[e.choca] && pins[e.t]).forEach(e => { const p1 = pins[e.t].position, p2 = pins[e.choca].position, mid = p1.clone().lerp(p2, .5); mid.y -= .25; mid.lerp(new THREE.Vector3(c.x, mid.y, c.z), .01);
+    G.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([p1, mid, p2]), 24, .01, 6), new THREE.MeshStandardMaterial({ color:0xE5383B, emissive:0xE5383B, emissiveIntensity:.5 }))); });
+  // al centro: lo que sigue, con días que faltan, y el detalle de la tarjeta que toques
+  const lv = L.eventos, eye = lv.pos.clone().lerp(lv.tgt, .3), fwd = lv.tgt.clone().sub(lv.pos).setY(0).normalize();
+  const dias = e => { const d = new Date(2027, e.m, e.d0), h = new Date(Date.now() - 6 * 3600e3); h.setHours(0, 0, 0, 0); return Math.round((d - h) / 864e5); };
+  const sig = panel({ w:2.6, h:2.4, px:300, color:col, kicker:'Eventos 2027', title:'Lo que sigue', alpha:.25, bodySize:26,
+    body:EVT.filter(e => e.m >= 0).slice().sort((a, b) => a.m - b.m || a.d0 - b.d0).slice(0, 6).flatMap(e => [{ head:`${e.f} · faltan ${Math.max(0, dias(e))} días`, c:e.c }, e.t]) });
+
+  const sideA = Math.atan2(fwd.x, fwd.z) + 1.2; sig.position.set(eye.x + Math.sin(sideA) * 3.0, c.y + 2.0, eye.z + Math.cos(sideA) * 3.0); sig.lookAt(eye.x, c.y + 2, eye.z); scene.add(sig); bobbers.push({ m:sig, base:c.y + 2.0, ph:.4 });
+  const det = panel({ w:2.4, h:2.0, px:300, color:col, kicker:'Toca una tarjeta', title:'Detalle', body:'Cada tarjeta trae cliente, fechas, sede y estado.', alpha:.25, bodySize:26 });
+  const sideB = Math.atan2(fwd.x, fwd.z) - 1.2; det.position.set(eye.x + Math.sin(sideB) * 3.0, c.y + 2.0, eye.z + Math.cos(sideB) * 3.0); det.lookAt(eye.x, c.y + 2, eye.z); scene.add(det); bobbers.push({ m:det, base:c.y + 2.0, ph:1.4 });
+  var evDet = e => redraw(det, { color:e.c, kicker:e.cl, title:e.t, body:[{ head:e.f, c:e.c }, e.sede, e.est, ...(e.choca || EVT.some(o => o.choca === e.id && e.id) ? [{ head:'⚠ Choca con otro evento el mismo fin de semana', c:'#E5383B' }] : [])] });
+  const ab = panel({ w:2.2, h:.5, px:500, color:col, kicker:'Abrir', title:'El corcho completo', alpha:.5, act:() => window.open(EVENTOS_URL, '_blank', 'noopener') });
+  ab.position.set(eye.x + fwd.x * 2.0, c.y + .55, eye.z + fwd.z * 2.0); ab.rotation.x = -.3; ab.lookAt(eye.x, c.y + 1.5, eye.z); scene.add(ab);
+  const tt = panel({ w:5.4, h:1.4, color:col, kicker:'Calendario de producción', title:'Eventos 2027', alpha:.18 }); tt.position.set(c.x, c.y + 6.4, c.z); tt.lookAt(VILLA.palace.c.x, c.y + 6.4, VILLA.palace.c.z); scene.add(tt);
+  const lamp = new THREE.SpotLight(0xfff0d8, 40, 18, .9, .5, 1.2); lamp.position.set(c.x, c.y + 8, c.z); lamp.target.position.copy(at(back, 2.4)); scene.add(lamp, lamp.target);
+}
 { const T = VILLA.taller.c, MAT = {
     'Hielo':   { c:'#bfe9f0', m:() => new THREE.MeshPhysicalMaterial({ color:0xbfe9f0, roughness:.08, transmission:.6, thickness:.4, transparent:true, opacity:.75 }) },
     'Madera':  { c:'#b07a48', m:() => new THREE.MeshStandardMaterial({ color:0xb07a48, roughness:.7 }) },
@@ -1621,7 +1724,14 @@ function showLabNotes(bk){ const ns = labNotes().filter(n => n.book === bk.id); 
 // ---------- Meta Quest (WebXR) ----------
 document.body.appendChild(VRButton.createButton(renderer, { optionalFeatures:['local-floor','bounded-floor','hand-tracking','layers'] }));
 const handFactory = new XRHandModelFactory();
-const hands = []; for (let i=0;i<2;i++){ const hand = renderer.xr.getHand(i); rig.add(hand); hands.push(hand); }
+// Roberto (21 dic): en lugar de las patas de Polo, los controles reales del Quest y tus manos; al acercar un control a la cara, te dice qué hace cada botón
+const ctlFactory = new XRControllerModelFactory();
+const hands = []; for (let i=0;i<2;i++){ const hand = renderer.xr.getHand(i); rig.add(hand); hand.add(handFactory.createHandModel(hand, 'mesh')); hands.push(hand); }
+const AYUDA = { left:[['Gatillo', 'Tocar y elegir'], ['Agarre (lado)', 'Tomar una ficha'], ['X', 'Abrir o cerrar el menú'], ['Y', 'Regresar'], ['Palanca', 'Caminar']],
+  right:[['Gatillo', 'Tocar y elegir'], ['Agarre (lado)', 'Tomar una ficha'], ['A', 'Abrir o cerrar el menú'], ['B', 'Regresar'], ['Palanca', 'Girar 30°']] };
+function ayudaPanel(side){ const p = panel({ w:.2, h:.27, px:1800, color:C.teal, kicker:side === 'left' ? 'Control izquierdo' : 'Control derecho',
+  body:AYUDA[side].flatMap(([b, t]) => [{ head:b, c:C.yel }, t]), bodySize:22, alpha:.6 }); p.visible = false; p.renderOrder = 20; p.material.depthTest = false; scene.add(p); return p; }
+const AYP = { left:ayudaPanel('left'), right:ayudaPanel('right') };
 // ---------- Polo: patas de oso polar en primera persona (pelo blanco, saco de lino, botón magenta, tatuaje en el brazo derecho) ----------
 const FUR = new THREE.MeshStandardMaterial({ color:0xe6e2d8, roughness:.95, metalness:0, normalMap:NG, normalScale:new THREE.Vector2(1.2,1.2) });
 const PAD = new THREE.MeshStandardMaterial({ color:0x2b2b31, roughness:.6 });
@@ -1718,17 +1828,15 @@ const JT = ['index-finger-tip','middle-finger-tip','ring-finger-tip','pinky-fing
 function updatePolo(){
   const xr = renderer.xr.isPresenting;
   ctls.forEach((st, i) => {
-    if (!st.side) return; const sd = st.side === 'right' ? 1 : 0, paw = paws[sd], jp = jpaws[sd];
-    const hand = hands[i], wj = hand?.joints?.['wrist'];
-    if (st.hand && wj && wj.visible !== false){ poseJointPaw(jp, hand); jp.g.visible = xr; paw.visible = false; return; }
-    jp.g.visible = false; st.grip.getWorldPosition(paw.position); st.grip.getWorldQuaternion(paw.quaternion); paw.visible = xr && !!st.gp;
-    // dedos con controles: el índice sigue el gatillo, los otros tres el agarre, el pulgar baja si tocas botones o la palanca
-    const B = st.gp?.buttons || [], trig = B[0]?.value || 0, sq = B[1]?.value || (st.grab ? 1 : 0), thb = [3, 4, 5].some(k => B[k]?.touched || B[k]?.pressed) ? 1 : 0;
-    const want = [trig, sq, sq, sq, thb], U = paw.userData;
-    U.fingers.forEach((segs, f) => { U.cur[f] += (want[f] - U.cur[f]) * .35; const c = U.cur[f]; segs[0].rotation.x = -c * 1.2 - .12; segs[1].rotation.x = -c * 1.3 - .1; segs[2].rotation.x = -c * .9 - .08; });
-    U.cur[4] += (want[4] - U.cur[4]) * .35; U.thumb[0].rotation.x = -U.cur[4] * .6; U.thumb[1].rotation.x = -U.cur[4] * .8 - .1;
+    if (!st.side) return; paws.forEach(p => p.visible = false); jpaws.forEach(p => p.g.visible = false);
+    const ay = AYP[st.side === 'left' ? 'left' : 'right']; if (!ay) return;
+    if (!xr || st.hand || !st.gp){ ay.visible = false; return; }
+    const cam = renderer.xr.getCamera(), cp = new THREE.Vector3(), gp = new THREE.Vector3(); cam.getWorldPosition(cp); st.grip.getWorldPosition(gp);
+    const d = cp.distanceTo(gp); ay.visible = ay.visible ? d < .42 : d < .34;
+    if (ay.visible){ const side = new THREE.Vector3(st.side === 'left' ? -1 : 1, 0, 0).applyQuaternion(cam.getWorldQuaternion(new THREE.Quaternion()));
+      ay.position.copy(gp).addScaledVector(side, .13).add(new THREE.Vector3(0, .07, 0)); ay.lookAt(cp); }
   });
-  feet.visible = xr;
+  feet.visible = false;
   if (xr){ const cam = renderer.xr.getCamera(), p = new THREE.Vector3(), q = new THREE.Quaternion(); cam.getWorldPosition(p); cam.getWorldQuaternion(q);
     rig.worldToLocal(p); feet.position.set(p.x, 0, p.z);
     const e = new THREE.Euler().setFromQuaternion(q.premultiply(rig.getWorldQuaternion(new THREE.Quaternion()).invert()), 'YXZ'); feet.rotation.set(0, e.y, 0); }
@@ -1737,6 +1845,10 @@ function updatePolo(){
 function turnHead(a){ const cam = renderer.xr.getCamera(), cp = new THREE.Vector3(); cam.getWorldPosition(cp);
   rig.position.sub(cp).applyAxisAngle(new THREE.Vector3(0,1,0), a).add(cp); rig.rotateY(a); }
 const floating = []; let wristSt = null;
+// A o X: abre el menú frente a ti (se queda ahí hasta que lo cierres o cambies de sala)
+function menuFrente(){ if (!wrist.parent) scene.add(wrist); menuFijo = !menuFijo; if (!menuFijo){ wrist.visible = false; return; }
+  const cam = renderer.xr.getCamera(), cp = new THREE.Vector3(), q = new THREE.Quaternion(); cam.getWorldPosition(cp); cam.getWorldQuaternion(q);
+  const f = new THREE.Vector3(0, 0, -1).applyQuaternion(q); f.y = 0; f.normalize(); wrist.position.copy(cp).addScaledVector(f, .5); wrist.position.y -= .12; wrist.lookAt(cp); wrist.visible = true; wristSala(); }
 const tmp = new THREE.Matrix4();
 const ctls = [];
 // menú de muñeca: aparece en el control izquierdo cuando lo volteas a ver
@@ -1752,17 +1864,17 @@ function tileTex(t, c, sub, on){ const cv = document.createElement('canvas'); cv
 function wtile(t, c, sub, act, x, y, w = .125){ const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w * 160 / 512), new THREE.MeshBasicMaterial({ map:tileTex(t, c, sub), transparent:true, depthWrite:false }));
   m.position.set(x, y, .002); m.userData = { act, t, c, sub }; clickables.push(m); wrist.add(m); return m; }
 const WT = {};
-{ const plate = new THREE.Mesh(new RoundedBoxGeometry(.285, .36, .008, 2, .012), new THREE.MeshStandardMaterial({ color:0x061822, roughness:.35, metalness:.4, transparent:true, opacity:.88, emissive:0x0a2a36, emissiveIntensity:.4 }));
-  plate.position.set(0, .0, -.006); wrist.add(plate);
+{ const plate = new THREE.Mesh(new RoundedBoxGeometry(.285, .44, .008, 2, .012), new THREE.MeshStandardMaterial({ color:0x061822, roughness:.35, metalness:.4, transparent:true, opacity:.88, emissive:0x0a2a36, emissiveIntensity:.4 }));
+  plate.position.set(0, -.035, -.006); wrist.add(plate);
   const hd = panel({ w:.26, h:.038, px:2000, color:C.teal, kicker:'Mind Polar Palace', alpha:.0 }); hd.position.set(0, .158, 0); wrist.add(hd);
   const S = [['Palacio', C.teal, 'Hub de Dirección', 'palace'], ['Biblioteca', C.mag, 'Seguimientos', 'biblioteca'], ['Bóveda', C.yel, 'Finanzas', 'boveda'], ['Laboratorio', C.vio, 'Creatividad', 'laboratorio'],
-    ['Premios', '#E5B53A', 'Aspid y 28WH', 'premios'], ['Estudio', '#F9258D', 'Video y posts', 'estudio'], ['Cochera', '#2F7DE1', 'Trineo', 'cochera'], ['Taller', '#FFA62B', 'Bloques', 'taller']];
+    ['Premios', '#E5B53A', 'Aspid y 28WH', 'premios'], ['Estudio', '#F9258D', 'Video y posts', 'estudio'], ['Cochera', '#2F7DE1', 'Trineo', 'cochera'], ['Taller', '#FFA62B', 'Bloques', 'taller'], ['Eventos 2027', '#3DBE6A', 'Corcho', 'eventos']];
   S.forEach(([t, c, sub, k], i) => { WT[k] = wtile(t, c, sub, () => go(k), (i % 2 ? .068 : -.068), .118 - Math.floor(i / 2) * .044); });
   const A = [['Cambiar luz', '#E8E038', () => LUCES[luzSel].n, () => { const ks = Object.keys(LUCES), k = ks[(ks.indexOf(luzSel) + 1) % ks.length]; aplicarLuz(k); }],
     ['Sombras', '#E8E038', () => sombras ? 'Encendidas' : 'Apagadas', () => aplicarSombras(!sombras)],
     ['Girar ←', '#9fb8c0', null, () => turnHead(Math.PI/6)], ['Girar →', '#9fb8c0', null, () => turnHead(-Math.PI/6)],
     ['Guardar fichas', '#E8E038', null, () => storeAll()], ['Regresar', '#9fb8c0', null, () => goUp()]];
-  A.forEach(([t, c, sub, act], i) => { const m = wtile(t, c, sub ? sub() : null, () => { act(); if (sub){ m.material.map.dispose(); m.material.map = tileTex(t, c, sub()); } }, (i % 2 ? .068 : -.068), -.068 - Math.floor(i / 2) * .044); }); }
+  A.forEach(([t, c, sub, act], i) => { const m = wtile(t, c, sub ? sub() : null, () => { act(); if (sub){ m.material.map.dispose(); m.material.map = tileTex(t, c, sub()); } }, (i % 2 ? .068 : -.068), -.112 - Math.floor(i / 2) * .044); }); }
 document.fonts?.ready.then(() => setTimeout(() => wrist.children.forEach(m => { if (m.userData?.t){ m.material.map.dispose(); m.material.map = tileTex(m.userData.t, m.userData.c, m.userData.sub, m.userData.on); } }), 300));
 function wristSala(){ Object.entries(WT).forEach(([k, m]) => { const on = k === level; if (m.userData.on === on) return; m.userData.on = on; m.material.map.dispose(); m.material.map = tileTex(m.userData.t, m.userData.c, m.userData.sub, on); }); }
 
@@ -1771,7 +1883,7 @@ for (let i=0;i<2;i++){
   const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0), new THREE.Vector3(0,0,-1)]), new THREE.LineBasicMaterial({ color:0x51C4CA, transparent:true, opacity:.6 }));
   line.scale.z = 12; ctl.add(line);
   const dot = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 12), new THREE.MeshBasicMaterial({ color:0xE8E038, depthTest:false })); dot.renderOrder = 10; dot.visible = false; scene.add(dot);
-  const grip = renderer.xr.getControllerGrip(i); rig.add(grip);
+  const grip = renderer.xr.getControllerGrip(i); rig.add(grip); grip.add(ctlFactory.createControllerModel(grip));
   const st = { ctl, grip, line, dot, gp:null, hover:null, prev:[], cool:0, vel:new THREE.Vector3(), last:null };
   ctl.addEventListener('connected', e => { st.gp = e.data.gamepad || null; st.hand = !!e.data.hand; st.side = e.data.handedness; if (st.side === 'left') { scene.add(wrist); wristSt = st; line.visible = false; } });
   ctl.addEventListener('disconnected', () => { st.gp = null; });
@@ -1845,10 +1957,10 @@ function fire(st){
 function storeAll(){ floating.splice(0).forEach(o => { const hm = o.userData.home; hm.parent.attach(o); returning.push({ o, home:hm, p0:o.position.clone(), q0:o.quaternion.clone(), s0:o.scale.clone(), t:0 }); }); }
 let turnLock = false;
 function xrInput(dt){
-  if (wristSt){ const cam = renderer.xr.getCamera(), cp = new THREE.Vector3(), ap = new THREE.Vector3(), fw = new THREE.Vector3(0,0,-1); cam.getWorldPosition(cp); fw.applyQuaternion(cam.getWorldQuaternion(new THREE.Quaternion()));
+  if (menuFijo){ wristSala(); } else if (wristSt){ const cam = renderer.xr.getCamera(), cp = new THREE.Vector3(), ap = new THREE.Vector3(), fw = new THREE.Vector3(0,0,-1); cam.getWorldPosition(cp); fw.applyQuaternion(cam.getWorldQuaternion(new THREE.Quaternion()));
     const i = ctls.indexOf(wristSt), wj = hands[i]?.joints?.['wrist'];
     if (wristSt.hand && wj && wj.visible !== false) wj.getWorldPosition(ap); else wristSt.grip.getWorldPosition(ap);
-    const up = new THREE.Vector3(0, .24, 0), toCam = cp.clone().sub(ap); const d = toCam.length(); toCam.normalize();
+    const up = new THREE.Vector3(0, .28, 0), toCam = cp.clone().sub(ap); const d = toCam.length(); toCam.normalize();
     wrist.position.copy(ap).add(up).addScaledVector(toCam, .05); wrist.lookAt(cp);
     const look = ap.clone().sub(cp).normalize().dot(fw);
     if (wrist.visible) wristSala(); wrist.visible = (wrist.visible ? look > .72 : look > .82) && d < .8 && !(ap.x === 0 && ap.y === 0 && ap.z === 0); }
@@ -1869,6 +1981,7 @@ function xrInput(dt){
     const gp = st.gp; if (!gp) continue;
     const b = gp.buttons.map(x => x.pressed);
     if (b[0] && !st.prev[0]) fire(st);
+    if (b[4] && !st.prev[4]) menuFrente();
     // B / Y o el agarre lateral: regresar un nivel
     if (b[5] && !st.prev[5]) { if (L[level].up && performance.now() > st.cool) { st.cool = performance.now() + 350; go(L[level].up); } }
     st.prev = b;
