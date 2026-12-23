@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
-import { createTaller } from './taller.js?v=1798065186';
+import { createTaller } from './taller.js?v=1798065312';
 
 const $ = id => document.getElementById(id);
 const V3 = $('v3'), canvas = $('c3');
@@ -42,7 +42,7 @@ const openPad = (target, k) => { const it = taller.selected; if (target === 'pie
 function layout() { const r = taller.room, it = taller.selected, L = [];
   const row = (y, items, h = 84) => { const n = items.length, bw = (PW - 64 - (n - 1) * 10) / n; items.forEach(([txt, fn, on], k) => L.push({ x: 32 + k * (bw + 10), y, w: bw, h, txt, fn, on })); };
   if (mode === 'main') {
-    L.push({ head: 'Salón', y: 52 });
+    L.push({ head: 'Salón', y: 52 }, { head: 'v 4:40 pm', y: 52, small: true, x0: 170 });
     L.push({ x: PW - 32 - 430, y: 14, w: 200, h: 62, txt: '↶ Deshacer', fn: () => { taller.undo(); carrier = null; }, on: false },
       { x: PW - 32 - 210, y: 14, w: 100, h: 62, txt: 'm', fn: () => taller.setUnit(1), on: taller.unit === 1 },
       { x: PW - 32 - 100, y: 14, w: 100, h: 62, txt: 'cm', fn: () => taller.setUnit(100), on: taller.unit === 100 });
@@ -56,7 +56,7 @@ function layout() { const r = taller.room, it = taller.selected, L = [];
       row(676, [['Dejar caer', () => taller.drop()], ['Elegir varias', () => { taller.multiMode = !taller.multiMode; }, taller.multiMode],
         ...(n > 1 ? [['Agrupar', () => { taller.group(); taller.multiMode = false; }]] : taller.grouped ? [['Desagrupar', () => taller.ungroup()]] : [])]); }
     else row(488, [['Elegir varias', () => { taller.multiMode = !taller.multiMode; }, taller.multiMode]]);
-    L.push({ head: carrier ? 'Apunta al piso o a una mampara y jala el gatillo para soltarla' : 'X oculta o muestra este menú · versión 4:35 pm', y: 830, small: true });
+    L.push({ head: carrier ? 'Apunta al piso o a una mampara y jala el gatillo para soltarla' : 'X oculta o muestra este menú', y: 830, small: true });
   } else if (mode === 'mesas') { const m = taller.mesas, M = p => () => taller.setMesas(p), COL = ['#f4f1ea', '#ffffff', '#1d2a44', '#6a3fd0', '#c9a14a', '#b3262e'];
     L.push({ head: `Mesas · ${m.lugares} lugares`, y: 52 });
     row(76, [['− mesa', M({ n: m.n - 1 })], [`${m.n} mesas`, null], ['+ mesa', M({ n: m.n + 1 })]]);
@@ -81,7 +81,7 @@ function layout() { const r = taller.room, it = taller.selected, L = [];
 function drawPanel() { BTN = layout(); panel.userData.redraw((g, w, h) => {
   g.fillStyle = 'rgba(6,18,31,.6)'; g.beginPath(); g.roundRect(0, 0, w, h, 36); g.fill(); g.strokeStyle = 'rgba(94,231,255,.8)'; g.lineWidth = 4; g.stroke();
   BTN.forEach((b, i) => {
-    if (b.head) { g.fillStyle = b.small ? 'rgba(207,228,242,.8)' : '#ffd36b'; g.font = b.small ? '400 28px Archivo' : '800 38px Archivo'; g.textAlign = 'left'; g.fillText(b.head, 34, b.y); return; }
+    if (b.head) { g.fillStyle = b.small ? 'rgba(207,228,242,.8)' : '#ffd36b'; g.font = b.small ? '400 28px Archivo' : '800 38px Archivo'; g.textAlign = 'left'; g.fillText(b.head, b.x0 || 34, b.y); return; }
     if (b.disp) { g.fillStyle = 'rgba(0,0,0,.45)'; g.beginPath(); g.roundRect(32, b.y, w - 64, 96, 18); g.fill(); g.fillStyle = '#fff'; g.font = '800 60px Archivo'; g.textAlign = 'right'; g.fillText(b.disp, w - 60, b.y + 70); return; }
     const hot = i === hoverIdx; g.fillStyle = hot ? '#5ee7ff' : b.on ? 'rgba(94,231,255,.45)' : 'rgba(18,49,74,.78)';
     g.beginPath(); g.roundRect(b.x, b.y, b.w, b.h, 18); g.fill(); g.strokeStyle = hot ? '#fff' : 'rgba(160,230,255,.6)'; g.lineWidth = hot ? 6 : 2; g.stroke();
