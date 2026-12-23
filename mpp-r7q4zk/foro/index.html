@@ -16,18 +16,19 @@ canvas{display:block;touch-action:none}
 #mute button{font:600 13px Archivo;min-height:40px;padding:0 14px;border-radius:20px;border:1px solid rgba(143,211,255,.35);background:rgba(6,14,28,.72);color:#eaf2fb}
 #card{position:absolute;left:16px;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 66px);max-width:320px;background:rgba(6,14,28,.78);border:1px solid rgba(143,211,255,.25);border-radius:16px;padding:12px 14px;opacity:0;transition:opacity .5s;backdrop-filter:blur(8px)}
 #card.show{opacity:1}#card b{display:block;font-size:16px}#card span{font-size:13px;color:#9fb6cf}
-#gate{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(circle at 50% 40%,#0b2440,#03060d 70%);z-index:5;text-align:center;padding:24px}
+#err{position:fixed;left:16px;right:16px;top:90px;z-index:9;background:#2a0a10;border:1px solid #ff5c6c;border-radius:12px;padding:12px 14px;font-size:14px}
 #gate h1{font:800 clamp(34px,7vw,56px)/1.02 Archivo;font-stretch:112%;margin:0 0 10px}#gate p{color:#9fb6cf;max-width:40ch;margin:0 auto 18px}
 #gate button{background:#8fd3ff;color:#03111f;border:0;font-size:16px;padding:0 26px}
 #load{font-size:13px;color:#9fb6cf;margin-top:12px}
 button:focus-visible{outline:3px solid #8fd3ff;outline-offset:2px}
 @media(max-width:600px){#card{right:16px;max-width:none;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 118px)}#sub{max-width:24ch}}
 </style></head><body>
-<div id="gate"><div><h1>Foro Polar</h1><p>Un estudio creativo con alma de backstage. Cada proyecto vive en su propio set; al entrar cambian la luz, la música y el ambiente.</p><button id="go">Entrar al foro</button><div id="load">Cargando…</div></div></div>
+<div id="err" hidden></div>
 <div id="hud"><p id="ttl">Foro Polar</p><div id="sub">Muestra visual. Los sets son de ejemplo, sin datos de proyectos.</div>
-<div id="mute"><button id="mb">Sonido: sí</button></div>
+<div id="mute"><button id="mb">Activar sonido</button></div>
 <div id="card"><b id="cb"></b><span id="cs"></span></div>
 <div id="bar"></div></div>
+<script>addEventListener("error",e=>{if(e.target&&e.target.tagName&&e.target.tagName!=="SCRIPT")return;const d=document.getElementById("err");if(d){d.hidden=false;d.textContent="No se pudo dibujar el foro en este navegador: "+(e.message||"error al cargar")+". Prueba en Chrome o Safari actualizado."}},true);</script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
 import * as THREE from 'three';
@@ -198,8 +199,8 @@ let polo = null;
 new GLTFLoader().load('../models/polo.glb', gl => { const m = gl.scene, bb = new THREE.Box3().setFromObject(m), sz = bb.getSize(new THREE.Vector3()), k = 3 / sz.y;
   m.scale.setScalar(k); const bb2 = new THREE.Box3().setFromObject(m), c = bb2.getCenter(new THREE.Vector3());
   m.position.set(-c.x, -bb2.min.y, -c.z); m.traverse(o => { if (o.isMesh) { o.castShadow = true; } });
-  polo = new THREE.Group(); polo.add(m); polo.position.set(0, .35, 4); S.add(polo); $('load').textContent = 'Listo';
-}, undefined, () => { $('load').textContent = 'Listo'; });
+  polo = new THREE.Group(); polo.add(m); polo.position.set(0, .35, 4); S.add(polo);
+}, undefined, e => console.warn('polo', e));
 // claqueta del director
 const clap = new THREE.Group();
 const slate = new THREE.Mesh(new THREE.BoxGeometry(.9, .7, .06), canvasM); clap.add(slate);
@@ -229,6 +230,7 @@ const playTheme = mu => { if (!AC) return; const now = AC.currentTime;
     f.type = 'lowpass'; f.frequency.value = 1800; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.05, t + .01); g.gain.exponentialRampToValueAtTime(.0005, t + dur * 1.8);
     o.connect(f); f.connect(g); g.connect(master); o.start(t); o.stop(t + dur * 2); step++; }, dur * 1000);
   master.gain.setTargetAtTime(muted ? 0 : .9, now, .8); };
+
 const FORO_MUSIC = { root: 130.8, chord: [0, 7, 14, 16], bpm: 60, wave: 'sine', arp: [0, 7, 12, 14, 19, 14] };
 
 // ---------- navegación entre sets ----------
@@ -250,8 +252,10 @@ R.domElement.addEventListener('pointerdown', e => down = [e.clientX, e.clientY])
 R.domElement.addEventListener('pointerup', e => { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
   ptr.set(e.clientX / innerWidth * 2 - 1, -e.clientY / innerHeight * 2 + 1); ray.setFromCamera(ptr, C);
   const h = ray.intersectObjects(clickables)[0]; if (h) go(h.object.userData.set); });
-$('mb').addEventListener('click', () => { muted = !muted; $('mb').textContent = 'Sonido: ' + (muted ? 'no' : 'sí'); if (master) master.gain.setTargetAtTime(muted ? 0 : .9, AC.currentTime, .3); });
-$('go').addEventListener('click', () => { startAudio(); $('gate').style.display = 'none'; go(null); });
+muted = true;
+const setMute = m => { muted = m; $('mb').textContent = m ? 'Activar sonido' : 'Silenciar'; if (!m) { startAudio(); AC.resume?.(); playTheme(active ? active.music : FORO_MUSIC); } else if (master) master.gain.setTargetAtTime(0, AC.currentTime, .3); };
+$('mb').addEventListener('click', () => setMute(!muted));
+go(null);
 navigator.xr?.isSessionSupported('immersive-vr').then(ok => { if (!ok) return; const vb = VRButton.createButton(R); vb.style.cssText += ';bottom:auto;top:70px;left:auto;right:16px;width:auto;padding:10px 14px'; document.body.appendChild(vb); }).catch(() => {});
 
 // ---------- bucle ----------
@@ -274,7 +278,6 @@ R.setAnimationLoop(() => {
   if (R.xr.isPresenting) R.render(S, C); else comp.render();
 });
 addEventListener('resize', () => { C.aspect = innerWidth / innerHeight; C.updateProjectionMatrix(); R.setSize(innerWidth, innerHeight); comp.setSize(innerWidth, innerHeight); });
-$('load').textContent = polo ? 'Listo' : 'Cargando a Polo…';
 }
 </script>
 </body></html>
