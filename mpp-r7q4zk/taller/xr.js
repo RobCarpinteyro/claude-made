@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
 import { XRHandModelFactory } from 'three/addons/webxr/XRHandModelFactory.js';
-import { createTaller } from './taller.js?v=1798070103';
+import { createTaller } from './taller.js?v=1798070394';
 
 const $ = id => document.getElementById(id);
 const V3 = $('v3'), canvas = $('c3');
@@ -72,7 +72,7 @@ const openPad = (target, k) => { const it = taller.selected; if (target === 'pie
 function layout() { const r = taller.room, it = taller.selected, L = [];
   const row = (y, items, h = 84) => { const n = items.length, bw = (PW - 64 - (n - 1) * 10) / n; items.forEach(([txt, fn, on, sw], k) => L.push({ x: 32 + k * (bw + 10), y, w: bw, h, txt, fn, on, sw })); };
   if (mode === 'main') {
-    L.push({ head: 'Salón', y: 52 }, { head: 'v 7:55 pm', y: 52, small: true, x0: 170 }, { x: 232, y: 176, w: 210, h: 56, txt: 'Ventana ›', fn: () => { mode = 'menu'; }, on: false }, { x: 452, y: 176, w: 222, h: 56, txt: 'Moverte ›', fn: () => { mode = 'mover'; }, on: false });
+    L.push({ head: 'Salón', y: 52 }, { head: 'v 8:00 pm', y: 52, small: true, x0: 170 }, { x: 232, y: 176, w: 210, h: 56, txt: 'Ventana ›', fn: () => { mode = 'menu'; }, on: false }, { x: 452, y: 176, w: 222, h: 56, txt: 'Moverte ›', fn: () => { mode = 'mover'; }, on: false });
     L.push({ x: PW - 32 - 430, y: 14, w: 200, h: 62, txt: '↶ Deshacer', fn: () => { taller.undo(); carrier = null; }, on: false },
       { x: PW - 32 - 210, y: 14, w: 100, h: 62, txt: 'm', fn: () => taller.setUnit(1), on: taller.unit === 1 },
       { x: PW - 32 - 100, y: 14, w: 100, h: 62, txt: 'cm', fn: () => taller.setUnit(100), on: taller.unit === 100 });
@@ -249,9 +249,10 @@ menuBtn.material.depthTest = false; menuBtn.renderOrder = 32; menuBtn.visible = 
 const dotGeo = new THREE.SphereGeometry(.012, 12, 8);
 // punto de agarre: entre la punta del índice y la del pulgar (manos) o el centro del control
 const gpA = new THREE.Vector3(), gpB = new THREE.Vector3();
-function grabPoint(st, out) { const j = st.isHand && st.hnd.joints, a = j && j['index-finger-tip'], b = j && j['thumb-tip'];
-  if (a && b) { a.getWorldPosition(gpA); b.getWorldPosition(gpB); return out.copy(gpA).add(gpB).multiplyScalar(.5); } return st.grip.getWorldPosition(out); }
-function handGrab(st) { const r = taller.xrGrabAt?.(grabPoint(st, new THREE.Vector3())); if (!r) return false; if (r === 'locked') { buzz(st, .9, 80); return true; } st.handGrab = true; buzz(st, .6, 40); return true; }
+const gpQ = new THREE.Quaternion();
+function grabPoint(st, out) { const j = st.isHand && st.hnd.joints, a = j && j['index-finger-tip'], b = j && j['thumb-tip'], wr = j && j['wrist'];
+  if (a && b) { a.getWorldPosition(gpA); b.getWorldPosition(gpB); (wr || st.hnd).getWorldQuaternion(gpQ); return out.copy(gpA).add(gpB).multiplyScalar(.5); } st.grip.getWorldQuaternion(gpQ); return st.grip.getWorldPosition(out); }
+function handGrab(st) { const r = taller.xrGrabAt?.(grabPoint(st, new THREE.Vector3()), gpQ.clone()); if (!r) return false; if (r === 'locked') { buzz(st, .9, 80); return true; } st.handGrab = true; buzz(st, .6, 40); return true; }
 for (let i = 0; i < 2; i++) {
   const c = R.xr.getController(i), grip = R.xr.getControllerGrip(i);
   grip.add(factory.createControllerModel(grip)); rig.add(c, grip);
@@ -346,8 +347,8 @@ R.xr.addEventListener('sessionend', () => { panel.visible = false; grab = null; 
 function size() { const w = V3.clientWidth, h = V3.clientHeight; R.setSize(w, h, false); C.aspect = w / h; C.updateProjectionMatrix(); }
 addEventListener('resize', size); size();
 const clock = new THREE.Clock(); let acc = 0;
-R.setAnimationLoop(() => { const dt = Math.min(clock.getDelta(), .05);
-  if (R.xr.isPresenting) { locomotion(dt); handMove(); winFrame(dt); pointers(); ctrls.forEach(st => { if (st.handGrab) taller.xrHandMove(grabPoint(st, new THREE.Vector3())); else if (st.dragging || st === carrier) { aim(st); taller.xrMove(st.rc); } });
+R.setAnimationLoop(() => { const dt = Math.min(clock.getDelta(), .05); taller.propsStep?.(dt);
+  if (R.xr.isPresenting) { locomotion(dt); handMove(); winFrame(dt); pointers(); ctrls.forEach(st => { if (st.handGrab) taller.xrHandMove(grabPoint(st, new THREE.Vector3()), gpQ.clone()); else if (st.dragging || st === carrier) { aim(st); taller.xrMove(st.rc); } });
     acc += dt; if (acc > .5) { acc = 0; drawPanel(); } }
   else O.update();
   R.render(S, C); });

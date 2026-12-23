@@ -483,7 +483,7 @@ export function createTaller(ctx) {
       add(new THREE.CylinderGeometry(.06, .06, h - .05, 10), mat(0x888888), 0, (h - .05) / 2, 0); add(new THREE.CylinderGeometry(.35, .35, .03, 20), mat(0x888888), 0, .015, 0);
       if (it.mantel) { const mt = procTex('tela', it.mantel).clone(); mt.needsUpdate = true; mt.repeat.set(10, 1); add(new THREE.CylinderGeometry(w / 2 + .03, w / 2 + .24, h, 64, 1, true), new THREE.MeshStandardMaterial({ map: mt, roughness: .95, side: THREE.DoubleSide }), 0, h / 2 + .006, 0).userData.mantel = true;
         add(new THREE.CylinderGeometry(w / 2 + .03, w / 2 + .03, .012, 64), new THREE.MeshStandardMaterial({ color: it.mantel, roughness: .9 }), 0, h + .008, 0).userData.mantel = true;
-        add(new THREE.TorusGeometry(.09, .02, 8, 20), new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: .05, transmission: .6, thickness: .02 }), 0, h + .05, 0).rotation.x = Math.PI / 2; } }
+        } }
     else if (it.type === 'silla') { const mo = st?.mont || {}, est = mo.silla || 'tapizada', fun = mo.funda ? (mo.fcol || mo.color || '#f4f1ea') : null, sh = .46;
       const telaM = c => sillaMat.get(c) || (sillaMat.set(c, (() => { const t = procTex('tela', c).clone(); t.needsUpdate = true; t.repeat.set(1.5, 1); return new THREE.MeshStandardMaterial({ map: t, roughness: .9 }); })()), sillaMat.get(c));
       const cromo = new THREE.MeshStandardMaterial({ color: 0xd8dde3, roughness: .18, metalness: 1 }), oro = new THREE.MeshStandardMaterial({ color: 0xc9a14a, roughness: .25, metalness: 1 });
@@ -759,6 +759,9 @@ export function createTaller(ctx) {
       else { if (e.xr) { if (sel && !multiMode) select(null); } else miss = { x: e.clientX, y: e.clientY }; return false; } } }
     O.enabled = false; if (!e.xr) { e.stopImmediatePropagation(); canvas.setPointerCapture?.(e.pointerId); } return true; }
   function move(e) { if (!active || !drag) return; setPtr(e);
+    if (drag.prop) { if (!e.p) return; const pr = drag.prop, now = performance.now(), dt = Math.max(.008, (now - drag.t) / 1000), q = e.q || new THREE.Quaternion();
+      pr.m.position.copy(drag.off).applyQuaternion(q).add(e.p); pr.m.quaternion.copy(q).multiply(drag.qoff);
+      const vv = pr.m.position.clone().sub(drag.last).divideScalar(dt); pr.v.lerp(vv, .5); drag.last.copy(pr.m.position); drag.t = now; return; }
     if (drag.gz) gzMove();
     else if (drag.it) { if (e.p) hit.copy(e.p); else if (drag.xrDist) ray.ray.at(drag.xrDist, hit); else if (!ray.ray.intersectPlane(floorPl, hit)) return; const it = drag.it, px = it.x, pz = it.z, list = members(), many = list.length > 1; it.x = hit.x + drag.dx; it.z = hit.z + drag.dz; if (many) it.free = true; else delete it.free; clampIn(it); followLeds(it, it.x - px, it.z - pz);
       const ddx = it.x - px, ddz = it.z - pz; if (!ddx && !ddz) return; pieces.get(it.id).position.set(it.x, it.y, it.z);
@@ -766,17 +769,50 @@ export function createTaller(ctx) {
     else if (drag.handle === 'h') { if (!ray.ray.intersectPlane(drag.plane, hit)) return; room.h = Math.max(2, Math.min(20, Math.round(hit.y * 2) / 2)); if (room.h !== drag.last) { drag.last = room.h; resize(); } }
     else { if (!ray.ray.intersectPlane(floorPl, hit)) return; const k = drag.handle; const v = k === 'w' ? Math.abs(hit.x) * 2 : Math.abs(hit.z) * 2;
       room[k] = Math.max(2, Math.min(80, Math.round(v * 2) / 2)); if (room[k] !== drag.last) { drag.last = room[k]; resize(); } } }
+  // ---------- objetos sueltos: aros de centro de mesa. Se agarran con la mano, caen con gravedad, rebotan, ruedan poco y se acuestan; con sombra ----------
+  const props = new Map(), aroGeo = new THREE.TorusGeometry(.09, .02, 14, 40);
+  const aroMat = new THREE.MeshPhysicalMaterial({ color: 0xf2f7ff, roughness: .06, metalness: 0, transmission: .75, thickness: .03, ior: 1.5, clearcoat: 1, clearcoatRoughness: .04, envMapIntensity: 1.4 });
+  const FLAT = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0)), FLAT_UP = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0)), pN = new THREE.Vector3(), pQ = new THREE.Quaternion(), pV = new THREE.Vector3();
+  const topOf = it => it.y + it.h + (it.mantel ? .014 : 0);
+  function supportY(x, z) { let y = 0; st.items.forEach(it => { if (!isMesa(it) && it.type !== 'tarima') return; const dx = x - it.x, dz = z - it.z;
+      if (it.type === 'redonda') { if (Math.hypot(dx, dz) < it.w / 2 + (it.mantel ? .03 : 0)) y = Math.max(y, topOf(it)); return; }
+      const a = -(it.ang ?? it.rot * Math.PI / 2), lx = dx * Math.cos(a) - dz * Math.sin(a), lz = dx * Math.sin(a) + dz * Math.cos(a); if (Math.abs(lx) < it.w / 2 && Math.abs(lz) < it.d / 2) y = Math.max(y, topOf(it)); }); return y; }
+  function propsStep(dt) { if (!active || !st) return; dt = Math.min(dt, .033); const saved = st.props || (st.props = {});
+    // un aro por mesa redonda con mantel
+    st.items.forEach(t => { if (t.type !== 'redonda' || !t.mantel || props.has(t.id)) return; const m = new THREE.Mesh(aroGeo, aroMat); m.castShadow = !!keyL?.visible; m.receiveShadow = true; m.raycast = () => {}; world.add(m);
+      const pr = { id: t.id, m, v: new THREE.Vector3(), w: new THREE.Vector3(), free: false, rest: true, held: false }; const sv = saved[t.id];
+      if (sv) { m.position.set(sv.p[0], sv.p[1], sv.p[2]); m.quaternion.set(...sv.q); pr.free = true; } props.set(t.id, pr); });
+    props.forEach((pr, id) => { const t = st.items.find(o => o.id === id); if (!t || !t.mantel) { world.remove(pr.m); props.delete(id); delete saved[id]; return; }
+      pr.m.visible = !!pieces.get(id)?.visible; if (pr.held) return;
+      if (!pr.free) { pr.m.position.set(t.x, topOf(t) + .02, t.z); pr.m.quaternion.copy(FLAT); return; } if (pr.rest) return;
+      const m = pr.m; pr.v.y -= 9.8 * dt; m.position.addScaledVector(pr.v, dt);
+      if (pr.w.lengthSq() > 1e-6) { pQ.setFromAxisAngle(pV.copy(pr.w).normalize(), pr.w.length() * dt); m.quaternion.premultiply(pQ); }
+      const hw = room.w / 2 - .12, hd = room.d / 2 - .12; if (Math.abs(m.position.x) > hw) { m.position.x = Math.sign(m.position.x) * hw; pr.v.x *= -.4; } if (Math.abs(m.position.z) > hd) { m.position.z = Math.sign(m.position.z) * hd; pr.v.z *= -.4; }
+      pN.set(0, 0, 1).applyQuaternion(m.quaternion); const ext = .02 + .09 * Math.sqrt(Math.max(0, 1 - pN.y * pN.y)), sup = supportY(m.position.x, m.position.z);
+      if (m.position.y - ext <= sup) { m.position.y = sup + ext;
+        if (pr.v.y < -.7) { pr.v.y *= -.32; pr.v.x *= .7; pr.v.z *= .7; pr.w.multiplyScalar(.55); }
+        else { pr.v.y = 0; pr.v.x *= Math.pow(.02, dt); pr.v.z *= Math.pow(.02, dt); pr.w.multiplyScalar(Math.pow(.01, dt));
+          // se acuesta: gira hacia quedar plano (de cualquier lado)
+          const flat = pN.y < 0 ? FLAT : FLAT_UP; const yaw = Math.atan2(pN.x, pN.z); const tgt = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, 0)).multiply(flat);
+          m.quaternion.slerp(tgt, Math.min(1, dt * 6));
+          if (pr.v.lengthSq() < .0004 && Math.abs(pN.y) > .995) { pr.rest = true; pr.v.set(0, 0, 0); pr.w.set(0, 0, 0); m.position.y = sup + .02; saved[id] = { p: m.position.toArray().map(v => +v.toFixed(3)), q: m.quaternion.toArray().map(v => +v.toFixed(4)) }; save(); } } } }); }
   // agarrar con la mano (pellizco junto a la pieza): la pieza sigue a la mano como si fuera física
   const gBox = new THREE.Box3(), gTb = new THREE.Box3();
-  function grabAt(p) { if (!active || drag) return false; let best = null, bd = .18;
+  function grabAt(p, q) { if (!active || drag) return false;
+    let pb = null, pd = .16; props.forEach(pr => { const dd = pr.m.position.distanceTo(p); if (dd < pd) { pd = dd; pb = pr; } });
+    if (pb) { pb.held = true; pb.free = true; pb.rest = false; pb.v.set(0, 0, 0); pb.w.set(0, 0, 0); const qi = (q || new THREE.Quaternion()).clone().invert();
+      drag = { prop: pb, off: pb.m.position.clone().sub(p).applyQuaternion(qi), qoff: qi.multiply(pb.m.quaternion), last: pb.m.position.clone(), t: performance.now() }; return true; }
+    let best = null, bd = .18;
     pieces.forEach((g, id) => { if (!g.visible) return; gBox.makeEmpty(); g.traverse(m => { if (!m.isMesh || !m.geometry || m.raycast !== THREE.Mesh.prototype.raycast) return; if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); gTb.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld); gBox.union(gTb); });
       if (gBox.isEmpty()) return; const dd = gBox.distanceToPoint(p); if (dd < bd) { bd = dd; best = id; } });
-    if (best == null) return false; let id = best; const hitIt = st.items.find(o => o.id === id); if (!hitIt) return false; const tb = hitIt.type === 'silla' && tableOf(hitIt); if (tb) id = tb.id;
+    if (best == null) return false; const id = best; const hitIt = st.items.find(o => o.id === id); if (!hitIt) return false;
+    // con la mano, la silla se agarra sola (aunque las mesas estén bloqueadas), como si fuera física
+    if (hitIt.type === 'silla' && !hitIt.g) { select(id); drag = { it: hitIt, dx: hitIt.x - p.x, dz: hitIt.z - p.z, hand: true }; O.enabled = false; return true; }
     if (!members().some(o => o.id === id)) select(id); else sel = id; const it = cur(); if (!it) return false;
     if (isLocked(members())) { $('mMsg').textContent = 'Las mesas están bloqueadas. Desbloquéalas en «Mesas» para moverlas.'; return 'locked'; }
     drag = { it, dx: it.x - p.x, dz: it.z - p.z, hand: true }; O.enabled = false; return true; }
   let miss = null;
-  function up(e) { if (miss && e && !e.xr && Math.hypot(e.clientX - miss.x, e.clientY - miss.y) < 6 && sel && !multiMode && !e.shiftKey) select(null); miss = null; if (!drag) return; const wasG = drag.gz; drag = null; O.enabled = true; save(); if (wasG) setTimeout(() => { if (active && !drag) outline(); }, 1800); }
+  function up(e) { if (miss && e && !e.xr && Math.hypot(e.clientX - miss.x, e.clientY - miss.y) < 6 && sel && !multiMode && !e.shiftKey) select(null); miss = null; if (!drag) return; if (drag.prop) { const pr = drag.prop; pr.held = false; pr.v.clampLength(0, 6); pr.w.set((Math.random() - .5) * 4, (Math.random() - .5) * 4, (Math.random() - .5) * 4).multiplyScalar(Math.min(1, pr.v.length())); drag = null; O.enabled = true; return; } const wasG = drag.gz; drag = null; O.enabled = true; save(); if (wasG) setTimeout(() => { if (active && !drag) outline(); }, 1800); }
   canvas.addEventListener('pointerdown', down, true); canvas.addEventListener('pointermove', move); addEventListener('pointerup', up);
   addEventListener('keydown', e => { if (!active || /INPUT/.test(document.activeElement?.tagName)) return;
     if ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z')) { e.preventDefault(); undo(); return; }
@@ -805,12 +841,12 @@ export function createTaller(ctx) {
     xrSeat: rc => { const ph = rc.intersectObjects([...pieces.values()].filter(g => g.visible), true).find(h => h.object.visible); if (!ph) return null; const it = st.items.find(o => o.id === ph.object.userData.piece); return it && it.type === 'silla' ? { x: it.x, z: it.z, ang: it.ang ?? 0, dist: ph.distance } : null; },
     xrFloor: rc => { const ph = rc.intersectObjects([...pieces.values()].filter(g => g.visible), true).find(h => h.object.visible); return ph ? ph.distance : Infinity; },
     xrHit: rc => { if (rc.intersectObjects(gHandles, false)[0]) return true; const ph = rc.intersectObjects([...pieces.values()].filter(g => g.visible), true).find(h => h.object.visible); if (!ph) return false; const it = st.items.find(o => o.id === ph.object.userData.piece); return !!it && it.type !== 'silla' && it.type !== 'redonda' && it.type !== 'mesa'; },
-    xrDown: rc => down({ xr: rc }), xrMove: rc => move({ xr: rc }), xrUp: up, xrGrabAt: p => grabAt(p), xrHandMove: p => move({ xr: true, p }), get room() { return room; }, get selected() { return st ? cur() : null; },
+    xrDown: rc => down({ xr: rc }), xrMove: rc => move({ xr: rc }), xrUp: up, xrGrabAt: (p, q) => grabAt(p, q), xrHandMove: (p, q) => move({ xr: true, p, q }), propsStep, resetProps() { if (!st) return; st.props = {}; props.forEach(pr => { pr.free = false; pr.rest = true; pr.held = false; }); save(); }, get room() { return room; }, get selected() { return st ? cur() : null; },
     enter(k, def) { key = 'mpp-taller-' + k; active = true; pieces.clear(); sel = null; multi = []; selBox = selTag = null;
       st = load(key); if (!st) { const r = { ...(def || DEFAULT_ROOM) }; st = { room: r, items: def ? [] : starter(r) }; } room = st.room; hist = []; snap = JSON.stringify(st);
       $('tpEj').textContent = st.touched ? '' : '· '+(room.name||'')+''; setUnit(U); drawRoom(); lucesReales = 0; vivas.clear(); st.items.forEach(place); setAmb(st.amb || 'trabajo', true); setCalidad(st.cal || 'alta'); outline(); drawMesas(); drawCapas(); drawBiblio(); P.hidden = false; const h3 = document.getElementById('hint3'); if (h3) { h3.dataset.t = h3.dataset.t || h3.textContent; h3.textContent = 'Arrastra el fondo para girar, la rueda o dos dedos para acercar. Arrastra una pieza para moverla.'; }
       O.maxDistance = 70; O.minDistance = 2; O.maxPolarAngle = 1.5; O.minPolarAngle = .2;
       const far = Math.max(room.w, room.d); return { cam: [room.w * .15, far * .55 + 3, room.d / 2 + far * .55], tgt: [0, .8, 0] }; },
-    leave() { if (keyL) keyL.visible = false; { let r = world; while (r.parent) r = r.parent; if (prevEnv !== undefined) r.environment = prevEnv; } if (Rr) Rr.shadowMap.enabled = false; const keep = st?.amb; setAmb('trabajo', true); if (st) st.amb = keep; gizmo && world.remove(gizmo); gizmo = null; gHandles = []; const h3 = document.getElementById('hint3'); if (h3 && h3.dataset.t) h3.textContent = h3.dataset.t; active = false; drag = null; P.hidden = true; roomGroup = null; O.enabled = true; },
+    leave() { props.forEach(pr => world.remove(pr.m)); props.clear(); if (keyL) keyL.visible = false; { let r = world; while (r.parent) r = r.parent; if (prevEnv !== undefined) r.environment = prevEnv; } if (Rr) Rr.shadowMap.enabled = false; const keep = st?.amb; setAmb('trabajo', true); if (st) st.amb = keep; gizmo && world.remove(gizmo); gizmo = null; gHandles = []; const h3 = document.getElementById('hint3'); if (h3 && h3.dataset.t) h3.textContent = h3.dataset.t; active = false; drag = null; P.hidden = true; roomGroup = null; O.enabled = true; },
   };
 }
