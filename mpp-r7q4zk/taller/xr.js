@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
 import { XRHandModelFactory } from 'three/addons/webxr/XRHandModelFactory.js';
-import { createTaller } from './taller.js?v=1798069484';
+import { createTaller } from './taller.js?v=1798069682';
 
 const $ = id => document.getElementById(id);
 const V3 = $('v3'), canvas = $('c3');
@@ -47,7 +47,8 @@ function drawBar(hov) { bar.userData.redraw(g => { const r = (x, y, w, h, rr) =>
     g.fillStyle = '#fff'; g.font = '700 40px Archivo'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, x + w / 2, BH / 2 + 2); }); }); }
 const barAt = uv => { const x = uv.x * BW; return x < 640 ? 'mover' : x < 880 ? 'fijar' : 'cerrar'; };
 const head = new THREE.Vector3(), hdir = new THREE.Vector3(), tgt = new THREE.Vector3(), tmpV = new THREE.Vector3();
-function headInRig() { const cam = R.xr.getCamera(); cam.getWorldPosition(head); cam.getWorldDirection(hdir); rig.worldToLocal(head); hdir.transformDirection(new THREE.Matrix4().copy(rig.matrixWorld).invert()); hdir.y = 0; hdir.normalize(); }
+// C es hija del rig: three le copia la pose local de la cabeza (getCamera() perdía la posición del rig)
+function headInRig() { head.copy(C.position); hdir.set(0, 0, -1).applyQuaternion(C.quaternion); hdir.y = 0; if (hdir.lengthSq() < 1e-6) hdir.set(0, 0, -1); hdir.normalize(); }
 function winTarget(out) { const a = Math.atan2(hdir.x, hdir.z) + win.yaw; return out.set(head.x + Math.sin(a) * win.dist, head.y + win.h, head.z + Math.cos(a) * win.dist); }
 function faceHead() { panel.scale.setScalar(win.k); const hw = rig.localToWorld(head.clone()); panel.lookAt(hw); }
 let following = false, grab = null;
@@ -71,7 +72,7 @@ const openPad = (target, k) => { const it = taller.selected; if (target === 'pie
 function layout() { const r = taller.room, it = taller.selected, L = [];
   const row = (y, items, h = 84) => { const n = items.length, bw = (PW - 64 - (n - 1) * 10) / n; items.forEach(([txt, fn, on, sw], k) => L.push({ x: 32 + k * (bw + 10), y, w: bw, h, txt, fn, on, sw })); };
   if (mode === 'main') {
-    L.push({ head: 'Salón', y: 52 }, { head: 'v 7:35 pm', y: 52, small: true, x0: 170 }, { x: 330, y: 14, w: 190, h: 62, txt: 'Ventana ›', fn: () => { mode = 'menu'; }, on: false }, { x: 530, y: 14, w: 230, h: 62, txt: 'Moverte ›', fn: () => { mode = 'mover'; }, on: false });
+    L.push({ head: 'Salón', y: 52 }, { head: 'v 7:40 pm', y: 52, small: true, x0: 170 }, { x: 330, y: 14, w: 190, h: 62, txt: 'Ventana ›', fn: () => { mode = 'menu'; }, on: false }, { x: 530, y: 14, w: 230, h: 62, txt: 'Moverte ›', fn: () => { mode = 'mover'; }, on: false });
     L.push({ x: PW - 32 - 430, y: 14, w: 200, h: 62, txt: '↶ Deshacer', fn: () => { taller.undo(); carrier = null; }, on: false },
       { x: PW - 32 - 210, y: 14, w: 100, h: 62, txt: 'm', fn: () => taller.setUnit(1), on: taller.unit === 1 },
       { x: PW - 32 - 100, y: 14, w: 100, h: 62, txt: 'cm', fn: () => taller.setUnit(100), on: taller.unit === 100 });
@@ -301,7 +302,7 @@ const tpRing = new THREE.Mesh(new THREE.RingGeometry(.22, .3, 40), new THREE.Mes
 const floorPl = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), tpHit = new THREE.Vector3(), pullD = new THREE.Vector3();
 // moverte como en los salones del Quest: apuntas al piso (círculo) o a una silla (te sientas viendo hacia su mesa)
 const hwTmp = new THREE.Vector3(), dTmp = new THREE.Vector3();
-function teleportTo(x, z, eye, yaw) { const cam = R.xr.getCamera(); cam.getWorldPosition(hwTmp);
+function teleportTo(x, z, eye, yaw) { const cam = C; cam.getWorldPosition(hwTmp);
   if (yaw != null) { cam.getWorldDirection(dTmp); const hy = Math.atan2(-dTmp.x, -dTmp.z), rot = yaw - hy; const off = rig.position.clone().sub(hwTmp).applyAxisAngle(THREE.Object3D.DEFAULT_UP, rot); rig.position.copy(hwTmp).add(off); rig.rotation.y += rot; }
   rig.position.x += x - hwTmp.x; rig.position.z += z - hwTmp.z; rig.position.y = eye != null ? rig.position.y + eye - hwTmp.y : 0; rig.updateMatrixWorld(); setTimeout(() => { if (panel.visible) winOpen(); }, 60); }
 function sitAt(seat) { teleportTo(seat.x, seat.z, 1.15, seat.ang + Math.PI); }
@@ -316,10 +317,10 @@ function handMove() { menuBtn.visible = !panel.visible && !!menuBtn.parent; seat
   const st = ctrls.find(c => c.hand === 'right'); const gp = st?.gp; if (!gp || gp.axes.length < 4) return; const ay = gp.axes[3];
   const busy = carrier || grab || ctrls.some(c => c.dragging);
   if (!busy && ay < -.6) { aim(st); if (st.rc.ray.intersectPlane(floorPl, tpHit) && tpHit.distanceTo(st.rc.ray.origin) < 25) { const r = taller.room; tpHit.x = Math.max(-r.w / 2 + .3, Math.min(r.w / 2 - .3, tpHit.x)); tpHit.z = Math.max(-r.d / 2 + .3, Math.min(r.d / 2 - .3, tpHit.z)); tpRing.position.set(tpHit.x, .02, tpHit.z); tpRing.visible = true; } else tpRing.visible = false; st.tp = true; }
-  else if (st.tp && ay > -.3) { st.tp = false; if (tpRing.visible) { const cam = R.xr.getCamera(), hw = new THREE.Vector3(); cam.getWorldPosition(hw); rig.position.x += tpRing.position.x - hw.x; rig.position.z += tpRing.position.z - hw.z; rig.position.y = 0; buzz(st, .6, 40); setTimeout(() => { if (panel.visible) winOpen(); }, 60); } tpRing.visible = false; } } const fwd = new THREE.Vector3(), side = new THREE.Vector3();
+  else if (st.tp && ay > -.3) { st.tp = false; if (tpRing.visible) { const cam = C, hw = new THREE.Vector3(); cam.getWorldPosition(hw); rig.position.x += tpRing.position.x - hw.x; rig.position.z += tpRing.position.z - hw.z; rig.position.y = 0; buzz(st, .6, 40); setTimeout(() => { if (panel.visible) winOpen(); }, 60); } tpRing.visible = false; } } const fwd = new THREE.Vector3(), side = new THREE.Vector3();
 function locomotion(dt) {
   ctrls.forEach(st => { const gp = st.gp; if (!gp || gp.axes.length < 4) return; const ax = gp.axes[2], ay = gp.axes[3];
-    if (st.hand === 'left' && Math.hypot(ax, ay) > .15) { R.xr.getCamera().getWorldDirection(fwd); fwd.y = 0; fwd.normalize(); side.crossVectors(fwd, THREE.Object3D.DEFAULT_UP);
+    if (st.hand === 'left' && Math.hypot(ax, ay) > .15) { C.getWorldDirection(fwd); fwd.y = 0; fwd.normalize(); side.crossVectors(fwd, THREE.Object3D.DEFAULT_UP);
       rig.position.addScaledVector(fwd, -ay * 2.2 * dt).addScaledVector(side, ax * 2.2 * dt); }
     if (st.hand === 'right' && grab && Math.abs(ay) > .2) grab.d = Math.max(.3, Math.min(3.5, grab.d - ay * 1.5 * dt));
     else if (st.hand === 'right' && (carrier || ctrls.some(c => c.dragging)) && Math.abs(ay) > .2) taller.xrPush(-ay * 4 * dt); // palanca derecha: acerca o aleja lo que traes
