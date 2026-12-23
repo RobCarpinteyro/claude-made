@@ -47,7 +47,7 @@ function layout() { const r = taller.room, it = taller.selected, L = [];
       { x: PW - 32 - 210, y: 14, w: 100, h: 62, txt: 'm', fn: () => taller.setUnit(1), on: taller.unit === 1 },
       { x: PW - 32 - 100, y: 14, w: 100, h: 62, txt: 'cm', fn: () => taller.setUnit(100), on: taller.unit === 100 });
     if (r) row(86, ['w', 'd', 'h'].map(k => [`${T[k]} ${fmt(r[k])}`, () => openPad('room', k)]));
-    L.push({ head: 'Agregar', y: 222 });
+    L.push({ head: 'Agregar', y: 222 }, { x: PW - 32 - 300, y: 176, w: 300, h: 56, txt: 'Mesas y capas ›', fn: () => { mode = 'mesas'; } });
     row(240, [['Pantalla', () => add('pantalla')], ['LED', () => add('led')], ['Mampara', () => add('mampara')], ['Módulo', () => add('modulo')]]);
     row(334, [['Tarima', () => add('tarima')], ['Mesa red.', () => add('redonda')], ['Silla', () => add('silla')], ['Luz', () => add('luz')]]);
     const n = taller.multiCount; L.push({ head: n > 1 ? `${n} piezas elegidas` : it ? `Pieza: ${it.type}${taller.grouped ? ' (en grupo)' : ''}` : taller.multiMode ? 'Toca las piezas que quieras juntar' : 'Pieza: apunta a una y jala el gatillo', y: 470 });
@@ -57,6 +57,15 @@ function layout() { const r = taller.room, it = taller.selected, L = [];
         ...(n > 1 ? [['Agrupar', () => { taller.group(); taller.multiMode = false; }]] : taller.grouped ? [['Desagrupar', () => taller.ungroup()]] : [])]); }
     else row(488, [['Elegir varias', () => { taller.multiMode = !taller.multiMode; }, taller.multiMode]]);
     L.push({ head: carrier ? 'Apunta al piso o a una mampara y jala el gatillo para soltarla' : 'X oculta o muestra este menú', y: 830, small: true });
+  } else if (mode === 'mesas') { const m = taller.mesas, M = p => () => taller.setMesas(p), COL = ['#f4f1ea', '#ffffff', '#1d2a44', '#6a3fd0', '#c9a14a', '#b3262e'];
+    L.push({ head: `Mesas · ${m.lugares} lugares`, y: 52 });
+    row(76, [['− mesa', M({ n: m.n - 1 })], [`${m.n} mesas`, null], ['+ mesa', M({ n: m.n + 1 })]]);
+    row(170, [['− silla', M({ s: m.s - 1 })], [`${m.s} sillas c/u`, null], ['+ silla', M({ s: m.s + 1 })]]);
+    row(264, [['Redonda', M({ tipo: 'redonda' }), m.tipo === 'redonda'], ['Imperial', M({ tipo: 'mesa' }), m.tipo === 'mesa'], ['Media luna', M({ media: !m.media }), m.media]]);
+    row(358, [['Mantel', M({ mantel: !m.mantel }), m.mantel], ['Color del mantel', M({ color: COL[(COL.indexOf(m.color) + 1) % COL.length], mantel: true })]]);
+    L.push({ head: 'Capas (apagar solo oculta)', y: 484 }); const cp = taller.capas.map(c => [c.n.replace('Mamparas y estructuras', 'Estructuras').replace('Pantallas y LED', 'Pantallas'), () => taller.setCapa(c.k, !c.on), c.on]);
+    row(502, cp.slice(0, 4)); row(596, cp.slice(4));
+    row(716, [['‹ Volver', () => { mode = 'main'; }], ['↶ Deshacer', () => taller.undo()]]);
   } else {
     const u = taller.unit === 100 ? 'cm' : 'm';
     L.push({ head: `${T[pad.k]} ${pad.target === 'room' ? 'del salón' : 'de la pieza'}`, y: 52 });

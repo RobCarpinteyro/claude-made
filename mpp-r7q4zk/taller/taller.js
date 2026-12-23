@@ -48,6 +48,12 @@ export function createTaller(ctx) {
       <label>Fondo<input id="tD" type="number" step="0.5" min="2" max="80" inputmode="decimal"></label></div>
     <p class="tip">Escribe la medida en metros o jala las esferas de las paredes.</p>
     <h5>Agregar</h5><div class="cat">${Object.entries(CATALOG).map(([k, c]) => `<button data-add="${k}">${c.n.replace(' retroproyección', '')}</button>`).join('')}</div>
+    <h5>Mesas <small id="mTot"></small></h5>
+    <div class="dims"><label>Mesas<input id="mN" type="number" min="1" max="80" step="1" inputmode="numeric"></label><label>Sillas c/u<input id="mS" type="number" min="1" max="14" step="1" inputmode="numeric"></label>
+      <label>Tipo<select id="mT"><option value="redonda">Redonda</option><option value="mesa">Imperial</option></select></label></div>
+    <div class="cat"><label class="chk"><input id="mM" type="checkbox">Media luna</label><label class="chk"><input id="mC" type="checkbox">Mantel</label><input id="mCol" type="color" title="Color del mantel"></div>
+    <p class="tip" id="mMsg">Al cambiar mesas, sillas o tipo se vuelven a acomodar frente al escenario.</p>
+    <h5>Capas</h5><div class="cat" id="tCapas"></div>
     <div id="tSel" hidden><h5 id="tSelN"></h5>
       <div class="dims"><label>Ancho<input id="sW" type="number" step="0.05" min="0.1" inputmode="decimal"></label>
         <label>Alto<input id="sH" type="number" step="0.05" min="0.05" inputmode="decimal"></label>
@@ -73,6 +79,9 @@ export function createTaller(ctx) {
     #v3 .tp .cat{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}#v3 .tp .cat button{min-height:40px;padding:0 12px;font-size:13px}
     #v3 .tp label.col{flex-direction:row;align-items:center;gap:10px;margin:8px 0}#v3 .tp input[type=color]{width:56px;min-height:36px;padding:2px}
     #v3 .tp label.file{display:block;text-align:center;padding:10px;border:1px dashed rgba(160,230,255,.6);border-radius:10px;cursor:pointer;margin:4px 0;font-size:13px;color:#fff}#v3 .tp label.file input{display:none}
+    #v3 .tp select{width:100%;min-height:40px;border-radius:8px;border:1px solid rgba(160,230,255,.5);background:#04101c;color:#fff;font:700 14px Archivo;padding:0 4px}
+    #v3 .tp label.chk{flex-direction:row;align-items:center;gap:6px;font-size:13px;color:#fff}#v3 .tp label.chk input{width:18px;min-height:18px}
+    #v3 .tp #tCapas button.off{opacity:.45;text-decoration:line-through}
     #v3 .tp .unit{display:flex;gap:6px;align-items:center;font-size:12px;color:#b9d6ea;margin-bottom:4px}#v3 .tp .unit button{min-height:32px;padding:0 10px;font-size:12px}#v3 .tp .unit button.on{background:#5ee7ff;color:#04101c}
     #v3 .tp .tip{font-size:12px;color:#9fc3d8;margin:6px 0 10px}#v3 .tp .ghost{min-height:36px;font-size:12px;opacity:.8}
     @media(max-width:700px){#v3 .tp{left:12px;right:12px;width:auto;top:auto;bottom:12px;max-height:42%}}`;
@@ -94,7 +103,7 @@ export function createTaller(ctx) {
   const save = () => { const j = JSON.stringify(st); if (snap && j !== snap) { hist.push(snap); if (hist.length > 60) hist.shift(); } snap = j; try { localStorage.setItem(key, j); } catch {} };
   function undo() { if (!hist.length || !active) return false; const prev = hist.pop(); drag = null;
     pieces.forEach(g => world.remove(g)); pieces.clear(); st = JSON.parse(prev); room = st.room; snap = prev; sel = null; multi = [];
-    drawRoom(); st.items.forEach(place); outline(); setUnit(U); try { localStorage.setItem(key, prev); } catch {} return true; }
+    drawRoom(); st.items.forEach(place); outline(); setUnit(U); drawMesas(); drawCapas(); try { localStorage.setItem(key, prev); } catch {} return true; }
   const load = k => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); if (v && v.room && Array.isArray(v.items)) return v; } catch {} return null; };
 
   // ---------- salón ----------
@@ -165,9 +174,11 @@ export function createTaller(ctx) {
     else if (it.type === 'tarima') { add(new THREE.BoxGeometry(w, h, d), mat(0x1b1f27), 0, h / 2, 0);
       add(new THREE.BoxGeometry(w + .02, .05, d + .02), mat(0x5ee7ff, 0x1a6f86, .8), 0, h - .02, 0); }
     else if (it.type === 'mesa') { add(new THREE.BoxGeometry(w, .05, d), mat(0xeeeeee), 0, h - .025, 0);
-      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => add(new THREE.BoxGeometry(.05, h - .05, .05), mat(0x888888), a * (w / 2 - .06), (h - .05) / 2, b * (d / 2 - .06))); }
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => add(new THREE.BoxGeometry(.05, h - .05, .05), mat(0x888888), a * (w / 2 - .06), (h - .05) / 2, b * (d / 2 - .06)));
+      if (it.mantel) add(new THREE.BoxGeometry(w + .05, h, d + .05), new THREE.MeshStandardMaterial({ color: it.mantel, roughness: 1 }), 0, h / 2 + .006, 0).userData.mantel = true; }
     else if (it.type === 'redonda') { add(new THREE.CylinderGeometry(w / 2, w / 2, .05, 40), mat(0xeeeeee), 0, h - .025, 0);
-      add(new THREE.CylinderGeometry(.06, .06, h - .05, 10), mat(0x888888), 0, (h - .05) / 2, 0); add(new THREE.CylinderGeometry(.35, .35, .03, 20), mat(0x888888), 0, .015, 0); }
+      add(new THREE.CylinderGeometry(.06, .06, h - .05, 10), mat(0x888888), 0, (h - .05) / 2, 0); add(new THREE.CylinderGeometry(.35, .35, .03, 20), mat(0x888888), 0, .015, 0);
+      if (it.mantel) add(new THREE.CylinderGeometry(w / 2 + .03, w / 2 + .22, h, 40), new THREE.MeshStandardMaterial({ color: it.mantel, roughness: 1 }), 0, h / 2 + .006, 0).userData.mantel = true; }
     else if (it.type === 'silla') { const sh = h * .5; add(new THREE.BoxGeometry(w, .06, d), mat(0x2b3c55), 0, sh, 0);
       add(new THREE.BoxGeometry(w, h - sh, .06), mat(0x2b3c55), 0, sh + (h - sh) / 2, -d / 2 + .03);
       [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => add(new THREE.BoxGeometry(.04, sh, .04), mat(0x777777), a * (w / 2 - .04), sh / 2, b * (d / 2 - .04))); }
@@ -191,7 +202,7 @@ export function createTaller(ctx) {
     return g;
   }
   function place(it) { const old = pieces.get(it.id); if (old) { world.remove(old); old.traverse(o => { o.geometry?.dispose(); [].concat(o.material || []).forEach(m => { m.map?.dispose(); m.dispose(); }); }); }
-    const g = makeMesh(it); g.position.set(it.x, it.y, it.z); g.rotation.y = it.ang ?? it.rot * Math.PI / 2; world.add(g); pieces.set(it.id, g); if (sel === it.id) outline(); }
+    const g = makeMesh(it); g.position.set(it.x, it.y, it.z); g.rotation.y = it.ang ?? it.rot * Math.PI / 2; world.add(g); pieces.set(it.id, g); applyVis(it); if (sel === it.id) outline(); }
   const footprint = it => it.rot % 2 ? [it.d, it.w] : [it.w, it.d];
   function restY(it) { const c = CATALOG[it.type];
     if (it.el != null) return Math.max(0, Math.min(Math.max(0, room.h - it.h), it.el));
@@ -257,6 +268,40 @@ export function createTaller(ctx) {
     st.items.forEach(o => { if (ids.has(o.id) || CATALOG[o.type].ceiling) return; const top = o.y + o.h; if (top > bottom + .02) return; const [ow, od] = footprint(o);
       if (list.some(m => { const [mw, md] = footprint(m); return Math.abs(m.x - o.x) < (ow + mw) / 2 - .01 && Math.abs(m.z - o.z) < (od + md) / 2 - .01; })) sup = Math.max(sup, top); });
     const dy = sup - bottom; list.forEach(o => { o.el = o.y + dy; clampIn(o); place(o); followLeds(o); }); outline(); save(); }
+  // ---------- mesas como grupo (cuántas, sillas, tipo, manteles) y capas que se prenden y apagan ----------
+  const CAPAS = { mesas: ['Mesas', ['mesa', 'redonda']], sillas: ['Sillas', ['silla']], manteles: ['Manteles', []], pantallas: ['Pantallas y LED', ['pantalla', 'led']],
+    estructuras: ['Mamparas y estructuras', ['mampara', 'modulo', 'muro']], tarimas: ['Tarimas', ['tarima']], luces: ['Luces', ['luz']] };
+  const capaDe = t => Object.keys(CAPAS).find(k => CAPAS[k][1].includes(t));
+  const hidden = k => !!(st && st.hide && st.hide[k]);
+  function applyVis(it) { const g = pieces.get(it.id); if (!g) return; g.visible = !hidden(capaDe(it.type)); g.traverse(o => { if (o.userData.mantel) o.visible = !hidden('manteles'); }); }
+  function setCapa(k, on) { st.hide = st.hide || {}; st.hide[k] = !on; st.items.forEach(applyVis); if (!on && members().some(o => capaDe(o.type) === k)) { sel = null; multi = []; } outline(); drawCapas(); save(); }
+  function drawCapas() { $('tCapas').innerHTML = Object.entries(CAPAS).map(([k, [n]]) => `<button data-capa="${k}" class="${hidden(k) ? 'off' : ''}">${n}</button>`).join(''); }
+  P.addEventListener('click', e => { const b = e.target.closest('[data-capa]'); if (b) setCapa(b.dataset.capa, hidden(b.dataset.capa)); });
+  const isMesa = o => o.type === 'mesa' || o.type === 'redonda';
+  function montCfg() { if (st.mont) return st.mont; const t = st.items.filter(isMesa), s = st.items.filter(o => o.type === 'silla').length;
+    return st.mont = { n: t.length || 9, s: t.length ? Math.round(s / t.length) : 8, tipo: t[0]?.type === 'mesa' ? 'mesa' : 'redonda', media: true, mantel: !!t[0]?.mantel, color: t[0]?.mantel || '#f4f1ea' }; }
+  function chairsFor(t, m) { const out = [], n = m.s, ch = (x, z, ang) => out.push({ id: uid(), type: 'silla', w: .5, h: .9, d: .5, rot: 0, ang, free: true, x, z });
+    if (t.type === 'redonda') { const R = t.w / 2 + .35; for (let c = 0; c < n; c++) { const a = m.media ? (n === 1 ? 0 : -1.4 + 2.8 * c / (n - 1)) : 2 * Math.PI * c / n; ch(t.x + Math.sin(a) * R, t.z + Math.cos(a) * R, a + Math.PI); } }
+    else { const back = m.media ? n : Math.ceil(n / 2), front = n - back;
+      [[back, 1], [front, -1]].forEach(([k, sd]) => { for (let c = 0; c < k; c++) ch(t.x + (c - (k - 1) / 2) * Math.min(.6, t.w / k), t.z + sd * (t.d / 2 + .35), sd > 0 ? Math.PI : 0); }); }
+    return out; }
+  function acomodar() { const m = montCfg(), old = st.items.filter(o => isMesa(o) || o.type === 'silla');
+    old.forEach(o => { world.remove(pieces.get(o.id)); pieces.delete(o.id); }); st.items = st.items.filter(o => !old.includes(o));
+    const tar = st.items.filter(o => o.type === 'tarima'), front = tar.length ? Math.max(...tar.map(o => o.z + footprint(o)[1] / 2)) : -room.d / 2 + 1;
+    const T = m.tipo === 'mesa' ? { w: 2.4, d: .9 } : { w: 1.8, d: 1.8 }, px = T.w + (m.tipo === 'mesa' ? 1 : 1.6), pz = T.d + 1.4;
+    const z0 = front + .7 + pz / 2, z1 = room.d / 2 - .5 - pz / 2, x1 = room.w / 2 - .6 - px / 2, cols = Math.max(1, Math.floor(2 * x1 / px) + 1), rows = Math.ceil(m.n / cols);
+    let k = 0; for (let r = 0; r < rows; r++) { const inRow = Math.min(cols, m.n - k), z = Math.min(z1, z0 + r * pz);
+      for (let c = 0; c < inRow; c++, k++) { const t = { id: uid(), type: m.tipo, w: T.w, h: .75, d: T.d, rot: 0, x: (c - (inRow - 1) / 2) * px, z, free: true }; if (m.mantel) t.mantel = m.color;
+        clampIn(t); st.items.push(t); chairsFor(t, m).forEach(o => { clampIn(o); st.items.push(o); }); } }
+    st.items.forEach(o => { if (isMesa(o) || o.type === 'silla') place(o); }); sel = null; multi = []; outline();
+    $('mMsg').textContent = z0 + (rows - 1) * pz > z1 + .01 ? `Ojo: ${m.n} mesas no caben con holgura; las últimas filas quedan encimadas.` : `${rows} ${rows === 1 ? 'fila' : 'filas'} de hasta ${cols} mesas.`; drawMesas(); save(); }
+  function setMesas(patch) { const m = montCfg(); Object.assign(m, patch); m.n = Math.max(1, Math.min(80, Math.round(m.n))); m.s = Math.max(1, Math.min(14, Math.round(m.s)));
+    if (Object.keys(patch).every(k => k === 'mantel' || k === 'color')) { st.items.filter(isMesa).forEach(t => { if (m.mantel) t.mantel = m.color; else delete t.mantel; place(t); }); drawMesas(); save(); } else acomodar(); }
+  function drawMesas() { const m = montCfg(), lug = st.items.filter(o => o.type === 'silla').length, mes = st.items.filter(isMesa).length;
+    $('mN').value = m.n; $('mS').value = m.s; $('mT').value = m.tipo; $('mM').checked = m.media; $('mC').checked = m.mantel; $('mCol').value = m.color; $('mTot').textContent = `· ${mes} mesas, ${lug} lugares`; }
+  $('mN').addEventListener('change', () => setMesas({ n: +$('mN').value || 1 })); $('mS').addEventListener('change', () => setMesas({ s: +$('mS').value || 1 }));
+  $('mT').addEventListener('change', () => setMesas({ tipo: $('mT').value })); $('mM').addEventListener('change', () => setMesas({ media: $('mM').checked }));
+  $('mC').addEventListener('change', () => setMesas({ mantel: $('mC').checked })); $('mCol').addEventListener('input', () => setMesas({ color: $('mCol').value, mantel: true }));
   function toggleMulti(id) { const it = st.items.find(o => o.id === id); if (!it) return; const grp = it.g ? st.items.filter(o => o.g === it.g).map(o => o.id) : [id];
     if (!multi.length && sel) multi = members().map(o => o.id);
     if (grp.every(x => multi.includes(x))) multi = multi.filter(x => !grp.includes(x)); else multi.push(...grp.filter(x => !multi.includes(x)));
@@ -286,8 +331,8 @@ export function createTaller(ctx) {
   $('sDrop').onclick = dropSel; $('sUndo').onclick = undo; $('tUndo').onclick = undo; $('sGrp').onclick = groupSel; $('sUng').onclick = ungroupSel;
   const del = () => { const list = members(); if (!list.length) return; list.forEach(it => { const g = pieces.get(it.id); world.remove(g); pieces.delete(it.id); }); st.items = st.items.filter(o => !list.includes(o)); sel = null; multi = []; outline(); save(); };
   $('sDel').onclick = del;
-  $('tStart').onclick = () => { $('tClear').onclick(); st.items = starter(room); st.items.forEach(it => { it.y = restY(it); place(it); }); save(); };
-  $('tClear').onclick = () => { st.items.forEach(it => { world.remove(pieces.get(it.id)); if (it.art) try { localStorage.removeItem(artKey(it.id)); } catch {} }); pieces.clear(); st.items = []; sel = null; outline(); save(); };
+  $('tStart').onclick = () => { $('tClear').onclick(); st.items = starter(room); delete st.mont; st.items.forEach(it => { it.y = restY(it); place(it); }); drawMesas(); save(); };
+  $('tClear').onclick = () => { st.items.forEach(it => { world.remove(pieces.get(it.id)); if (it.art) try { localStorage.removeItem(artKey(it.id)); } catch {} }); pieces.clear(); st.items = []; sel = null; outline(); drawMesas(); save(); };
   const num = (el, min, max) => { const v = parseFloat(String(el.value).replace(',', '.')) / (el.id[1] && /^[ts][WHD]$/.test(el.id) ? U : 1); return isFinite(v) ? Math.max(min, Math.min(max, v)) : null; };
   ['tW', 'tH', 'tD'].forEach(id => $(id).addEventListener('change', () => {
     const v = num($(id), 2, id === 'tH' ? 20 : 80); if (v == null) return; room[{ tW: 'w', tH: 'h', tD: 'd' }[id]] = v; resize(); }));
@@ -307,7 +352,7 @@ export function createTaller(ctx) {
     if (gh) { drag = gzStart(gh); if (!drag) return false; }
     else { const hh = ray.intersectObjects(handles, false)[0];
     if (hh) { drag = { handle: hh.object.userData.handle }; if (drag.handle === 'h') { const n = new THREE.Vector3(); C.getWorldDirection(n); n.y = 0; n.normalize(); drag.plane = new THREE.Plane().setFromNormalAndCoplanarPoint(n.negate(), hh.point); } }
-    else { const ph = ray.intersectObjects([...pieces.values()], true)[0];
+    else { const ph = ray.intersectObjects([...pieces.values()].filter(g => g.visible), true).find(h => h.object.visible);
       if (ph && (e.shiftKey || multiMode)) { toggleMulti(ph.object.userData.piece); if (!e.xr) e.stopImmediatePropagation(); return true; }
       if (ph) { const id = ph.object.userData.piece; if (!members().some(o => o.id === id)) select(id); else sel = id; const it = cur(); ray.ray.intersectPlane(floorPl, hit); drag = { it, dx: it.x - hit.x, dz: it.z - hit.z }; }
       else return false; } }
@@ -331,13 +376,14 @@ export function createTaller(ctx) {
     setUnit, get unit() { return U; },
     setDim(target, k, v) { if (target === 'room') { room[k] = Math.max(2, Math.min(k === 'h' ? 20 : 80, v)); resize(); return; } const it = cur(); if (!it) return;
       if (it.type === 'led' && k !== 'd') v = Math.max(.5, Math.round(v / .5) * .5); it[k] = Math.max(.01, Math.min(40, v)); clampIn(it); place(it); followLeds(it); outline(); save(); },
+    get mesas() { return st ? { ...montCfg(), lugares: st.items.filter(o => o.type === 'silla').length } : null; }, setMesas, get capas() { return Object.entries(CAPAS).map(([k, [n]]) => ({ k, n, on: !hidden(k) })); }, setCapa,
     undo, get canUndo() { return hist.length > 0; }, drop: dropSel, group: groupSel, ungroup: ungroupSel, get multiCount() { return multi.length; }, get grouped() { const it = st && cur(); return !!it?.g && multi.length < 2; },
     get multiMode() { return multiMode; }, set multiMode(v) { multiMode = !!v; },
     xrCarry() { const it = st && cur(); if (!it) return false; delete it.free; drag = { it, dx: 0, dz: 0 }; O.enabled = false; return true; },
     xrDown: rc => down({ xr: rc }), xrMove: rc => move({ xr: rc }), xrUp: up, get room() { return room; }, get selected() { return st ? cur() : null; },
     enter(k, def) { key = 'mpp-taller-' + k; active = true; pieces.clear(); sel = null; multi = []; selBox = selTag = null;
       st = load(key); if (!st) { const r = { ...(def || DEFAULT_ROOM) }; st = { room: r, items: def ? [] : starter(r) }; } room = st.room; hist = []; snap = JSON.stringify(st);
-      $('tpEj').textContent = st.touched ? '' : '· '+(room.name||'')+''; setUnit(U); drawRoom(); st.items.forEach(place); outline(); P.hidden = false; const h3 = document.getElementById('hint3'); if (h3) { h3.dataset.t = h3.dataset.t || h3.textContent; h3.textContent = 'Arrastra el fondo para girar, la rueda o dos dedos para acercar. Arrastra una pieza para moverla.'; }
+      $('tpEj').textContent = st.touched ? '' : '· '+(room.name||'')+''; setUnit(U); drawRoom(); st.items.forEach(place); outline(); drawMesas(); drawCapas(); P.hidden = false; const h3 = document.getElementById('hint3'); if (h3) { h3.dataset.t = h3.dataset.t || h3.textContent; h3.textContent = 'Arrastra el fondo para girar, la rueda o dos dedos para acercar. Arrastra una pieza para moverla.'; }
       O.maxDistance = 70; O.minDistance = 2; O.maxPolarAngle = 1.5; O.minPolarAngle = .2;
       const far = Math.max(room.w, room.d); return { cam: [room.w * .15, far * .55 + 3, room.d / 2 + far * .55], tgt: [0, .8, 0] }; },
     leave() { gizmo && world.remove(gizmo); gizmo = null; gHandles = []; const h3 = document.getElementById('hint3'); if (h3 && h3.dataset.t) h3.textContent = h3.dataset.t; active = false; drag = null; P.hidden = true; roomGroup = null; O.enabled = true; },
