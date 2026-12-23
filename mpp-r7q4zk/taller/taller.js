@@ -688,6 +688,7 @@ export function createTaller(ctx) {
     get escenario() { const it = st && cur(); if (!it || it.type !== 'modulo') return null; const z = it.zonas || []; return { tira: it.tira ? tiraOf(it).length : 0, imp: !it.offImp, pro: !it.offPro, luz: !!it.luz && !it.offLuz, zonas: z.length, z: zSel, zona: z[zSel] || null, video: it.vname || '' }; },
     _pick(ids) { multi = ids.slice(); sel = ids[0]; outline(); }, get _items() { return st ? st.items : []; },
     get forros() { return { cub: Object.entries(CUBIERTAS).map(([k, [n, c]]) => ({ k, n, c })), fal: Object.entries(FALDAS).map(([k, [n, c]]) => ({ k, n, c })) }; },
+    get color() { const it = st && cur(); return it ? it.color || null : null; }, setColor(c) { const list = members().filter(o => o.type !== 'silla' && !CATALOG[o.type].luzK); if (!list.length) return; list.forEach(o => { o.color = c; place(o); }); outline(); save(); },
     setLuz, setAmb, setCalidad: q => { setCalidad(q); save(); }, get calidad() { return st?.cal || 'alta'; }, get amb() { return st?.amb || 'trabajo'; }, LPAL,
     setEsc, get escTxt() { const it = st && cur(); return it ? escTxt(it) : ''; },
     alinear, unirTira, separar, modToggle, addZona: () => { const it = cur(); if (it) addZona(it); }, nextZona: () => { const it = cur(); const n = it?.zonas?.length || 0; if (n) { zSel = (zSel + 1) % n; modInfo(it); } }, quitarZona: () => $('eZX').onclick(), setZona,

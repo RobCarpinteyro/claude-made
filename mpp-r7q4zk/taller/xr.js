@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
-import { createTaller } from './taller.js?v=1798067020';
+import { createTaller } from './taller.js?v=1798067169';
 
 const $ = id => document.getElementById(id);
 const V3 = $('v3'), canvas = $('c3');
@@ -31,7 +31,7 @@ let view;
 document.fonts.ready.then(() => { view = taller.enter('publico'); C.position.set(...view.cam); O.target.set(...view.tgt); O.update(); });
 
 // ---------- panel de mano (Quest): traslúcido, con botón señalado iluminado y teclado para medidas ----------
-const PW = 1024, PH = 860; let BTN = [], hoverIdx = -1, mode = 'main', pad = null, msg = '', bk = 'img', lastLuz = '#7fd8ff'; const thumbs = new Map();
+const PW = 1024, PH = 860; let recent = [], BTN = [], hoverIdx = -1, mode = 'main', pad = null, msg = '', bk = 'img', lastLuz = '#7fd8ff'; const thumbs = new Map();
 const panel = label(() => {}, PW, PH, .3); panel.material.opacity = .95; panel.material.depthWrite = false;
 const T = { w: 'Ancho', h: 'Alto', d: 'Fondo' };
 const fmt = v => taller.unit === 100 ? `${Math.round(v * 100)} cm` : `${Math.round(v * 100) / 100} m`;
@@ -42,7 +42,7 @@ const openPad = (target, k) => { const it = taller.selected; if (target === 'pie
 function layout() { const r = taller.room, it = taller.selected, L = [];
   const row = (y, items, h = 84) => { const n = items.length, bw = (PW - 64 - (n - 1) * 10) / n; items.forEach(([txt, fn, on, sw], k) => L.push({ x: 32 + k * (bw + 10), y, w: bw, h, txt, fn, on, sw })); };
   if (mode === 'main') {
-    L.push({ head: 'Salón', y: 52 }, { head: 'v 6:00 pm', y: 52, small: true, x0: 170 });
+    L.push({ head: 'Salón', y: 52 }, { head: 'v 6:10 pm', y: 52, small: true, x0: 170 });
     L.push({ x: PW - 32 - 430, y: 14, w: 200, h: 62, txt: '↶ Deshacer', fn: () => { taller.undo(); carrier = null; }, on: false },
       { x: PW - 32 - 210, y: 14, w: 100, h: 62, txt: 'm', fn: () => taller.setUnit(1), on: taller.unit === 1 },
       { x: PW - 32 - 100, y: 14, w: 100, h: 62, txt: 'cm', fn: () => taller.setUnit(100), on: taller.unit === 100 });
@@ -56,6 +56,7 @@ function layout() { const r = taller.room, it = taller.selected, L = [];
       row(676, [['Dejar caer', () => taller.drop()], ['Elegir varias', () => { taller.multiMode = !taller.multiMode; }, taller.multiMode],
         ...(['luz', 'barra', 'direccional', 'seguidor', 'cabeza'].includes(it.type) ? [['Luz ›', () => { mode = 'luzp'; }]] : []),
         ...(it.type === 'tarima' ? [['Forro ›', () => { mode = 'forro'; }]] : []),
+        ...(['mampara', 'muro', 'modulo', 'pantalla', 'redonda', 'mesa'].includes(it.type) ? [['Color ›', () => { mode = 'color'; }]] : []),
         ...(it.type === 'tarima' ? [[`Escaleras: ${({ ambos: 'ambos', izq: 'izq.', der: 'der.', no: 'no' })[it.esc || 'ambos']}`, () => { const o = ['ambos', 'izq', 'der', 'no']; taller.setEsc('esc', o[(o.indexOf(it.esc || 'ambos') + 1) % 4]); }]] : []),
         ...(it.type === 'modulo' ? [['Escenario ›', () => { mode = 'esc'; }]] : it.type === 'mampara' ? [['Impresión ›', () => { mode = 'biblio'; }]] : it.type === 'led' ? [['Video ›', () => { mode = 'biblio'; }]] : []),
         ...(n > 1 ? [['Agrupar', () => { taller.group(); taller.multiMode = false; }]] : taller.grouped ? [['Desagrupar', () => taller.ungroup()]] : [])]); }
@@ -94,7 +95,9 @@ function layout() { const r = taller.room, it = taller.selected, L = [];
     row(186, [['Seguidor', ad('seguidor')], ['Cabeza móvil', ad('cabeza')]], 100);
     L.push({ head: 'Ambiente del salón', y: 340 });
     row(360, [['Trabajo', () => taller.setAmb('trabajo'), amb === 'trabajo'], ['Evento', () => taller.setAmb('evento'), amb === 'evento'], ['Show', () => taller.setAmb('show'), amb === 'show']], 100);
-    L.push({ head: 'La barra LED va en el piso junto a la pared; gírala para que bañe la pared.', y: 520, small: true });
+    L.push({ head: 'Calidad de imagen', y: 500 }); const q = taller.calidad;
+    row(520, [['Alta: brillo y sombras', () => taller.setCalidad('alta'), q !== 'ligera'], ['Ligera (más fluida)', () => taller.setCalidad('ligera'), q === 'ligera']], 90);
+    L.push({ head: 'La barra LED va en el piso junto a la pared; gírala para que bañe la pared.', y: 650, small: true });
     row(716, [['‹ Volver', () => { mode = 'main'; }], ['↶ Deshacer', () => taller.undo()]]);
   } else if (mode === 'luzp') { if (!it) { mode = 'main'; return layout(); } const P2 = taller.LPAL, col = it.col, cam = it.modo === 'cambio', S2 = p => () => taller.setLuz(p), D = { luz: [40, 0], barra: [0, 0], direccional: [22, 35], seguidor: [9, 45], cabeza: [6, 30] }[it.type] || [20, 0];
     const ang = it.ang ?? D[0], tilt = it.tilt ?? D[1], li = it.lint ?? 100;
@@ -125,6 +128,18 @@ function layout() { const r = taller.room, it = taller.selected, L = [];
     L.push({ head: 'Capas (apagar solo oculta)', y: 506 }); const cp = taller.capas.map(c => [c.n.replace('Mamparas y estructuras', 'Estructuras').replace('Pantallas y LED', 'Pantallas'), () => taller.setCapa(c.k, !c.on), c.on]);
     row(516, cp.slice(0, 4), 80); row(606, cp.slice(4), 80);
     row(716, [['‹ Volver', () => { mode = 'main'; }], ['Sillas ›', () => { mode = 'sillas'; }], ['Rescatar', () => taller.rescue()], ['↶ Deshacer', () => taller.undo()]]);
+  } else if (mode === 'color') { const cur = taller.color || '#f4f1ea', pick = c => () => { taller.setColor(c); recent = [c, ...recent.filter(x => x !== c)].slice(0, 12); };
+    const hsl = (h, s, l) => { const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l), f = n => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)); return '#' + [f(0), f(8), f(4)].map(x => Math.round(x * 255).toString(16).padStart(2, '0')).join(''); };
+    const toHsl = hex => { const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn; let h = 0, s2 = 0;
+      if (d) { s2 = d / (1 - Math.abs(2 * l - 1)); h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h = (h * 60 + 360) % 360; } return [h, s2, l]; };
+    L.push({ head: `Color · ${cur}`, y: 52 }); L.push({ x: 820, y: 18, w: 172, h: 50, txt: '', sw: cur });
+    const H = [0, 15, 30, 45, 60, 90, 130, 170, 195, 215, 240, 270, 300, 330], LS = [.88, .74, .6, .46, .33, .2];
+    LS.forEach((l, r) => row(78 + r * 74, H.map(h => { const c = hsl(h, l > .8 ? .7 : .78, l); return ['', pick(c), c === cur, c]; }), 66));
+    row(78 + 6 * 74, [1, .93, .85, .75, .62, .5, .4, .3, .22, .15, .09, .05, .02, 0].map(v => { const c = hsl(0, 0, v); return ['', pick(c), c === cur, c]; }), 66);
+    const [h0, s0, l0] = toHsl(cur), adj = (dh, ds, dl) => pick(hsl((h0 + dh + 360) % 360, Math.max(0, Math.min(1, s0 + ds)), Math.max(0, Math.min(1, l0 + dl))));
+    row(604, [['Aclarar', adj(0, 0, .07)], ['Oscurecer', adj(0, 0, -.07)], ['Avivar', adj(0, .12, 0)], ['Apagar', adj(0, -.12, 0)], ['◀ Tono', adj(-8, 0, 0)], ['Tono ▶', adj(8, 0, 0)]], 70);
+    if (recent.length) { L.push({ head: 'Recientes', y: 702, small: true }); const bw = (PW - 64 - 11 * 10) / 12; recent.forEach((c, k) => L.push({ x: 32 + k * (bw + 10), y: 712, w: bw, h: 50, txt: '', fn: pick(c), on: c === cur, sw: c })); }
+    row(772, [['‹ Volver', () => { mode = 'main'; }], ['↶ Deshacer', () => taller.undo()]], 70);
   } else if (mode === 'sillas') { const m = taller.mesas, M = p => () => taller.setMesas(p), est = m.silla || 'tapizada', PAL = ['#ffffff', '#f4f1ea', '#c9c3b6', '#1b1b1f', '#1d2a44', '#2f6fd6', '#6a3fd0', '#b3262e', '#c9a14a', '#2e8b57'];
     L.push({ head: 'Sillas · estilo', y: 52 });
     row(76, [['Tapizada', M({ silla: 'tapizada' }), est === 'tapizada'], ['Tiffany dorada', M({ silla: 'tiffany' }), est === 'tiffany'], ['Acrílico', M({ silla: 'ghost' }), est === 'ghost']]);
