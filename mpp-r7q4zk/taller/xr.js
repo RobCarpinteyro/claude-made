@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
-import { createTaller } from './taller.js?v=1798067169';
+import { createTaller } from './taller.js?v=1798067380';
 
 const $ = id => document.getElementById(id);
 const V3 = $('v3'), canvas = $('c3');
@@ -42,7 +42,7 @@ const openPad = (target, k) => { const it = taller.selected; if (target === 'pie
 function layout() { const r = taller.room, it = taller.selected, L = [];
   const row = (y, items, h = 84) => { const n = items.length, bw = (PW - 64 - (n - 1) * 10) / n; items.forEach(([txt, fn, on, sw], k) => L.push({ x: 32 + k * (bw + 10), y, w: bw, h, txt, fn, on, sw })); };
   if (mode === 'main') {
-    L.push({ head: 'Salón', y: 52 }, { head: 'v 6:10 pm', y: 52, small: true, x0: 170 });
+    L.push({ head: 'Salón', y: 52 }, { head: 'v 6:15 pm', y: 52, small: true, x0: 170 });
     L.push({ x: PW - 32 - 430, y: 14, w: 200, h: 62, txt: '↶ Deshacer', fn: () => { taller.undo(); carrier = null; }, on: false },
       { x: PW - 32 - 210, y: 14, w: 100, h: 62, txt: 'm', fn: () => taller.setUnit(1), on: taller.unit === 1 },
       { x: PW - 32 - 100, y: 14, w: 100, h: 62, txt: 'cm', fn: () => taller.setUnit(100), on: taller.unit === 100 });
@@ -55,9 +55,8 @@ function layout() { const r = taller.room, it = taller.selected, L = [];
       row(582, [['Traer aquí', carry], ['Girar', () => $('sRot').click()], ['Duplicar', () => $('sDup').click()], ['Alinear ›', () => { mode = 'al'; msg = ''; }], ...(it.type === 'modulo' ? [['Forma', () => $('sForm').click()]] : []), ['Borrar', () => $('sDel').click()]]);
       row(676, [['Dejar caer', () => taller.drop()], ['Elegir varias', () => { taller.multiMode = !taller.multiMode; }, taller.multiMode],
         ...(['luz', 'barra', 'direccional', 'seguidor', 'cabeza'].includes(it.type) ? [['Luz ›', () => { mode = 'luzp'; }]] : []),
-        ...(it.type === 'tarima' ? [['Forro ›', () => { mode = 'forro'; }]] : []),
+        ...(it.type === 'tarima' ? [['Tarima ›', () => { mode = 'forro'; }]] : []),
         ...(['mampara', 'muro', 'modulo', 'pantalla', 'redonda', 'mesa'].includes(it.type) ? [['Color ›', () => { mode = 'color'; }]] : []),
-        ...(it.type === 'tarima' ? [[`Escaleras: ${({ ambos: 'ambos', izq: 'izq.', der: 'der.', no: 'no' })[it.esc || 'ambos']}`, () => { const o = ['ambos', 'izq', 'der', 'no']; taller.setEsc('esc', o[(o.indexOf(it.esc || 'ambos') + 1) % 4]); }]] : []),
         ...(it.type === 'modulo' ? [['Escenario ›', () => { mode = 'esc'; }]] : it.type === 'mampara' ? [['Impresión ›', () => { mode = 'biblio'; }]] : it.type === 'led' ? [['Video ›', () => { mode = 'biblio'; }]] : []),
         ...(n > 1 ? [['Agrupar', () => { taller.group(); taller.multiMode = false; }]] : taller.grouped ? [['Desagrupar', () => taller.ungroup()]] : [])]); }
     else row(488, [['Elegir varias', () => { taller.multiMode = !taller.multiMode; }, taller.multiMode]]);
@@ -111,13 +110,18 @@ function layout() { const r = taller.room, it = taller.selected, L = [];
     row(716, [['‹ Volver', () => { mode = 'main'; }], ['↶ Deshacer', () => taller.undo()]]);
   } else if (mode === 'forro') { if (!it) { mode = 'main'; return layout(); } const cub = it.cubierta || 'alfombra', fal = it.falda || 'telaN', F = taller.forros, S3 = (k, v) => () => taller.setEsc(k, v);
     const ALF = ['#1d2a44', '#141518', '#5a5e66', '#7a1520', '#2f6fd6', '#6a3fd0', '#2e8b57', '#c9a14a', '#b3262e', '#e9e9ec'];
-    L.push({ head: 'Cubierta', y: 52 });
-    row(70, [['Alfombra', S3('cubierta', 'alfombra'), cub === 'alfombra'], ['Charol negro mate', S3('cubierta', 'charolNM'), cub === 'charolNM'], ['Charol negro brillo', S3('cubierta', 'charolNB'), cub === 'charolNB']]);
-    row(164, [['Charol blanco mate', S3('cubierta', 'charolBM'), cub === 'charolBM'], ['Charol blanco brillo', S3('cubierta', 'charolBB'), cub === 'charolBB']]);
-    if (cub === 'alfombra') { L.push({ head: 'Color de la alfombra', y: 286, small: true }); row(298, ALF.map(c => ['', S3('alf', c), (it.alf || '#1d2a44') === c, c]), 70); }
-    L.push({ head: 'Faldón', y: 414 });
-    row(432, F.fal.slice(0, 3).map(f => [f.n.replace('Faldón de ', ''), S3('falda', f.k), fal === f.k]));
-    row(526, F.fal.slice(3).map(f => [f.n.replace(' (arte)', ''), S3('falda', f.k), fal === f.k]));
+    const e = it.esc || 'ambos', ep = it.escPos || 'atras';
+    L.push({ head: 'Escaleras', y: 48 });
+    row(62, [['A los dos lados', S3('esc', 'ambos'), e === 'ambos'], ['Solo izquierda', S3('esc', 'izq'), e === 'izq'], ['Solo derecha', S3('esc', 'der'), e === 'der'], ['Sin escaleras', S3('esc', 'no'), e === 'no']], 70);
+    row(140, [['Atrás', S3('escPos', 'atras'), ep === 'atras'], ['Al centro', S3('escPos', 'centro'), ep === 'centro'], ['Al frente', S3('escPos', 'frente'), ep === 'frente']], 70);
+    L.push({ head: (taller.escTxt || '').replace(/^Escaleras: /, '').replace(' de desarrollo', ''), y: 240, small: true });
+    L.push({ head: 'Cubierta', y: 280 });
+    row(294, [['Alfombra', S3('cubierta', 'alfombra'), cub === 'alfombra'], ['Charol negro mate', S3('cubierta', 'charolNM'), cub === 'charolNM'], ['Charol negro brillo', S3('cubierta', 'charolNB'), cub === 'charolNB']], 70);
+    row(372, [['Charol blanco mate', S3('cubierta', 'charolBM'), cub === 'charolBM'], ['Charol blanco brillo', S3('cubierta', 'charolBB'), cub === 'charolBB']], 70);
+    if (cub === 'alfombra') row(452, ALF.map(c => ['', S3('alf', c), (it.alf || '#1d2a44') === c, c]), 54);
+    L.push({ head: 'Faldón', y: 540 });
+    row(554, F.fal.slice(0, 3).map(f => [f.n.replace('Faldón de ', ''), S3('falda', f.k), fal === f.k]), 70);
+    row(632, F.fal.slice(3).map(f => [f.n.replace(' (arte)', ''), S3('falda', f.k), fal === f.k]), 70);
     row(716, [['‹ Volver', () => { mode = 'main'; }], ['↶ Deshacer', () => taller.undo()]]);
   } else if (mode === 'mesas') { const m = taller.mesas, M = p => () => taller.setMesas(p), PAL = ['#ffffff', '#f4f1ea', '#c9c3b6', '#1b1b1f', '#1d2a44', '#2f6fd6', '#6a3fd0', '#b3262e', '#c9a14a', '#2e8b57'];
     L.push({ head: `Mesas · ${m.lugares} lugares`, y: 52 });
