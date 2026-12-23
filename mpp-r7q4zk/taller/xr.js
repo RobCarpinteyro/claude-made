@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
-import { createTaller } from './taller.js?v=1798067380';
+import { createTaller } from './taller.js?v=1798067540';
 
 const $ = id => document.getElementById(id);
 const V3 = $('v3'), canvas = $('c3');
@@ -32,6 +32,10 @@ document.fonts.ready.then(() => { view = taller.enter('publico'); C.position.set
 
 // ---------- panel de mano (Quest): traslúcido, con botón señalado iluminado y teclado para medidas ----------
 const PW = 1024, PH = 860; let recent = [], BTN = [], hoverIdx = -1, mode = 'main', pad = null, msg = '', bk = 'img', lastLuz = '#7fd8ff'; const thumbs = new Map();
+// posición del menú en la mano izquierda: palma (de lado, mirando hacia la otra mano), palma volteada, o encima del control
+const POSES = [{ n: 'palma', p: [.17, .02, -.05], r: [-Math.PI / 2, Math.PI / 2, 0] }, { n: 'palma volteada', p: [.17, .02, -.05], r: [Math.PI / 2, Math.PI / 2, 0] }, { n: 'encima', p: [0, .03, -.1], r: [-1.25, 0, 0] }];
+let pose = +(localStorage.getItem('mpp_taller_pose') || 0) % POSES.length;
+function poseMenu(step = 0) { pose = (pose + step) % POSES.length; localStorage.setItem('mpp_taller_pose', pose); const q = POSES[pose]; panel.position.set(...q.p); panel.rotation.set(...q.r); }
 const panel = label(() => {}, PW, PH, .3); panel.material.opacity = .95; panel.material.depthWrite = false;
 const T = { w: 'Ancho', h: 'Alto', d: 'Fondo' };
 const fmt = v => taller.unit === 100 ? `${Math.round(v * 100)} cm` : `${Math.round(v * 100) / 100} m`;
@@ -42,7 +46,7 @@ const openPad = (target, k) => { const it = taller.selected; if (target === 'pie
 function layout() { const r = taller.room, it = taller.selected, L = [];
   const row = (y, items, h = 84) => { const n = items.length, bw = (PW - 64 - (n - 1) * 10) / n; items.forEach(([txt, fn, on, sw], k) => L.push({ x: 32 + k * (bw + 10), y, w: bw, h, txt, fn, on, sw })); };
   if (mode === 'main') {
-    L.push({ head: 'Salón', y: 52 }, { head: 'v 6:15 pm', y: 52, small: true, x0: 170 });
+    L.push({ head: 'Salón', y: 52 }, { head: 'v 6:20 pm', y: 52, small: true, x0: 170 }, { x: 330, y: 14, w: 190, h: 62, txt: 'Menú ↻', fn: () => poseMenu(1), on: false });
     L.push({ x: PW - 32 - 430, y: 14, w: 200, h: 62, txt: '↶ Deshacer', fn: () => { taller.undo(); carrier = null; }, on: false },
       { x: PW - 32 - 210, y: 14, w: 100, h: 62, txt: 'm', fn: () => taller.setUnit(1), on: taller.unit === 1 },
       { x: PW - 32 - 100, y: 14, w: 100, h: 62, txt: 'cm', fn: () => taller.setUnit(100), on: taller.unit === 100 });
@@ -196,7 +200,7 @@ for (let i = 0; i < 2; i++) {
   const dot = new THREE.Mesh(dotGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false })); dot.renderOrder = 20; dot.visible = false; S.add(dot);
   const st = { c, grip, line, dot, rc: new THREE.Raycaster(), hand: '', dragging: false, gp: null, prevX: false };
   c.addEventListener('connected', e => { st.hand = e.data.handedness; st.gp = e.data.gamepad;
-    if (st.hand === 'left') { grip.add(panel); panel.position.set(0, .03, -.1); panel.rotation.set(-1.25, 0, 0); line.visible = false; } });
+    if (st.hand === 'left') { grip.add(panel); poseMenu(); line.visible = false; } });
   c.addEventListener('disconnected', () => { st.gp = null; });
   const press = () => { aim(st);
     if (carrier) { taller.xrUp(); carrier = null; buzz(st, .7, 40); drawPanel(); return; }
