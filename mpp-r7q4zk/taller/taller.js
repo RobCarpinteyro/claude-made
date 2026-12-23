@@ -790,6 +790,8 @@ export function createTaller(ctx) {
     get multiMode() { return multiMode; }, set multiMode(v) { multiMode = !!v; },
     xrPush(d) { if (drag && drag.xrDist) drag.xrDist = Math.max(.6, Math.min(25, drag.xrDist + d)); },
     xrCarry() { const it = st && cur(); if (!it || isLocked(members())) return false; delete it.free; drag = { it, dx: 0, dz: 0, xrDist: 3 }; O.enabled = false; return true; },
+    xrSeat: rc => { const ph = rc.intersectObjects([...pieces.values()].filter(g => g.visible), true).find(h => h.object.visible); if (!ph) return null; const it = st.items.find(o => o.id === ph.object.userData.piece); return it && it.type === 'silla' ? { x: it.x, z: it.z, ang: it.ang ?? 0, dist: ph.distance } : null; },
+    xrFloor: rc => { const ph = rc.intersectObjects([...pieces.values()].filter(g => g.visible), true).find(h => h.object.visible); return ph ? ph.distance : Infinity; },
     xrHit: rc => { if (rc.intersectObjects(gHandles, false)[0]) return true; const ph = rc.intersectObjects([...pieces.values()].filter(g => g.visible), true).find(h => h.object.visible); if (!ph) return false; const it = st.items.find(o => o.id === ph.object.userData.piece); return !!it && it.type !== 'silla' && it.type !== 'redonda' && it.type !== 'mesa'; },
     xrDown: rc => down({ xr: rc }), xrMove: rc => move({ xr: rc }), xrUp: up, get room() { return room; }, get selected() { return st ? cur() : null; },
     enter(k, def) { key = 'mpp-taller-' + k; active = true; pieces.clear(); sel = null; multi = []; selBox = selTag = null;

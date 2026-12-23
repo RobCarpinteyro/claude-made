@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
 import { XRHandModelFactory } from 'three/addons/webxr/XRHandModelFactory.js';
-import { createTaller } from './taller.js?v=1798068941';
+import { createTaller } from './taller.js?v=1798069010';
 
 const $ = id => document.getElementById(id);
 const V3 = $('v3'), canvas = $('c3');
@@ -70,7 +70,7 @@ const openPad = (target, k) => { const it = taller.selected; if (target === 'pie
 function layout() { const r = taller.room, it = taller.selected, L = [];
   const row = (y, items, h = 84) => { const n = items.length, bw = (PW - 64 - (n - 1) * 10) / n; items.forEach(([txt, fn, on, sw], k) => L.push({ x: 32 + k * (bw + 10), y, w: bw, h, txt, fn, on, sw })); };
   if (mode === 'main') {
-    L.push({ head: 'Salón', y: 52 }, { head: 'v 7:20 pm', y: 52, small: true, x0: 170 }, { x: 330, y: 14, w: 190, h: 62, txt: 'Ventana ›', fn: () => { mode = 'menu'; }, on: false }, { x: 530, y: 14, w: 230, h: 62, txt: 'Moverte ›', fn: () => { mode = 'mover'; }, on: false });
+    L.push({ head: 'Salón', y: 52 }, { head: 'v 7:25 pm', y: 52, small: true, x0: 170 }, { x: 330, y: 14, w: 190, h: 62, txt: 'Ventana ›', fn: () => { mode = 'menu'; }, on: false }, { x: 530, y: 14, w: 230, h: 62, txt: 'Moverte ›', fn: () => { mode = 'mover'; }, on: false });
     L.push({ x: PW - 32 - 430, y: 14, w: 200, h: 62, txt: '↶ Deshacer', fn: () => { taller.undo(); carrier = null; }, on: false },
       { x: PW - 32 - 210, y: 14, w: 100, h: 62, txt: 'm', fn: () => taller.setUnit(1), on: taller.unit === 1 },
       { x: PW - 32 - 100, y: 14, w: 100, h: 62, txt: 'cm', fn: () => taller.setUnit(100), on: taller.unit === 100 });
@@ -174,7 +174,7 @@ function layout() { const r = taller.room, it = taller.selected, L = [];
     row(772, [['‹ Volver', () => { mode = 'main'; }], ['↶ Deshacer', () => taller.undo()]], 70);
   } else if (mode === 'mover') { L.push({ head: 'Cómo moverte', y: 52 });
     [['Caminar', 'palanca IZQUIERDA (hacia donde la empujes)'], ['Girar 30°', 'palanca DERECHA a los lados'], ['Saltar lejos', 'palanca DERECHA adelante, apunta al piso y suelta'],
-     ['Jalarte', 'aprieta el GRIP (botón del costado) en el aire'], ['', 'y jala la mano hacia ti, como una cuerda'], ['Menú', 'X o A lo trae enfrente; otra vez lo cierra'], ['Agarrar pieza', 'apunta y jala el GATILLO'], ['Sin controles', 'pellizca en el aire y jala para avanzar'], ['', 'botón ☰ Menú en tu muñeca izquierda']].forEach(([a, b], k) => {
+     ['Jalarte', 'aprieta el GRIP (botón del costado) en el aire'], ['', 'y jala la mano hacia ti, como una cuerda'], ['Menú', 'X o A lo trae enfrente; otra vez lo cierra'], ['Agarrar pieza', 'apunta y jala el GATILLO'], ['Sin controles', 'apunta al piso y pellizca: te pasas ahí'], ['Sentarte', 'apunta a una silla y pellizca o jala el gatillo'], ['', 'con manos: botón ☰ Menú en tu muñeca izquierda']].forEach(([a, b], k) => {
       if (a) L.push({ head: a, y: 110 + k * 64, x0: 34 }); L.push({ head: b, y: 110 + k * 64, small: true, x0: 300 }); });
     row(720, [['‹ Volver', () => { mode = 'main'; }], ['Volver a la entrada', () => { const r = taller.room; rig.position.set(0, 0, r.d / 2 - 1.5); rig.rotation.set(0, 0, 0); win.yaw = 0; setTimeout(winOpen, 50); }]], 90);
   } else if (mode === 'menu') { L.push({ head: 'Acomodar esta ventana', y: 52 });
@@ -268,10 +268,11 @@ for (let i = 0; i < 2; i++) {
   // con manos: pellizcar en el vacío y jalar = avanzar; un pellizco corto en el vacío quita la selección
   c.addEventListener('selectstart', () => { aim(st);
     if (menuBtn.visible && menuBtn.parent && st.rc.intersectObject(menuBtn, false)[0]) { win.yaw = 0; winOpen(); return; }
-    if (st.isHand) { const onUi = panel.visible && (st.rc.intersectObject(bar, false)[0] || st.rc.intersectObject(panel, false)[0]);
-      if (!carrier && !onUi && !taller.xrHit?.(st.rc)) { st.wgrab = st.c.position.clone(); st.pinch0 = st.c.position.clone(); return; } }
+    const onUi = panel.visible && (st.rc.intersectObject(bar, false)[0] || st.rc.intersectObject(panel, false)[0]);
+    if (!carrier && !onUi) { const seat = taller.xrSeat(st.rc); if (seat) { sitAt(seat); buzz(st, .6, 40); return; } // apuntar a una silla y pellizcar o jalar el gatillo: te sientas
+      if (st.isHand && st.tpTarget) { st.pendTp = st.tpTarget.clone(); return; } } // con manos: pellizco en el piso = te pasas ahí al soltar
     press(); });
-  c.addEventListener('selectend', () => { if (st.pinch0) { const moved = st.pinch0.distanceTo(st.c.position) > .04; st.pinch0 = null; st.wgrab = null; if (!moved) { press(); release(); } return; } release(); });
+  c.addEventListener('selectend', () => { if (st.pendTp) { teleportTo(st.pendTp.x, st.pendTp.z, null, null); st.pendTp = null; buzz(st, .6, 40); taller.xrDown(st.rc); taller.xrUp(); return; } release(); });
   // grip en el vacío: agarras el salón y te jalas con la mano para avanzar (como trepar por el aire)
   c.addEventListener('squeezestart', () => { aim(st); const onUi = panel.visible && (st.rc.intersectObject(bar, false)[0] || st.rc.intersectObject(panel, false)[0]);
     if (!carrier && !onUi && !taller.xrHit?.(st.rc)) { st.wgrab = st.c.position.clone(); buzz(st, .3, 20); return; } press(); });
@@ -297,11 +298,24 @@ let barHov = null, turnReady = true;
 // teletransporte: empuja la palanca derecha hacia adelante, apunta al piso y suelta la palanca
 const tpRing = new THREE.Mesh(new THREE.RingGeometry(.22, .3, 40), new THREE.MeshBasicMaterial({ color: 0x5ee7ff, transparent: true, opacity: .85, depthTest: false })); tpRing.rotation.x = -Math.PI / 2; tpRing.renderOrder = 25; tpRing.visible = false; S.add(tpRing);
 const floorPl = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), tpHit = new THREE.Vector3(), pullD = new THREE.Vector3();
-function handMove() { menuBtn.visible = !panel.visible && !!menuBtn.parent; ctrls.forEach(st => { if (!st.wgrab) return; pullD.copy(st.c.position).sub(st.wgrab); pullD.y = 0; pullD.applyAxisAngle(THREE.Object3D.DEFAULT_UP, rig.rotation.y).multiplyScalar(1.6); rig.position.sub(pullD); rig.updateMatrixWorld(); st.wgrab.copy(st.c.position); });
+// moverte como en los salones del Quest: apuntas al piso (círculo) o a una silla (te sientas viendo hacia su mesa)
+const hwTmp = new THREE.Vector3(), dTmp = new THREE.Vector3();
+function teleportTo(x, z, eye, yaw) { const cam = R.xr.getCamera(); cam.getWorldPosition(hwTmp);
+  if (yaw != null) { cam.getWorldDirection(dTmp); const hy = Math.atan2(-dTmp.x, -dTmp.z), rot = yaw - hy; const off = rig.position.clone().sub(hwTmp).applyAxisAngle(THREE.Object3D.DEFAULT_UP, rot); rig.position.copy(hwTmp).add(off); rig.rotation.y += rot; }
+  rig.position.x += x - hwTmp.x; rig.position.z += z - hwTmp.z; rig.position.y = eye != null ? rig.position.y + eye - hwTmp.y : 0; rig.updateMatrixWorld(); setTimeout(() => { if (panel.visible && win.follow) winOpen(); }, 60); }
+function sitAt(seat) { teleportTo(seat.x, seat.z, 1.15, seat.ang + Math.PI); }
+const seatRing = new THREE.Mesh(new THREE.RingGeometry(.28, .36, 40), new THREE.MeshBasicMaterial({ color: 0xffd36b, transparent: true, opacity: .9, depthTest: false })); seatRing.rotation.x = -Math.PI / 2; seatRing.renderOrder = 25; seatRing.visible = false; S.add(seatRing);
+const handRing = tpRing.clone(); handRing.visible = false; S.add(handRing);
+function handMove() { menuBtn.visible = !panel.visible && !!menuBtn.parent; seatRing.visible = false; handRing.visible = false;
+  ctrls.forEach(st => { st.tpTarget = null; if (!st.line.visible || carrier || st.dragging) return; aim(st);
+    if (panel.visible && (st.rc.intersectObject(bar, false)[0] || st.rc.intersectObject(panel, false)[0])) return;
+    const seat = taller.xrSeat(st.rc); if (seat) { seatRing.position.set(seat.x, .03, seat.z); seatRing.visible = true; return; }
+    if (st.isHand && st.rc.ray.intersectPlane(floorPl, tpHit) && tpHit.distanceTo(st.rc.ray.origin) < 20 && taller.xrFloor(st.rc) > tpHit.distanceTo(st.rc.ray.origin)) { const r = taller.room;
+      if (Math.abs(tpHit.x) < r.w / 2 - .2 && Math.abs(tpHit.z) < r.d / 2 - .2) { handRing.position.set(tpHit.x, .02, tpHit.z); handRing.visible = true; st.tpTarget = tpHit.clone(); } } }); ctrls.forEach(st => { if (!st.wgrab) return; pullD.copy(st.c.position).sub(st.wgrab); pullD.y = 0; pullD.applyAxisAngle(THREE.Object3D.DEFAULT_UP, rig.rotation.y).multiplyScalar(1.6); rig.position.sub(pullD); rig.updateMatrixWorld(); st.wgrab.copy(st.c.position); });
   const st = ctrls.find(c => c.hand === 'right'); const gp = st?.gp; if (!gp || gp.axes.length < 4) return; const ay = gp.axes[3];
   const busy = carrier || grab || ctrls.some(c => c.dragging);
   if (!busy && ay < -.6) { aim(st); if (st.rc.ray.intersectPlane(floorPl, tpHit) && tpHit.distanceTo(st.rc.ray.origin) < 25) { const r = taller.room; tpHit.x = Math.max(-r.w / 2 + .3, Math.min(r.w / 2 - .3, tpHit.x)); tpHit.z = Math.max(-r.d / 2 + .3, Math.min(r.d / 2 - .3, tpHit.z)); tpRing.position.set(tpHit.x, .02, tpHit.z); tpRing.visible = true; } else tpRing.visible = false; st.tp = true; }
-  else if (st.tp && ay > -.3) { st.tp = false; if (tpRing.visible) { const cam = R.xr.getCamera(), hw = new THREE.Vector3(); cam.getWorldPosition(hw); rig.position.x += tpRing.position.x - hw.x; rig.position.z += tpRing.position.z - hw.z; buzz(st, .6, 40); } tpRing.visible = false; } } const fwd = new THREE.Vector3(), side = new THREE.Vector3();
+  else if (st.tp && ay > -.3) { st.tp = false; if (tpRing.visible) { const cam = R.xr.getCamera(), hw = new THREE.Vector3(); cam.getWorldPosition(hw); rig.position.x += tpRing.position.x - hw.x; rig.position.z += tpRing.position.z - hw.z; rig.position.y = 0; buzz(st, .6, 40); } tpRing.visible = false; } } const fwd = new THREE.Vector3(), side = new THREE.Vector3();
 function locomotion(dt) {
   ctrls.forEach(st => { const gp = st.gp; if (!gp || gp.axes.length < 4) return; const ax = gp.axes[2], ay = gp.axes[3];
     if (st.hand === 'left' && Math.hypot(ax, ay) > .15) { R.xr.getCamera().getWorldDirection(fwd); fwd.y = 0; fwd.normalize(); side.crossVectors(fwd, THREE.Object3D.DEFAULT_UP);
