@@ -30,54 +30,88 @@ const taller = createTaller({ world, C, O, canvas, label, V3 });
 let view;
 document.fonts.ready.then(() => { view = taller.enter('publico'); C.position.set(...view.cam); O.target.set(...view.tgt); O.update(); });
 
-// ---------- panel de mano (Quest): botones que manejan los mismos controles del panel de compu ----------
-const PW = 1024, PH = 720, BTN = [];
-const ROWS = [
-  { t: 'Salón', y: 70 },
-  { y: 110, b: [['Ancho −', () => step('tW', -.5)], ['Ancho +', () => step('tW', .5)], ['Fondo −', () => step('tD', -.5)], ['Fondo +', () => step('tD', .5)], ['Alto −', () => step('tH', -.5)], ['Alto +', () => step('tH', .5)]] },
-  { t: 'Agregar', y: 260 },
-  { y: 300, b: [['Pantalla', () => add('pantalla')], ['LED', () => add('led')], ['Mampara', () => add('mampara')], ['Tarima', () => add('tarima')], ['Mesa red.', () => add('redonda')], ['Silla', () => add('silla')]] },
-  { t: 'Pieza', y: 450 },
-  { y: 490, b: [['Ancho −', () => step('sW', -.5)], ['Ancho +', () => step('sW', .5)], ['Alto −', () => step('sH', -.5)], ['Alto +', () => step('sH', .5)], ['Girar', () => $('sRot').click()], ['Duplicar', () => $('sDup').click()]] },
-  { y: 600, b: [['Borrar pieza', () => $('sDel').click()]] },
-];
-const step = (id, d) => { const el = $(id); if (!el || (id[0] === 's' && !taller.selected)) return; el.value = Math.max(.5, (parseFloat(el.value) || 0) + d); el.dispatchEvent(new Event('change')); };
-const add = type => { const b = document.querySelector(`[data-add="${type}"]`); if (b) b.click(); };
-const panel = label(() => {}, PW, PH, .36); panel.material.depthTest = false; panel.renderOrder = 10;
-function drawPanel() { panel.userData.redraw((g, w, h) => { BTN.length = 0;
-  g.fillStyle = 'rgba(6,18,31,.94)'; g.beginPath(); g.roundRect(0, 0, w, h, 36); g.fill(); g.strokeStyle = '#5ee7ff'; g.lineWidth = 4; g.stroke();
-  const r = taller.room, it = taller.selected;
-  ROWS.forEach(row => {
-    if (row.t) { g.fillStyle = '#ffd36b'; g.font = '800 40px Archivo';
-      const extra = row.t === 'Salón' && r ? `  ${r.w} × ${r.d} m, alto ${r.h} m` : row.t === 'Pieza' ? (it ? `  ${it.type} ${it.w} × ${it.h} m` : '  (apunta y jala el gatillo sobre una pieza)') : '';
-      g.fillText(row.t, 36, row.y); g.fillStyle = '#cfe4f2'; g.font = '400 32px Archivo'; g.fillText(extra, 36 + g.measureText(row.t).width * 1.25, row.y); }
-    if (row.b) { const n = row.b.length, bw = (w - 72 - (n - 1) * 12) / n;
-      row.b.forEach(([txt, fn], k) => { const x = 36 + k * (bw + 12), y = row.y, bh = 90; BTN.push({ x, y, w: bw, h: bh, fn, hot: false });
-        g.fillStyle = '#12314a'; g.beginPath(); g.roundRect(x, y, bw, bh, 20); g.fill(); g.strokeStyle = 'rgba(160,230,255,.6)'; g.lineWidth = 2; g.stroke();
-        g.fillStyle = '#fff'; g.font = '700 30px Archivo'; g.textAlign = 'center'; g.fillText(txt, x + bw / 2, y + 56); g.textAlign = 'left'; }); } }); }); }
+// ---------- panel de mano (Quest): traslúcido, con botón señalado iluminado y teclado para medidas ----------
+const PW = 1024, PH = 760; let BTN = [], hoverIdx = -1, mode = 'main', pad = null;
+const panel = label(() => {}, PW, PH, .3); panel.material.opacity = .95; panel.material.depthWrite = false;
+const T = { w: 'Ancho', h: 'Alto', d: 'Fondo' };
+const fmt = v => taller.unit === 100 ? `${Math.round(v * 100)} cm` : `${Math.round(v * 100) / 100} m`;
+let carrier = null; // la pieza nueva o la que traes sigue la punta del láser derecho hasta que jalas el gatillo
+const carry = () => { const st = ctrls.find(c => c.hand === 'right') || ctrls.find(c => c.hand !== 'left') || ctrls[0]; if (st && taller.xrCarry()) carrier = st; };
+const add = type => { const b = document.querySelector(`[data-add="${type}"]`); if (b) { b.click(); carry(); } };
+const openPad = (target, k) => { const it = taller.selected; if (target === 'piece' && !it) return; mode = 'pad'; pad = { target, k, buf: '' }; };
+function layout() { const r = taller.room, it = taller.selected, L = [];
+  const row = (y, items, h = 84) => { const n = items.length, bw = (PW - 64 - (n - 1) * 10) / n; items.forEach(([txt, fn, on], k) => L.push({ x: 32 + k * (bw + 10), y, w: bw, h, txt, fn, on })); };
+  if (mode === 'main') {
+    L.push({ head: 'Salón', y: 52 });
+    row(20, [['m', () => taller.setUnit(1), taller.unit === 1], ['cm', () => taller.setUnit(100), taller.unit === 100]].map(x => x), 60); L.splice(1, 2, ...L.slice(1, 3).map((b, k) => ({ ...b, x: PW - 32 - 2 * 110 + k * 110, w: 100 })));
+    if (r) row(86, ['w', 'd', 'h'].map(k => [`${T[k]} ${fmt(r[k])}`, () => openPad('room', k)]));
+    L.push({ head: 'Agregar', y: 222 });
+    row(240, [['Pantalla', () => add('pantalla')], ['LED', () => add('led')], ['Mampara', () => add('mampara')], ['Módulo', () => add('modulo')]]);
+    row(334, [['Tarima', () => add('tarima')], ['Mesa red.', () => add('redonda')], ['Silla', () => add('silla')], ['Luz', () => add('luz')]]);
+    L.push({ head: it ? `Pieza: ${it.type}` : 'Pieza: apunta a una y jala el gatillo', y: 470 });
+    if (it) { row(488, ['w', 'h', 'd'].map(k => [`${T[k]} ${fmt(it[k])}`, () => openPad('piece', k)]));
+      row(582, [['Traer aquí', carry], ['Girar', () => $('sRot').click()], ['Duplicar', () => $('sDup').click()], ...(it.type === 'modulo' ? [['Forma', () => $('sForm').click()]] : []), ['Borrar', () => $('sDel').click()]]); }
+    L.push({ head: carrier ? 'Apunta al piso o a una mampara y jala el gatillo para soltarla' : 'X oculta o muestra este menú', y: 724, small: true });
+  } else {
+    const u = taller.unit === 100 ? 'cm' : 'm';
+    L.push({ head: `${T[pad.k]} ${pad.target === 'room' ? 'del salón' : 'de la pieza'}`, y: 52 });
+    L.push({ disp: (pad.buf || '…') + ' ' + u, y: 76 });
+    const keys = ['7', '8', '9', '4', '5', '6', '1', '2', '3', '.', '0', '⌫'];
+    keys.forEach((k, i) => { const c = i % 3, rr = Math.floor(i / 3); L.push({ x: 32 + c * 200, y: 190 + rr * 136, w: 190, h: 126, txt: k, big: true,
+      fn: () => { pad.buf = k === '⌫' ? pad.buf.slice(0, -1) : (pad.buf + k).slice(0, 7); } }); });
+    const side = [['OK', () => { const v = parseFloat(pad.buf); if (isFinite(v) && v > 0) taller.setDim(pad.target, pad.k, v / taller.unit); mode = 'main'; }, true],
+      [taller.unit === 100 ? 'Pasar a m' : 'Pasar a cm', () => taller.setUnit(taller.unit === 100 ? 1 : 100)], ['Cancelar', () => { mode = 'main'; }]];
+    side.forEach(([txt, fn, on], i) => L.push({ x: 662, y: 190 + i * 182, w: 330, h: 170, txt, fn, on, big: true }));
+  }
+  return L; }
+function drawPanel() { BTN = layout(); panel.userData.redraw((g, w, h) => {
+  g.fillStyle = 'rgba(6,18,31,.6)'; g.beginPath(); g.roundRect(0, 0, w, h, 36); g.fill(); g.strokeStyle = 'rgba(94,231,255,.8)'; g.lineWidth = 4; g.stroke();
+  BTN.forEach((b, i) => {
+    if (b.head) { g.fillStyle = b.small ? 'rgba(207,228,242,.8)' : '#ffd36b'; g.font = b.small ? '400 28px Archivo' : '800 38px Archivo'; g.textAlign = 'left'; g.fillText(b.head, 34, b.y); return; }
+    if (b.disp) { g.fillStyle = 'rgba(0,0,0,.45)'; g.beginPath(); g.roundRect(32, b.y, w - 64, 96, 18); g.fill(); g.fillStyle = '#fff'; g.font = '800 60px Archivo'; g.textAlign = 'right'; g.fillText(b.disp, w - 60, b.y + 70); return; }
+    const hot = i === hoverIdx; g.fillStyle = hot ? '#5ee7ff' : b.on ? 'rgba(94,231,255,.45)' : 'rgba(18,49,74,.78)';
+    g.beginPath(); g.roundRect(b.x, b.y, b.w, b.h, 18); g.fill(); g.strokeStyle = hot ? '#fff' : 'rgba(160,230,255,.6)'; g.lineWidth = hot ? 6 : 2; g.stroke();
+    g.fillStyle = hot ? '#04101c' : '#fff'; g.font = (b.big ? '800 46px' : '700 30px') + ' Archivo'; g.textAlign = 'center'; g.fillText(b.txt, b.x + b.w / 2, b.y + b.h / 2 + (b.big ? 16 : 11)); });
+  g.textAlign = 'left'; }); }
 drawPanel();
+const btnAt = uv => { const u = uv.x * PW, v = (1 - uv.y) * PH; return BTN.findIndex(b => b.fn && u >= b.x && u <= b.x + b.w && v >= b.y && v <= b.y + b.h); };
+const buzz = (st, a, ms) => { try { st.gp?.hapticActuators?.[0]?.pulse(a, ms); } catch {} };
 
 // ---------- controles ----------
 const ctrls = [], tmpM = new THREE.Matrix4();
 const factory = new XRControllerModelFactory();
+const dotGeo = new THREE.SphereGeometry(.012, 12, 8);
 for (let i = 0; i < 2; i++) {
   const c = R.xr.getController(i), grip = R.xr.getControllerGrip(i);
   grip.add(factory.createControllerModel(grip)); rig.add(c, grip);
-  const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -1)]), new THREE.LineBasicMaterial({ color: 0x5ee7ff }));
-  line.scale.z = 8; c.add(line);
-  const st = { c, grip, line, rc: new THREE.Raycaster(), hand: '', dragging: false, gp: null };
-  c.addEventListener('connected', e => { st.hand = e.data.handedness; st.gp = e.data.gamepad; if (st.hand === 'left') { grip.add(panel); panel.position.set(0, .07, -.14); panel.rotation.set(-1.0, 0, 0); } });
+  const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -1)]), new THREE.LineBasicMaterial({ color: 0x5ee7ff, transparent: true, opacity: .8 }));
+  line.scale.z = 6; c.add(line);
+  const dot = new THREE.Mesh(dotGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false })); dot.renderOrder = 20; dot.visible = false; S.add(dot);
+  const st = { c, grip, line, dot, rc: new THREE.Raycaster(), hand: '', dragging: false, gp: null, prevX: false };
+  c.addEventListener('connected', e => { st.hand = e.data.handedness; st.gp = e.data.gamepad;
+    if (st.hand === 'left') { grip.add(panel); panel.position.set(0, .03, -.1); panel.rotation.set(-1.25, 0, 0); line.visible = false; } });
   c.addEventListener('disconnected', () => { st.gp = null; });
   const press = () => { aim(st);
-    const ph = st.rc.intersectObject(panel, false)[0];
-    if (ph && panel.parent) { const u = ph.uv.x * PW, v = (1 - ph.uv.y) * PH; const b = BTN.find(b => u >= b.x && u <= b.x + b.w && v >= b.y && v <= b.y + b.h); if (b) { b.fn(); drawPanel(); } return; }
-    if (taller.xrDown(st.rc)) { st.dragging = true; drawPanel(); } };
+    if (carrier) { taller.xrUp(); carrier = null; buzz(st, .7, 40); drawPanel(); return; }
+    const ph = panel.visible && panel.parent ? st.rc.intersectObject(panel, false)[0] : null;
+    if (ph) { const k = btnAt(ph.uv); if (k >= 0) { BTN[k].fn(); buzz(st, .7, 40); hoverIdx = -1; drawPanel(); } return; }
+    if (taller.xrDown(st.rc)) { st.dragging = true; buzz(st, .5, 30); drawPanel(); } };
   const release = () => { if (st.dragging) { st.dragging = false; taller.xrUp(); drawPanel(); } };
   c.addEventListener('selectstart', press); c.addEventListener('selectend', release);
   c.addEventListener('squeezestart', press); c.addEventListener('squeezeend', release);
   ctrls.push(st);
 }
 function aim(st) { tmpM.identity().extractRotation(st.c.matrixWorld); st.rc.ray.origin.setFromMatrixPosition(st.c.matrixWorld); st.rc.ray.direction.set(0, 0, -1).applyMatrix4(tmpM); }
+// cada cuadro: el láser llega hasta lo que señala, con un punto, y el botón señalado se ilumina
+function pointers() { let hov = -1;
+  ctrls.forEach(st => { if (!st.line.visible) { st.dot.visible = false; return; } aim(st);
+    const ph = panel.visible && panel.parent ? st.rc.intersectObject(panel, false)[0] : null;
+    const hit = ph || st.rc.intersectObjects(world.children, true)[0];
+    if (hit) { st.dot.position.copy(hit.point); st.dot.visible = true; st.line.scale.z = hit.distance; } else { st.dot.visible = false; st.line.scale.z = 6; }
+    if (ph) { const k = btnAt(ph.uv); if (k >= 0) { hov = k; if (k !== hoverIdx) buzz(st, .25, 15); } }
+    st.line.material.color.set(ph ? 0xffd36b : 0x5ee7ff); });
+  ctrls.forEach(st => { if (st.hand === 'left') { const b = st.gp?.buttons?.[4]?.pressed; if (b && !st.prevX) panel.visible = !panel.visible; st.prevX = !!b; } });
+  if (hov !== hoverIdx) { hoverIdx = hov; drawPanel(); } }
 
 // caminar con la palanca izquierda, girar de a 30° con la derecha
 let turnReady = true; const fwd = new THREE.Vector3(), side = new THREE.Vector3();
@@ -101,8 +135,8 @@ function size() { const w = V3.clientWidth, h = V3.clientHeight; R.setSize(w, h,
 addEventListener('resize', size); size();
 const clock = new THREE.Clock(); let acc = 0;
 R.setAnimationLoop(() => { const dt = Math.min(clock.getDelta(), .05);
-  if (R.xr.isPresenting) { locomotion(dt); ctrls.forEach(st => { if (st.dragging) { aim(st); taller.xrMove(st.rc); } });
+  if (R.xr.isPresenting) { locomotion(dt); pointers(); ctrls.forEach(st => { if (st.dragging || st === carrier) { aim(st); taller.xrMove(st.rc); } });
     acc += dt; if (acc > .5) { acc = 0; drawPanel(); } }
   else O.update();
   R.render(S, C); });
-window.__xr = { taller, drawPanel, BTN, panel };
+window.__xr = { taller, drawPanel, get BTN() { return BTN; }, panel, setMode: m => { mode = m; pad = { target: "room", k: "w", buf: "15.4" }; } };
