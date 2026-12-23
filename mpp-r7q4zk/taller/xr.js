@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
-import { createTaller } from './taller.js?v=1798068676';
+import { createTaller } from './taller.js?v=1798068690';
 
 const $ = id => document.getElementById(id);
 const V3 = $('v3'), canvas = $('c3');
@@ -68,7 +68,7 @@ const openPad = (target, k) => { const it = taller.selected; if (target === 'pie
 function layout() { const r = taller.room, it = taller.selected, L = [];
   const row = (y, items, h = 84) => { const n = items.length, bw = (PW - 64 - (n - 1) * 10) / n; items.forEach(([txt, fn, on, sw], k) => L.push({ x: 32 + k * (bw + 10), y, w: bw, h, txt, fn, on, sw })); };
   if (mode === 'main') {
-    L.push({ head: 'Salón', y: 52 }, { head: 'v 7:00 pm', y: 52, small: true, x0: 170 }, { x: 330, y: 14, w: 190, h: 62, txt: 'Ventana ›', fn: () => { mode = 'menu'; }, on: false });
+    L.push({ head: 'Salón', y: 52 }, { head: 'v 7:05 pm', y: 52, small: true, x0: 170 }, { x: 330, y: 14, w: 190, h: 62, txt: 'Ventana ›', fn: () => { mode = 'menu'; }, on: false });
     L.push({ x: PW - 32 - 430, y: 14, w: 200, h: 62, txt: '↶ Deshacer', fn: () => { taller.undo(); carrier = null; }, on: false },
       { x: PW - 32 - 210, y: 14, w: 100, h: 62, txt: 'm', fn: () => taller.setUnit(1), on: taller.unit === 1 },
       { x: PW - 32 - 100, y: 14, w: 100, h: 62, txt: 'cm', fn: () => taller.setUnit(100), on: taller.unit === 100 });
@@ -177,7 +177,7 @@ function layout() { const r = taller.room, it = taller.selected, L = [];
     row(418, [[win.follow ? 'Me sigue · fijarla aquí' : 'Fija · que me siga', () => { win.follow = !win.follow; saveWin(); if (win.follow) winOpen(); }, !win.follow], ['Traer al frente', () => { win.yaw = 0; saveWin(); winOpen(); }]], 100);
     row(532, [['Restablecer', () => { win = { dist: .55, h: -.2, yaw: 0, k: .8, follow: true }; saveWin(); winOpen(); }]], 100);
     L.push({ head: 'Jala la barra de arriba con el gatillo para moverla;', y: 650, small: true }, { head: 'mientras la jalas, la palanca derecha la acerca o aleja.', y: 690, small: true });
-    L.push({ head: 'Se cierra con ✕ y se abre con A o X. Se guarda en este Quest.', y: 730, small: true });
+    L.push({ head: 'A o X la trae frente a ti; si ya está enfrente, la cierra.', y: 730, small: true });
     row(760, [['‹ Volver', () => { mode = 'main'; }]], 70);
   } else if (mode === 'sala') { const Z = taller.sala, sel = new Set(taller.zsel), f = Z[[...sel][0] ?? 0], S = p => () => taller.setSala(null, p);
     const kc = K => { const t = K / 100; let r, g, b; if (t <= 66) { r = 255; g = 99.47 * Math.log(t) - 161.12; b = t <= 19 ? 0 : 138.5 * Math.log(t - 10) - 305.04; } else { r = 329.7 * Math.pow(t - 60, -.1332); g = 288.12 * Math.pow(t - 60, -.0755); b = 255; } return [r, g, b].map(v => Math.max(0, Math.min(255, v))); };
@@ -269,7 +269,7 @@ function pointers() { let hov = -1;
     if (ph && !bh) { const k = btnAt(ph.uv); if (k >= 0) { hov = k; if (k !== hoverIdx) buzz(st, .25, 15); } }
     st.line.material.color.set(ph ? 0xffd36b : 0x5ee7ff); });
   if (barHov && !ctrls.some(st => st.line.visible && panel.visible && (aim(st), st.rc.intersectObject(bar, false)[0]))) { barHov = null; drawBar(); }
-  ctrls.forEach(st => { const b = st.gp?.buttons?.[4]?.pressed; if (b && !st.prevX) { if (panel.visible) panel.visible = false; else winOpen(); } st.prevX = !!b; });
+  ctrls.forEach(st => { const b = st.gp?.buttons?.[4]?.pressed; if (b && !st.prevX) { if (!panel.visible) { win.yaw = 0; winOpen(); } else { headInRig(); winTarget(tgt); const atFront = Math.abs(win.yaw) < .05 && panel.position.distanceTo(tmpV.set(tgt.x, tgt.y, tgt.z)) < .15; if (atFront) panel.visible = false; else { win.yaw = 0; saveWin(); winOpen(); } } } st.prevX = !!b; });
   if (hov !== hoverIdx) { hoverIdx = hov; drawPanel(); } }
 
 // caminar con la palanca izquierda, girar de a 30° con la derecha
