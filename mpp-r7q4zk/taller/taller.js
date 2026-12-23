@@ -124,9 +124,22 @@ export function createTaller(ctx) {
       <div class="cat"><button id="sDrop">Dejar caer</button><button id="sUndo">Deshacer</button><button id="sGrp" hidden>Agrupar</button><button id="sUng" hidden>Desagrupar</button></div></div>
     <p class="tip">Arrastra una pieza para moverla; se acomoda cada 25 cm y se sube sola a una tarima. Flechas: roja de lado, azul al fondo, verde para subir o bajar; el aro amarillo la gira. Shift + clic suma piezas para agruparlas. Se guarda en este equipo.</p>
     <div class="cat"><button id="tUndo" class="ghost">Deshacer</button><button id="tRes" class="ghost">Rescatar piezas</button><button id="tStart" class="ghost">Montaje de arranque</button><button id="tClear" class="ghost">Vaciar salón</button></div>`;
+  // pestañas como en el menú del Quest: Salón, Agregar, Pieza, Luces, Mesas y Capas; al elegir una pieza se abre «Pieza»
+  { const TABS = [['salon', 'Salón'], ['agregar', 'Agregar'], ['pieza', 'Pieza'], ['luces', 'Luces'], ['mesas', 'Mesas'], ['capas', 'Capas']]; let tab = 'salon';
+    [...P.children].forEach(el => { const h = el.tagName === 'H5' ? el.textContent.trim() : '';
+      if (el.classList.contains('unit')) tab = 'salon'; else if (h === 'Agregar') tab = 'agregar'; else if (h === 'Luces' || el.querySelector?.('[data-amb]')) tab = 'luces';
+      else if (h.startsWith('Mesas')) tab = 'mesas'; else if (h === 'Capas') tab = 'capas'; else if (el.id === 'tSel') tab = 'pieza'; else if (tab === 'pieza') tab = 'todas';
+      el.dataset.tab = tab; });
+    const bar = document.createElement('div'); bar.className = 'tabs'; bar.innerHTML = TABS.map(([k, n]) => `<button data-tab-b="${k}">${n}</button>`).join(''); P.prepend(bar);
+    const none = document.createElement('p'); none.className = 'tip'; none.dataset.tab = 'pieza'; none.textContent = 'Toca una pieza en el salón (Shift + clic para sumar varias) y aquí salen sus medidas, color, arte, video, luz, escaleras, alinear, agrupar y dejar caer.'; const tSelEl = P.querySelector('#tSel'); tSelEl.before(none);
+    const show = k => { P.dataset.cur = k; bar.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.tabB === k)); P.querySelectorAll('[data-tab]').forEach(el => el.classList.toggle('tabOff', !(el.dataset.tab === k || el.dataset.tab === 'todas'))); none.hidden = !tSelEl.hidden; P.scrollTop = 0; };
+    bar.addEventListener('click', e => { const b = e.target.closest('[data-tab-b]'); if (b) show(b.dataset.tabB); });
+    new MutationObserver(() => { if (!tSelEl.hidden && P.dataset.cur !== 'pieza') show('pieza'); none.hidden = !tSelEl.hidden; }).observe(tSelEl, { attributes: true, attributeFilter: ['hidden'] });
+    show('salon'); }
   P.hidden = true; V3.appendChild(P);
   const css = document.createElement('style'); css.textContent = `
-    #v3 .tp{position:absolute;right:16px;top:72px;width:270px;max-height:calc(100% - 150px);overflow:auto;background:rgba(6,18,31,.9);border:1px solid rgba(160,230,255,.45);border-radius:14px;padding:14px 16px}
+    #v3 .tp .tabs{position:sticky;top:-14px;z-index:2;display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:-6px -6px 10px;padding:8px 6px;background:rgba(6,18,31,.97);border-bottom:1px solid rgba(160,230,255,.3)}#v3 .tp .tabs button{min-height:36px;padding:0 4px;font-size:13px}#v3 .tp .tabs button.on{background:#5ee7ff;color:#04101c}#v3 .tp .tabOff{display:none!important}
+    #v3 .tp{position:absolute;right:16px;top:72px;width:320px;max-height:calc(100% - 150px);overflow:auto;background:rgba(6,18,31,.9);border:1px solid rgba(160,230,255,.45);border-radius:14px;padding:14px 16px}
     #v3 .tp h5{margin:6px 0 8px;font:800 16px Archivo}#v3 .tp h5 small{font:400 12px Archivo;color:#b9d6ea}
     #v3 .tp .dims{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
     #v3 .tp label{display:flex;flex-direction:column;font-size:12px;color:#b9d6ea;gap:3px}
