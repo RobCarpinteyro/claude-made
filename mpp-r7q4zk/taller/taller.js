@@ -71,6 +71,12 @@ export function createTaller(ctx) {
     <h5>Agregar</h5><div class="cat">${Object.entries(CATALOG).filter(([k, c]) => k !== 'mesa' && !c.luzK).map(([k, c]) => `<button data-add="${k}">${c.n.replace(' retroproyección', '')}</button>`).join('')}</div>
     <h5>Luces</h5><div class="cat">${Object.entries(CATALOG).filter(([, c]) => c.luzK).map(([k, c]) => `<button data-add="${k}">${c.n}</button>`).join('')}</div>
     <div class="cat"><span class="tip" style="margin:0 6px 0 0">Ambiente</span><button data-amb="trabajo">Trabajo</button><button data-amb="evento">Evento</button><button data-amb="show">Show</button></div>
+    <label class="tip" style="margin:6px 0 2px">Luz de sala por zonas · el frente es el lado del escenario (Shift para elegir varias)</label>
+    <div class="cat"><button data-zr="0">Frente</button><button data-zr="1">Centro</button><button data-zr="2">Atrás</button><button data-zr="all">Todas</button></div>
+    <div id="salaG" style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:4px 0"></div>
+    <div class="cat"><label class="chk"><input id="salaOn" type="checkbox">Encendida</label></div>
+    <label class="tip">Dimmer</label><input id="salaDim" type="range" min="0" max="100" step="5" style="width:100%">
+    <label class="tip">Temperatura: cálida ← → fría</label><input id="salaK" type="range" min="2700" max="6500" step="100" style="width:100%"><div class="tip" id="salaTxt"></div>
     <div class="cat"><span class="tip" style="margin:0 6px 0 0">Calidad</span><button data-cal="alta">Alta: brillo y sombras</button><button data-cal="ligera">Ligera</button></div>
     <h5>Mesas <small id="mTot"></small></h5>
     <div class="dims"><label>Mesas<input id="mN" type="number" min="1" max="80" step="1" inputmode="numeric"></label><label>Sillas c/u<input id="mS" type="number" min="1" max="14" step="1" inputmode="numeric"></label>
@@ -165,10 +171,10 @@ export function createTaller(ctx) {
   let envTex = null, prevEnv, keyL = null; const Rr = ctx.R || null;
   function setCalidad(q) { if (st) st.cal = q; const scene = (() => { let r = world; while (r.parent) r = r.parent; return r; })(), alta = q !== 'ligera';
     if (Rr && alta && !envTex) { const pm = new THREE.PMREMGenerator(Rr); envTex = pm.fromScene(new RoomEnvironment(), .04).texture; pm.dispose(); }
-    if (prevEnv === undefined) prevEnv = scene.environment; scene.environment = alta && envTex ? envTex : prevEnv; if ('environmentIntensity' in scene) scene.environmentIntensity = alta ? .55 : 1;
+    if (prevEnv === undefined) prevEnv = scene.environment; scene.environment = alta && envTex ? envTex : prevEnv; if ('environmentIntensity' in scene) { scene.environmentIntensity = alta ? .55 : 1; scene.userData.envBase = scene.environmentIntensity; }
     if (Rr) { Rr.shadowMap.enabled = alta; Rr.shadowMap.type = THREE.PCFSoftShadowMap; }
     if (!keyL) { keyL = new THREE.DirectionalLight(0xfff4e6, 1.5); keyL.castShadow = true; keyL.shadow.mapSize.set(2048, 2048); keyL.shadow.bias = -.0004; keyL.shadow.normalBias = .02; world.add(keyL, keyL.target); }
-    const r = Math.max(room.w, room.d) * .65; keyL.position.set(-room.w * .45, room.h + 3, room.d * .55); Object.assign(keyL.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: room.h + 30 }); keyL.shadow.camera.updateProjectionMatrix(); keyL.visible = alta;
+    const r = Math.max(room.w, room.d) * .65; keyL.position.set(-room.w * .45, room.h + 3, room.d * .55); Object.assign(keyL.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: room.h + 30 }); keyL.shadow.camera.updateProjectionMatrix(); keyL.visible = alta; if (st && salaObjs.length) applySala(true);
     world.traverse(o => { if (o.isMesh && !(o.material?.blending === THREE.AdditiveBlending) && !o.material?.transparent) { o.castShadow = alta && !o.userData.noShadow; o.receiveShadow = alta; } if (o.material) [].concat(o.material).forEach(x => { x.needsUpdate = true; }); });
     P.querySelectorAll('[data-cal]').forEach(b => b.classList.toggle('on', b.dataset.cal === (alta ? 'alta' : 'ligera'))); }
   function sombras(g) { if (!keyL?.visible) return; g.traverse(o => { if (o.isMesh && o.material?.blending !== THREE.AdditiveBlending && !o.material?.transparent) { o.castShadow = true; o.receiveShadow = true; } }); }
@@ -196,7 +202,7 @@ export function createTaller(ctx) {
     const hm = new THREE.MeshBasicMaterial({ color: 0xffd36b });
     [['w', w / 2 + .15, 1.2, 0], ['d', 0, 1.2, -d / 2 - .15], ['h', 0, h + .15, -d / 2]].forEach(([k, x, y, z]) => {
       const s = new THREE.Mesh(new THREE.SphereGeometry(.28, 24, 16), hm); s.position.set(x, y, z); s.userData.handle = k; g.add(s); handles.push(s); });
-    $('tW').value = sh(w); $('tH').value = sh(h); $('tD').value = sh(d);
+    $('tW').value = sh(w); $('tH').value = sh(h); $('tD').value = sh(d); drawSala(g);
   }
 
   // ---------- piezas ----------
@@ -394,8 +400,40 @@ export function createTaller(ctx) {
   // ambientes de luz del salón: bajan o suben la luz general de la escena
   const AMB = { trabajo: 1, evento: .35, show: .12 };
   function setAmb(k, quiet) { if (st && (!quiet || !st.amb)) st.amb = k; let root = world; while (root.parent) root = root.parent; root.traverse(o => { if (!(o.isHemisphereLight || o.isDirectionalLight || o.isAmbientLight)) return; let p = o, mine = false; while (p) { if (p === world) { mine = true; break; } p = p.parent; } if (mine) return;
-      if (o.userData.base == null) o.userData.base = o.intensity; o.intensity = o.userData.base * AMB[k]; }); P.querySelectorAll('[data-amb]').forEach(b => b.classList.toggle('on', b.dataset.amb === k)); if (!quiet) save(); }
+      if (o.userData.base == null) o.userData.base = o.intensity; o.intensity = o.userData.base * AMB[k]; }); if (st && (!quiet || !st.sala)) { st.sala = ZPRE[k].map(([on, dim, kk]) => ({ on: !!on, dim, k: kk })); } if (st) applySala(true); P.querySelectorAll('[data-amb]').forEach(b => b.classList.toggle('on', b.dataset.amb === k)); if (!quiet) save(); }
   P.addEventListener('click', e => { const b = e.target.closest('[data-amb]'); if (b) setAmb(b.dataset.amb); });
+  // ---------- luz de sala en 9 zonas (frente, centro y atrás × izquierda, centro y derecha): encendido, dimmer y temperatura ----------
+  // ligera para Quest: no suma luces reales; tiñe y oscurece el piso por zona, enciende los plafones y ajusta la luz general con el promedio
+  const ZPRE = { trabajo: [100, 100, 100].flatMap(v => [[1, v, 4000], [1, v, 4000], [1, v, 4000]]), evento: [70, 35, 20].flatMap(v => [[1, v, 3000], [1, v, 3000], [1, v, 3000]]), show: [15, 0, 0].flatMap(v => [[v ? 1 : 0, v || 30, 3200], [v ? 1 : 0, v || 30, 3200], [v ? 1 : 0, v || 30, 3200]]) };
+  const kelvin = K => { const t = K / 100; let r, g, b; if (t <= 66) { r = 255; g = 99.47 * Math.log(t) - 161.12; b = t <= 19 ? 0 : 138.5 * Math.log(t - 10) - 305.04; } else { r = 329.7 * Math.pow(t - 60, -.1332); g = 288.12 * Math.pow(t - 60, -.0755); b = 255; }
+    return new THREE.Color(...[r, g, b].map(v => Math.max(0, Math.min(255, v)) / 255)); };
+  let salaObjs = [], zsel = new Set([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+  const zonasSala = () => { if (!st.sala || st.sala.length !== 9) st.sala = ZPRE[st.amb || 'trabajo'].map(([on, dim, k]) => ({ on: !!on, dim, k })); return st.sala; };
+  // fila 0 = frente (lado de la tarima o pantalla, fondo negativo), columna 0 = izquierda vista desde el público
+  function drawSala(g) { salaObjs = []; if (!st) return; const { w, d, h } = room, zw = w / 3, zd = d / 3;
+    for (let i = 0; i < 9; i++) { const r = Math.floor(i / 3), c = i % 3, x = -w / 2 + zw * (c + .5), z = -d / 2 + zd * (r + .5);
+      const om = new THREE.MeshBasicMaterial({ color: 0xffffff, blending: THREE.MultiplyBlending, transparent: true, premultipliedAlpha: true, depthWrite: false });
+      const ov = new THREE.Mesh(new THREE.PlaneGeometry(zw, zd), om); ov.rotation.x = -Math.PI / 2; ov.position.set(x, .013, z); ov.raycast = () => {}; ov.renderOrder = 2; g.add(ov);
+      const fm = new THREE.MeshBasicMaterial({ color: 0xffffff }), fx = [];
+      [[-.25, -.25], [.25, -.25], [-.25, .25], [.25, .25]].forEach(([a, b]) => { const f = new THREE.Mesh(new THREE.CylinderGeometry(.16, .16, .03, 16), fm); f.position.set(x + a * zw, h - .02, z + b * zd); f.raycast = () => {}; g.add(f); fx.push(f); });
+      salaObjs.push({ om, fm }); }
+    applySala(true); }
+  function applySala(quiet) { if (!st) return; const Z = zonasSala(); let sum = 0;
+    Z.forEach((z, i) => { const lv = z.on ? z.dim / 100 : 0; sum += lv; const o = salaObjs[i]; if (!o) return; const col = kelvin(z.k);
+      o.om.color.copy(col).lerp(new THREE.Color(1, 1, 1), .35).multiplyScalar(.12 + .88 * lv); o.fm.color.copy(lv ? col.clone().multiplyScalar(.35 + .65 * lv) : new THREE.Color(0x15171c)); });
+    const mean = sum / 9; let root = world; while (root.parent) root = root.parent;
+    root.traverse(o => { if (!(o.isHemisphereLight || o.isDirectionalLight || o.isAmbientLight)) return; let p = o, mine = false; while (p) { if (p === world) { mine = true; break; } p = p.parent; } if (mine) return;
+      if (o.userData.base == null) o.userData.base = o.intensity; o.intensity = o.userData.base * (.08 + .92 * mean); });
+    if (keyL) keyL.intensity = 1.5 * mean; if ('environmentIntensity' in root) { if (root.userData.envBase == null) root.userData.envBase = root.environmentIntensity; root.environmentIntensity = root.userData.envBase * (.06 + .94 * mean); } salaUI(); if (!quiet) save(); }
+  function setSala(ids, patch) { const Z = zonasSala(); (ids || [...zsel]).forEach(i => { const z = Z[i]; if (!z) return;
+      if ('on' in patch) z.on = patch.on; if ('dim' in patch) { z.dim = Math.max(0, Math.min(100, patch.dim)); if (z.dim > 0) z.on = true; } if ('ddim' in patch) { z.dim = Math.max(0, Math.min(100, z.dim + patch.ddim)); z.on = z.dim > 0; } if ('k' in patch) z.k = patch.k; if ('dk' in patch) z.k = Math.max(2700, Math.min(6500, z.k + patch.dk)); });
+    applySala(); }
+  function salaUI() { const box = $('salaG'); if (!box || !st) return; const Z = zonasSala();
+    box.innerHTML = Z.map((z, i) => { const c = kelvin(z.k).multiplyScalar(z.on ? .3 + .7 * z.dim / 100 : .12).getStyle(); return `<button data-zs="${i}" class="${zsel.has(i) ? 'on' : ''}" style="background:${c};color:${z.on && z.dim > 45 ? '#04101c' : '#fff'};height:44px;padding:0 4px;font-size:12px">${z.on ? z.dim + '%' : 'apagada'}<br>${z.k} K</button>`; }).join('');
+    const f = Z[[...zsel][0] ?? 0]; $('salaOn').checked = !!f.on; $('salaDim').value = f.dim; $('salaK').value = f.k; $('salaTxt').textContent = `${zsel.size === 9 ? 'Todas las zonas' : zsel.size + ' zona' + (zsel.size > 1 ? 's' : '')} · ${f.on ? f.dim + '%' : 'apagada'} · ${f.k} K`; }
+  P.addEventListener('click', e => { const b = e.target.closest('[data-zs],[data-zr]'); if (!b) return; if (b.dataset.zs) { const i = +b.dataset.zs; if (e.shiftKey || e.metaKey || e.ctrlKey) { zsel.has(i) ? zsel.delete(i) : zsel.add(i); if (!zsel.size) zsel.add(i); } else zsel = new Set([i]); }
+    else { const r = b.dataset.zr; zsel = new Set(r === 'all' ? [0, 1, 2, 3, 4, 5, 6, 7, 8] : [0, 1, 2].map(c => +r * 3 + c)); } salaUI(); });
+  setTimeout(() => { $('salaOn').addEventListener('change', () => setSala(null, { on: $('salaOn').checked })); $('salaDim').addEventListener('input', () => setSala(null, { dim: +$('salaDim').value })); $('salaK').addEventListener('input', () => setSala(null, { k: +$('salaK').value })); });
   function luzInfo(it) { const box = $('tLuz'); box.hidden = !CATALOG[it.type].luzK; if (box.hidden) return; const modo = it.modo || 'fijo';
     box.querySelectorAll('[data-lm]').forEach(b => b.classList.toggle('on', b.dataset.lm === modo)); $('lCol').value = lv(it, 'col');
     $('lPal').innerHTML = LPAL.map(c => `<button data-lc="${c}" title="${c}" style="background:${c};width:34px;height:34px;padding:0;border-radius:8px;${c === lv(it, 'col') ? 'outline:3px solid #ffd36b' : ''}"></button>`).join('');
@@ -499,7 +537,7 @@ export function createTaller(ctx) {
   const footprint = it => it.rot % 2 ? [it.d, it.w] : [it.w, it.d];
   function restY(it) { const c = CATALOG[it.type];
     if (it.el != null) return Math.max(0, Math.min(Math.max(0, room.h - it.h), it.el));
-    if (c.ceiling) return room.h - it.h; if (c.lift) return c.lift;
+    if (c.ceiling) return (c.luzK ? Math.min(room.h, 5.5) : room.h) - it.h; if (c.lift) return c.lift;
     if (it.type === 'tarima') return 0;
     const tar = st.items.find(o => o.type === 'tarima' && o.id !== it.id && (() => { const [fw, fd] = footprint(o); return Math.abs(it.x - o.x) <= fw / 2 && Math.abs(it.z - o.z) <= fd / 2; })());
     return tar ? tar.h : 0; }
@@ -629,6 +667,8 @@ export function createTaller(ctx) {
     if (from) it.x += footprint(from)[0] + .25;
     const hits = () => st.items.some(o => o.type !== 'silla' && !(it.type === 'led' && o.type === 'mampara') && !CATALOG[o.type].luzK && !CATALOG[it.type].luzK
       && Math.abs(o.x - it.x) < (footprint(o)[0] + footprint(it)[0]) / 2 && Math.abs(o.z - it.z) < (footprint(o)[1] + footprint(it)[1]) / 2);
+    if (!from && CATALOG[type].luzK) { const n = st.items.filter(o => CATALOG[o.type].luzK).length, sx = ((n % 7) - 3) * Math.min(1.6, room.w / 8);
+      if (type === 'barra') { it.x = RS(sx); it.z = RS(-room.d / 2 + it.d / 2 + .05); it.rot = 0; } else { it.x = RS(sx); it.z = RS(-room.d / 2 + 3.5); } }
     for (let k = 0; k < 12 && hits(); k++) { it.x = (k % 2 ? -1 : 1) * (Math.floor(k / 2) + 1) * (footprint(it)[0] + .5); if (Math.abs(it.x) > room.w / 2) { it.x = 0; it.z -= 2; } }
     if (from && from.art) { try { localStorage.setItem(artKey(it.id), localStorage.getItem(artKey(from.id))); } catch { delete it.art; } }
     clampIn(it); st.items.push(it); place(it); select(it.id); save(); }
@@ -726,7 +766,7 @@ export function createTaller(ctx) {
     _pick(ids) { multi = ids.slice(); sel = ids[0]; outline(); }, get _items() { return st ? st.items : []; },
     get forros() { return { cub: Object.entries(CUBIERTAS).map(([k, [n, c]]) => ({ k, n, c })), fal: Object.entries(FALDAS).map(([k, [n, c]]) => ({ k, n, c })) }; },
     get color() { const it = st && cur(); return it ? it.color || null : null; }, setColor(c) { const list = members().filter(o => o.type !== 'silla' && !CATALOG[o.type].luzK); if (!list.length) return; list.forEach(o => { o.color = c; place(o); }); outline(); save(); },
-    setLuz, setAmb, setCalidad: q => { setCalidad(q); save(); }, get calidad() { return st?.cal || 'alta'; }, get amb() { return st?.amb || 'trabajo'; }, LPAL,
+    setLuz, setAmb, setCalidad: q => { setCalidad(q); save(); }, get calidad() { return st?.cal || 'alta'; }, get amb() { return st?.amb || 'trabajo'; }, get sala() { return st ? zonasSala().map(z => ({ ...z })) : []; }, get zsel() { return [...zsel]; }, set zsel(v) { zsel = new Set(v.length ? v : [0]); salaUI(); }, setSala, LPAL,
     setEsc, get escTxt() { const it = st && cur(); return it ? escTxt(it) : ''; },
     alinear, unirTira, separar, modToggle, addZona: () => { const it = cur(); if (it) addZona(it); }, nextZona: () => { const it = cur(); const n = it?.zonas?.length || 0; if (n) { zSel = (zSel + 1) % n; modInfo(it); } }, quitarZona: () => $('eZX').onclick(), setZona,
     luzColor: c => { const it = cur(); if (!it) return; tiraOf(it).forEach(o => { o.luz = c; delete o.offLuz; place(o); }); modInfo(it); save(); },

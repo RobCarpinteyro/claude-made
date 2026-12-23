@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
-import { createTaller } from './taller.js?v=1798067768';
+import { createTaller } from './taller.js?v=1798068056';
 
 const $ = id => document.getElementById(id);
 const V3 = $('v3'), canvas = $('c3');
@@ -31,14 +31,34 @@ let view;
 document.fonts.ready.then(() => { view = taller.enter('publico'); C.position.set(...view.cam); O.target.set(...view.tgt); O.update(); });
 
 // ---------- panel de mano (Quest): traslúcido, con botón señalado iluminado y teclado para medidas ----------
-const PW = 1024, PH = 860; let recent = [], BTN = [], hoverIdx = -1, mode = 'main', pad = null, msg = '', bk = 'img', lastLuz = '#7fd8ff'; const thumbs = new Map();
-// posición del menú en la mano izquierda: palma (de lado, mirando hacia la otra mano), palma volteada, o encima del control
-const POSES = [{ n: 'palma', p: [.1, .02, -.12], r: [-Math.PI / 2, Math.PI / 2, 0] }, { n: 'palma volteada', p: [.1, .02, -.12], r: [Math.PI / 2, Math.PI / 2, 0] }, { n: 'encima', p: [0, .03, -.1], r: [-1.25, 0, 0] }];
-let pose = +(localStorage.getItem('mpp_taller_pose2') || 0) % POSES.length, adj = (() => { try { return JSON.parse(localStorage.getItem('mpp_taller_adj2')) || null; } catch { return null; } })() || { roll: -1, dx: 0, dz: 0 };
-function poseMenu(step = 0) { pose = (pose + step) % POSES.length; localStorage.setItem('mpp_taller_pose2', pose); localStorage.setItem('mpp_taller_adj2', JSON.stringify(adj)); const q = POSES[pose];
-  panel.position.set(q.p[0] + adj.dx, q.p[1], q.p[2] + adj.dz); panel.rotation.set(...q.r); panel.rotateZ(adj.roll * Math.PI / 2); }
-const adjMenu = (k, v) => () => { if (k === 'roll') adj.roll = (adj.roll + v + 4) % 4; else adj[k] = Math.round((adj[k] + v) * 100) / 100; poseMenu(); };
-const panel = label(() => {}, PW, PH, .3); panel.material.opacity = .95; panel.material.depthWrite = false;
+const PW = 1024, PH = 860; let multiZ = false, recent = [], BTN = [], hoverIdx = -1, mode = 'main', pad = null, msg = '', bk = 'img', lastLuz = '#7fd8ff'; const thumbs = new Map();
+// ventana flotante: te sigue a donde volteas, la mueves jalando la barra de arriba, la fijas en un lugar o la cierras (A o X la vuelve a abrir)
+let win = (() => { try { return JSON.parse(localStorage.getItem('mpp_taller_win')) || null; } catch { return null; } })() || { dist: .85, h: -.18, yaw: 0, k: 1, follow: true };
+const saveWin = () => localStorage.setItem('mpp_taller_win', JSON.stringify(win));
+const panel = label(() => {}, PW, PH, .6); panel.material.opacity = .95; panel.material.depthWrite = false; panel.renderOrder = 30; panel.material.depthTest = false; panel.visible = false; rig.add(panel);
+// barra de arriba: jalar para mover, botón de fijar o seguir, y cerrar
+const BW = 1024, BH = 96, bar = label(() => {}, BW, BH, .6); bar.position.set(0, .6 * PH / PW / 2 + .6 * BH / BW / 2 + .008, 0); bar.renderOrder = 31; bar.material.depthTest = false; panel.add(bar);
+function drawBar(hov) { bar.userData.redraw(g => { const r = (x, y, w, h, rr) => { g.beginPath(); g.roundRect(x, y, w, h, rr); };
+  g.fillStyle = 'rgba(14,22,32,.92)'; r(0, 0, BW, BH, 30); g.fill(); g.strokeStyle = 'rgba(94,231,255,.5)'; g.lineWidth = 3; g.stroke();
+  [['mover', 0, 640, '⠿  Jala aquí para mover'], ['fijar', 650, 230, win.follow ? 'Me sigue' : 'Fija'], ['cerrar', 890, 134, '✕']].forEach(([k, x, w, t]) => {
+    g.fillStyle = hov === k ? 'rgba(255,211,107,.35)' : k === 'fijar' && !win.follow ? 'rgba(94,231,255,.3)' : 'rgba(255,255,255,.06)'; r(x + 8, 10, w - 16, BH - 20, 24); g.fill();
+    g.fillStyle = '#fff'; g.font = '700 40px Archivo'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, x + w / 2, BH / 2 + 2); }); }); }
+const barAt = uv => { const x = uv.x * BW; return x < 640 ? 'mover' : x < 880 ? 'fijar' : 'cerrar'; };
+const head = new THREE.Vector3(), hdir = new THREE.Vector3(), tgt = new THREE.Vector3(), tmpV = new THREE.Vector3();
+function headInRig() { const cam = R.xr.getCamera(); cam.getWorldPosition(head); cam.getWorldDirection(hdir); rig.worldToLocal(head); hdir.transformDirection(new THREE.Matrix4().copy(rig.matrixWorld).invert()); hdir.y = 0; hdir.normalize(); }
+function winTarget(out) { const a = Math.atan2(hdir.x, hdir.z) + win.yaw; return out.set(head.x + Math.sin(a) * win.dist, head.y + win.h, head.z + Math.cos(a) * win.dist); }
+function faceHead() { panel.scale.setScalar(win.k); const hw = rig.localToWorld(head.clone()); panel.lookAt(hw); }
+let following = false, grab = null;
+function winFrame(dt) { if (!panel.visible) return; headInRig();
+  if (grab) { aim(grab.st); const p = grab.st.rc.ray.at(grab.d, tmpV); rig.worldToLocal(p); panel.position.copy(p).sub(grab.off); faceHead(); return; }
+  if (!win.follow) { faceHead(); return; }
+  winTarget(tgt); const off = tmpV.copy(panel.position).sub(head); off.y = 0; const a = Math.atan2(off.x, off.z), b = Math.atan2(hdir.x, hdir.z) + win.yaw; let da = Math.abs(a - b) % (2 * Math.PI); if (da > Math.PI) da = 2 * Math.PI - da;
+  if (da > .75 || Math.abs(off.length() - win.dist) > .5 || Math.abs(panel.position.y - tgt.y) > .45) following = true;
+  if (following) { panel.position.lerp(tgt, Math.min(1, dt * 4)); if (panel.position.distanceTo(tgt) < .03) following = false; } faceHead(); }
+function winOpen() { headInRig(); winTarget(panel.position); faceHead(); panel.visible = true; drawPanel(); }
+function winDrop() { headInRig(); const off = tmpV.copy(panel.position).sub(head); win.h = Math.round(off.y * 100) / 100; off.y = 0; win.dist = Math.max(.35, Math.min(3, off.length())); win.yaw = Math.atan2(off.x, off.z) - Math.atan2(hdir.x, hdir.z); saveWin(); }
+const adjWin = (k, v) => () => { if (k === 'k') win.k = Math.max(.6, Math.min(2.2, Math.round((win.k + v) * 10) / 10)); else win[k] = Math.round((win[k] + v) * 100) / 100; if (k === 'dist') win.dist = Math.max(.35, Math.min(3, win.dist)); saveWin(); winOpen(); };
+
 const T = { w: 'Ancho', h: 'Alto', d: 'Fondo' };
 const fmt = v => taller.unit === 100 ? `${Math.round(v * 100)} cm` : `${Math.round(v * 100) / 100} m`;
 let carrier = null; // la pieza nueva o la que traes sigue la punta del láser derecho hasta que jalas el gatillo
@@ -48,7 +68,7 @@ const openPad = (target, k) => { const it = taller.selected; if (target === 'pie
 function layout() { const r = taller.room, it = taller.selected, L = [];
   const row = (y, items, h = 84) => { const n = items.length, bw = (PW - 64 - (n - 1) * 10) / n; items.forEach(([txt, fn, on, sw], k) => L.push({ x: 32 + k * (bw + 10), y, w: bw, h, txt, fn, on, sw })); };
   if (mode === 'main') {
-    L.push({ head: 'Salón', y: 52 }, { head: 'v 6:30 pm', y: 52, small: true, x0: 170 }, { x: 330, y: 14, w: 190, h: 62, txt: 'Menú ›', fn: () => { mode = 'menu'; }, on: false });
+    L.push({ head: 'Salón', y: 52 }, { head: 'v 6:50 pm', y: 52, small: true, x0: 170 }, { x: 330, y: 14, w: 190, h: 62, txt: 'Ventana ›', fn: () => { mode = 'menu'; }, on: false });
     L.push({ x: PW - 32 - 430, y: 14, w: 200, h: 62, txt: '↶ Deshacer', fn: () => { taller.undo(); carrier = null; }, on: false },
       { x: PW - 32 - 210, y: 14, w: 100, h: 62, txt: 'm', fn: () => taller.setUnit(1), on: taller.unit === 1 },
       { x: PW - 32 - 100, y: 14, w: 100, h: 62, txt: 'cm', fn: () => taller.setUnit(100), on: taller.unit === 100 });
@@ -98,7 +118,7 @@ function layout() { const r = taller.room, it = taller.selected, L = [];
     L.push({ head: 'Agregar luz', y: 52 });
     row(76, [['Wash cenital', ad('luz')], ['Barra LED pared', ad('barra')], ['Direccional', ad('direccional')]], 100);
     row(186, [['Seguidor', ad('seguidor')], ['Cabeza móvil', ad('cabeza')]], 100);
-    L.push({ head: 'Ambiente del salón', y: 340 });
+    L.push({ head: 'Ambiente del salón', y: 340 }); L.push({ x: PW - 32 - 300, y: 300, w: 300, h: 62, txt: 'Luz de sala por zonas ›', fn: () => { mode = 'sala'; }, on: false });
     row(360, [['Trabajo', () => taller.setAmb('trabajo'), amb === 'trabajo'], ['Evento', () => taller.setAmb('evento'), amb === 'evento'], ['Show', () => taller.setAmb('show'), amb === 'show']], 100);
     L.push({ head: 'Calidad de imagen', y: 500 }); const q = taller.calidad;
     row(520, [['Alta: brillo y sombras', () => taller.setCalidad('alta'), q !== 'ligera'], ['Ligera (más fluida)', () => taller.setCalidad('ligera'), q === 'ligera']], 90);
@@ -150,13 +170,27 @@ function layout() { const r = taller.room, it = taller.selected, L = [];
     row(604, [['Aclarar', adj(0, 0, .07)], ['Oscurecer', adj(0, 0, -.07)], ['Avivar', adj(0, .12, 0)], ['Apagar', adj(0, -.12, 0)], ['◀ Tono', adj(-8, 0, 0)], ['Tono ▶', adj(8, 0, 0)]], 70);
     if (recent.length) { L.push({ head: 'Recientes', y: 702, small: true }); const bw = (PW - 64 - 11 * 10) / 12; recent.forEach((c, k) => L.push({ x: 32 + k * (bw + 10), y: 712, w: bw, h: 50, txt: '', fn: pick(c), on: c === cur, sw: c })); }
     row(772, [['‹ Volver', () => { mode = 'main'; }], ['↶ Deshacer', () => taller.undo()]], 70);
-  } else if (mode === 'menu') { L.push({ head: 'Acomodar este menú', y: 52 });
-    row(76, [['Girar 90° ↻', adjMenu('roll', -1)], ['Girar 90° ↺', adjMenu('roll', 1)]], 110);
-    row(200, [['Más cerca de la mano', adjMenu('dx', -.03)], ['Más lejos de la mano', adjMenu('dx', .03)]], 110);
-    row(324, [['Hacia adelante', adjMenu('dz', -.04)], ['Hacia atrás', adjMenu('dz', .04)]], 110);
-    row(448, [[`Posición: ${POSES[pose].n}`, () => poseMenu(1)], ['Restablecer', () => { adj = { roll: -1, dx: 0, dz: 0 }; pose = 0; poseMenu(); }]], 110);
-    L.push({ head: 'Se guarda en este Quest.', y: 600, small: true });
-    row(716, [['‹ Volver', () => { mode = 'main'; }]]);
+  } else if (mode === 'menu') { L.push({ head: 'Acomodar esta ventana', y: 52 });
+    row(76, [['Más chica', adjWin('k', -.1)], [`Tamaño ${Math.round(win.k * 100)}%`, null], ['Más grande', adjWin('k', .1)]], 100);
+    row(190, [['Más cerca', adjWin('dist', -.1)], [`${Math.round(win.dist * 100)} cm`, null], ['Más lejos', adjWin('dist', .1)]], 100);
+    row(304, [['Más abajo', adjWin('h', -.06)], ['Más arriba', adjWin('h', .06)]], 100);
+    row(418, [[win.follow ? 'Me sigue · fijarla aquí' : 'Fija · que me siga', () => { win.follow = !win.follow; saveWin(); if (win.follow) winOpen(); }, !win.follow], ['Traer al frente', () => { win.yaw = 0; saveWin(); winOpen(); }]], 100);
+    row(532, [['Restablecer', () => { win = { dist: .85, h: -.18, yaw: 0, k: 1, follow: true }; saveWin(); winOpen(); }]], 100);
+    L.push({ head: 'Jala la barra de arriba con el gatillo para moverla;', y: 650, small: true }, { head: 'mientras la jalas, la palanca derecha la acerca o aleja.', y: 690, small: true });
+    L.push({ head: 'Se cierra con ✕ y se abre con A o X. Se guarda en este Quest.', y: 730, small: true });
+    row(760, [['‹ Volver', () => { mode = 'main'; }]], 70);
+  } else if (mode === 'sala') { const Z = taller.sala, sel = new Set(taller.zsel), f = Z[[...sel][0] ?? 0], S = p => () => taller.setSala(null, p);
+    const kc = K => { const t = K / 100; let r, g, b; if (t <= 66) { r = 255; g = 99.47 * Math.log(t) - 161.12; b = t <= 19 ? 0 : 138.5 * Math.log(t - 10) - 305.04; } else { r = 329.7 * Math.pow(t - 60, -.1332); g = 288.12 * Math.pow(t - 60, -.0755); b = 255; } return [r, g, b].map(v => Math.max(0, Math.min(255, v))); };
+    L.push({ head: 'Luz de sala · escenario al frente', y: 48 });
+    Z.forEach((z, i) => { const r = Math.floor(i / 3), c = i % 3, lv = z.on ? .3 + .7 * z.dim / 100 : .12, [R, G, B] = kc(z.k).map(v => Math.round(v * lv));
+      L.push({ x: 32 + c * 214, y: 62 + r * 112, w: 204, h: 102, txt: '', sw: `rgb(${R},${G},${B})`, on: sel.has(i), fn: () => { const n = new Set(sel); if (multiZ) { n.has(i) ? n.delete(i) : n.add(i); } else { n.clear(); n.add(i); } taller.zsel = [...n]; } });
+      L.push({ head: z.on ? `${z.dim}% · ${z.k}K` : 'apagada', y: 62 + r * 112 + 92, small: true, x0: 44 + c * 214, col: z.on && z.dim > 45 ? '#10161e' : '#e8f0f6' }); });
+    const rx = 690, rw = PW - 32 - rx; [['Frente', [0, 1, 2]], ['Centro', [3, 4, 5]], ['Atrás', [6, 7, 8]]].forEach(([n, ids], k) => L.push({ x: rx, y: 62 + k * 112, w: rw, h: 102, txt: n, fn: () => { taller.zsel = ids; }, on: ids.every(i => sel.has(i)) && sel.size === 3 }));
+    row(406, [['Todas', () => { taller.zsel = [0, 1, 2, 3, 4, 5, 6, 7, 8]; }, sel.size === 9], ['Elegir varias', () => { multiZ = !multiZ; }, multiZ], ['Encender', S({ on: true }), f.on], ['Apagar', S({ on: false }), !f.on]], 76);
+    row(494, [['Dimmer −', S({ ddim: -10 })], [`${f.on ? f.dim + '%' : 'apagada'}`, null], ['Dimmer +', S({ ddim: 10 })]], 76);
+    row(582, [['Más cálida', S({ dk: -400 })], [`${f.k} K`, null], ['Más fría', S({ dk: 400 })]], 76);
+    row(670, [['Trabajo', () => taller.setAmb('trabajo'), taller.amb === 'trabajo'], ['Evento', () => taller.setAmb('evento'), taller.amb === 'evento'], ['Show', () => taller.setAmb('show'), taller.amb === 'show']], 70);
+    row(756, [['‹ Luces', () => { mode = 'luces'; }], ['↶ Deshacer', () => taller.undo()]], 70);
   } else if (mode === 'sillas') { const m = taller.mesas, M = p => () => taller.setMesas(p), est = m.silla || 'tapizada', PAL = ['#ffffff', '#f4f1ea', '#c9c3b6', '#1b1b1f', '#1d2a44', '#2f6fd6', '#6a3fd0', '#b3262e', '#c9a14a', '#2e8b57'];
     L.push({ head: 'Sillas · estilo', y: 52 });
     row(76, [['Tapizada', M({ silla: 'tapizada' }), est === 'tapizada'], ['Tiffany dorada', M({ silla: 'tiffany' }), est === 'tiffany'], ['Acrílico', M({ silla: 'ghost' }), est === 'ghost']]);
@@ -180,7 +214,7 @@ function layout() { const r = taller.room, it = taller.selected, L = [];
 function drawPanel() { BTN = layout(); panel.userData.redraw((g, w, h) => {
   g.fillStyle = 'rgba(6,18,31,.6)'; g.beginPath(); g.roundRect(0, 0, w, h, 36); g.fill(); g.strokeStyle = 'rgba(94,231,255,.8)'; g.lineWidth = 4; g.stroke();
   BTN.forEach((b, i) => {
-    if (b.head) { g.fillStyle = b.small ? 'rgba(207,228,242,.8)' : '#ffd36b'; g.font = b.small ? '400 28px Archivo' : '800 38px Archivo'; g.textAlign = 'left'; g.fillText(b.head, b.x0 || 34, b.y); return; }
+    if (b.head) { g.fillStyle = b.col || (b.small ? 'rgba(207,228,242,.8)' : '#ffd36b'); g.font = b.small ? '400 28px Archivo' : '800 38px Archivo'; g.textAlign = 'left'; g.fillText(b.head, b.x0 || 34, b.y); return; }
     if (b.disp) { g.fillStyle = 'rgba(0,0,0,.45)'; g.beginPath(); g.roundRect(32, b.y, w - 64, 96, 18); g.fill(); g.fillStyle = '#fff'; g.font = '800 60px Archivo'; g.textAlign = 'right'; g.fillText(b.disp, w - 60, b.y + 70); return; }
     if (b.img !== undefined) { const hot = i === hoverIdx; g.fillStyle = 'rgba(18,49,74,.85)'; g.beginPath(); g.roundRect(b.x, b.y, b.w, b.h, 14); g.fill();
       let im = thumbs.get(b.k); if (!im && b.img) { im = new Image(); im.onload = () => drawPanel(); im.src = b.img; thumbs.set(b.k, im); }
@@ -209,14 +243,17 @@ for (let i = 0; i < 2; i++) {
   const dot = new THREE.Mesh(dotGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false })); dot.renderOrder = 20; dot.visible = false; S.add(dot);
   const st = { c, grip, line, dot, rc: new THREE.Raycaster(), hand: '', dragging: false, gp: null, prevX: false };
   c.addEventListener('connected', e => { st.hand = e.data.handedness; st.gp = e.data.gamepad;
-    if (st.hand === 'left') { grip.add(panel); poseMenu(); line.visible = false; } });
+  });
   c.addEventListener('disconnected', () => { st.gp = null; });
   const press = () => { aim(st);
     if (carrier) { taller.xrUp(); carrier = null; buzz(st, .7, 40); drawPanel(); return; }
+    const bh = panel.visible ? st.rc.intersectObject(bar, false)[0] : null;
+    if (bh) { const k = barAt(bh.uv); buzz(st, .7, 40); if (k === 'cerrar') panel.visible = false; else if (k === 'fijar') { win.follow = !win.follow; saveWin(); drawBar(); drawPanel(); }
+      else { panel.updateMatrixWorld(); const cw = rig.worldToLocal(bh.point.clone()); grab = { st, d: bh.distance, off: cw.sub(panel.position) }; } return; }
     const ph = panel.visible && panel.parent ? st.rc.intersectObject(panel, false)[0] : null;
     if (ph) { const k = btnAt(ph.uv); if (k >= 0) { BTN[k].fn(); buzz(st, .7, 40); hoverIdx = -1; drawPanel(); } return; }
     if (taller.xrDown(st.rc)) { st.dragging = true; buzz(st, .5, 30); drawPanel(); } };
-  const release = () => { if (st.dragging) { st.dragging = false; taller.xrUp(); drawPanel(); } };
+  const release = () => { if (grab && grab.st === st) { grab = null; winDrop(); drawPanel(); return; } if (st.dragging) { st.dragging = false; taller.xrUp(); drawPanel(); } };
   c.addEventListener('selectstart', press); c.addEventListener('selectend', release);
   c.addEventListener('squeezestart', press); c.addEventListener('squeezeend', release);
   ctrls.push(st);
@@ -225,21 +262,24 @@ function aim(st) { tmpM.identity().extractRotation(st.c.matrixWorld); st.rc.ray.
 // cada cuadro: el láser llega hasta lo que señala, con un punto, y el botón señalado se ilumina
 function pointers() { let hov = -1;
   ctrls.forEach(st => { if (!st.line.visible) { st.dot.visible = false; return; } aim(st);
-    const ph = panel.visible && panel.parent ? st.rc.intersectObject(panel, false)[0] : null;
+    const bh = panel.visible ? st.rc.intersectObject(bar, false)[0] : null; if (bh) { const k = barAt(bh.uv); if (k !== barHov) { barHov = k; drawBar(k); buzz(st, .25, 15); } } 
+    const ph = bh || (panel.visible && panel.parent ? st.rc.intersectObject(panel, false)[0] : null);
     const hit = ph || st.rc.intersectObjects(world.children, true)[0];
     if (hit) { st.dot.position.copy(hit.point); st.dot.visible = true; st.line.scale.z = hit.distance; } else { st.dot.visible = false; st.line.scale.z = 6; }
-    if (ph) { const k = btnAt(ph.uv); if (k >= 0) { hov = k; if (k !== hoverIdx) buzz(st, .25, 15); } }
+    if (ph && !bh) { const k = btnAt(ph.uv); if (k >= 0) { hov = k; if (k !== hoverIdx) buzz(st, .25, 15); } }
     st.line.material.color.set(ph ? 0xffd36b : 0x5ee7ff); });
-  ctrls.forEach(st => { if (st.hand === 'left') { const b = st.gp?.buttons?.[4]?.pressed; if (b && !st.prevX) panel.visible = !panel.visible; st.prevX = !!b; } });
+  if (barHov && !ctrls.some(st => st.line.visible && panel.visible && (aim(st), st.rc.intersectObject(bar, false)[0]))) { barHov = null; drawBar(); }
+  ctrls.forEach(st => { const b = st.gp?.buttons?.[4]?.pressed; if (b && !st.prevX) { if (panel.visible) panel.visible = false; else winOpen(); } st.prevX = !!b; });
   if (hov !== hoverIdx) { hoverIdx = hov; drawPanel(); } }
 
 // caminar con la palanca izquierda, girar de a 30° con la derecha
-let turnReady = true; const fwd = new THREE.Vector3(), side = new THREE.Vector3();
+let barHov = null, turnReady = true; const fwd = new THREE.Vector3(), side = new THREE.Vector3();
 function locomotion(dt) {
   ctrls.forEach(st => { const gp = st.gp; if (!gp || gp.axes.length < 4) return; const ax = gp.axes[2], ay = gp.axes[3];
     if (st.hand === 'left' && Math.hypot(ax, ay) > .15) { R.xr.getCamera().getWorldDirection(fwd); fwd.y = 0; fwd.normalize(); side.crossVectors(fwd, THREE.Object3D.DEFAULT_UP);
       rig.position.addScaledVector(fwd, -ay * 2.2 * dt).addScaledVector(side, ax * 2.2 * dt); }
-    if (st.hand === 'right' && (carrier || ctrls.some(c => c.dragging)) && Math.abs(ay) > .2) taller.xrPush(-ay * 4 * dt); // palanca derecha: acerca o aleja lo que traes
+    if (st.hand === 'right' && grab && Math.abs(ay) > .2) grab.d = Math.max(.3, Math.min(3.5, grab.d - ay * 1.5 * dt));
+    else if (st.hand === 'right' && (carrier || ctrls.some(c => c.dragging)) && Math.abs(ay) > .2) taller.xrPush(-ay * 4 * dt); // palanca derecha: acerca o aleja lo que traes
     if (st.hand === 'right') { if (Math.abs(ax) > .7 && turnReady) { rig.rotation.y -= Math.sign(ax) * Math.PI / 6; turnReady = false; } else if (Math.abs(ax) < .3) turnReady = true; } });
 }
 
@@ -248,16 +288,16 @@ const vrBtn = $('vr');
 if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(ok => { if (!ok) return; vrBtn.hidden = false;
   vrBtn.onclick = async () => { try { const s = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor'] });
     await R.xr.setSession(s); } catch (e) { $('err').textContent = 'No se pudo entrar en VR: ' + e.message; } }; });
-R.xr.addEventListener('sessionstart', () => { O.enabled = false; const r = taller.room; rig.position.set(0, 0, r.d / 2 - 1.5); rig.rotation.set(0, 0, 0); drawPanel(); });
-R.xr.addEventListener('sessionend', () => { rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); O.enabled = true; if (view) { C.position.set(...view.cam); O.target.set(...view.tgt); } });
+R.xr.addEventListener('sessionstart', () => { O.enabled = false; const r = taller.room; rig.position.set(0, 0, r.d / 2 - 1.5); rig.rotation.set(0, 0, 0); drawBar(); setTimeout(winOpen, 300); });
+R.xr.addEventListener('sessionend', () => { panel.visible = false; grab = null; rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); O.enabled = true; if (view) { C.position.set(...view.cam); O.target.set(...view.tgt); } });
 
 // ---------- bucle ----------
 function size() { const w = V3.clientWidth, h = V3.clientHeight; R.setSize(w, h, false); C.aspect = w / h; C.updateProjectionMatrix(); }
 addEventListener('resize', size); size();
 const clock = new THREE.Clock(); let acc = 0;
 R.setAnimationLoop(() => { const dt = Math.min(clock.getDelta(), .05);
-  if (R.xr.isPresenting) { locomotion(dt); pointers(); ctrls.forEach(st => { if (st.dragging || st === carrier) { aim(st); taller.xrMove(st.rc); } });
+  if (R.xr.isPresenting) { locomotion(dt); winFrame(dt); pointers(); ctrls.forEach(st => { if (st.dragging || st === carrier) { aim(st); taller.xrMove(st.rc); } });
     acc += dt; if (acc > .5) { acc = 0; drawPanel(); } }
   else O.update();
   R.render(S, C); });
-window.__xr = { taller, drawPanel, R, S, get BTN() { return BTN; }, panel, setMode: m => { mode = m; pad = { target: "room", k: "w", buf: "15.4" }; } };
+window.__xr = { bar, drawBar, winOpen, winFrame, win: () => win, taller, drawPanel, R, S, get BTN() { return BTN; }, panel, setMode: m => { mode = m; pad = { target: "room", k: "w", buf: "15.4" }; } };
