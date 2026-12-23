@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
 import { XRHandModelFactory } from 'three/addons/webxr/XRHandModelFactory.js';
-import { createTaller } from './taller.js?v=1798069216';
+import { createTaller } from './taller.js?v=1798069484';
 
 const $ = id => document.getElementById(id);
 const V3 = $('v3'), canvas = $('c3');
@@ -34,8 +34,9 @@ document.fonts.ready.then(() => { view = taller.enter('publico'); C.position.set
 // ---------- panel de mano (Quest): traslúcido, con botón señalado iluminado y teclado para medidas ----------
 const PW = 1024, PH = 860; let multiZ = false, recent = [], BTN = [], hoverIdx = -1, mode = 'main', pad = null, msg = '', bk = 'img', lastLuz = '#7fd8ff'; const thumbs = new Map();
 // ventana flotante: te sigue a donde volteas, la mueves jalando la barra de arriba, la fijas en un lugar o la cierras (A o X la vuelve a abrir)
-let win = (() => { try { return JSON.parse(localStorage.getItem('mpp_taller_win2')) || null; } catch { return null; } })() || { dist: .55, h: -.2, yaw: 0, k: .8, follow: true };
-const saveWin = () => localStorage.setItem('mpp_taller_win2', JSON.stringify(win));
+let win = (() => { try { return JSON.parse(localStorage.getItem('mpp_taller_win3')) || null; } catch { return null; } })() || { dist: .5, h: -.2, yaw: 0, k: .8, follow: true };
+win.dist = Math.min(.9, Math.max(.35, win.dist || .5)); if (Math.abs(win.h) > .5) win.h = -.2;
+const saveWin = () => localStorage.setItem('mpp_taller_win3', JSON.stringify(win));
 const panel = label(() => {}, PW, PH, .6); panel.material.opacity = .95; panel.material.depthWrite = false; panel.renderOrder = 30; panel.material.depthTest = false; panel.visible = false; rig.add(panel);
 // barra de arriba: jalar para mover, botón de fijar o seguir, y cerrar
 const BW = 1024, BH = 96, bar = label(() => {}, BW, BH, .6); bar.position.set(0, .6 * PH / PW / 2 + .6 * BH / BW / 2 + .008, 0); bar.renderOrder = 31; bar.material.depthTest = false; panel.add(bar);
@@ -53,9 +54,9 @@ let following = false, grab = null;
 let openFrames = 0;
 function winFrame(dt) { if (openFrames > 0) { openFrames--; headInRig(); if (head.lengthSq() > 0) { winTarget(panel.position); faceHead(); panel.visible = true; if (openFrames === 0) drawPanel(); } return; } if (!panel.visible) return; headInRig();
   if (grab) { aim(grab.st); const p = grab.st.rc.ray.at(grab.d, tmpV); rig.worldToLocal(p); panel.position.copy(p).sub(grab.off); faceHead(); return; }
-  if (!win.follow) { faceHead(); return; }
+  if (!win.follow) { if (panel.position.distanceTo(head) > 1.5) winOpen(); else faceHead(); return; }
   winTarget(tgt); const off = tmpV.copy(panel.position).sub(head); off.y = 0; const a = Math.atan2(off.x, off.z), b = Math.atan2(hdir.x, hdir.z) + win.yaw; let da = Math.abs(a - b) % (2 * Math.PI); if (da > Math.PI) da = 2 * Math.PI - da;
-  if (da > .75 || Math.abs(off.length() - win.dist) > .5 || Math.abs(panel.position.y - tgt.y) > .45) following = true;
+  if (da > .5 || Math.abs(off.length() - win.dist) > .25 || Math.abs(panel.position.y - tgt.y) > .3) following = true;
   if (following) { panel.position.lerp(tgt, Math.min(1, dt * 4)); if (panel.position.distanceTo(tgt) < .03) following = false; } faceHead(); }
 function winOpen() { headInRig(); winTarget(panel.position); faceHead(); panel.visible = true; drawPanel(); }
 function winDrop() { headInRig(); const off = tmpV.copy(panel.position).sub(head); win.h = Math.round(off.y * 100) / 100; off.y = 0; win.dist = Math.max(.35, Math.min(3, off.length())); win.yaw = Math.atan2(off.x, off.z) - Math.atan2(hdir.x, hdir.z); saveWin(); }
@@ -70,7 +71,7 @@ const openPad = (target, k) => { const it = taller.selected; if (target === 'pie
 function layout() { const r = taller.room, it = taller.selected, L = [];
   const row = (y, items, h = 84) => { const n = items.length, bw = (PW - 64 - (n - 1) * 10) / n; items.forEach(([txt, fn, on, sw], k) => L.push({ x: 32 + k * (bw + 10), y, w: bw, h, txt, fn, on, sw })); };
   if (mode === 'main') {
-    L.push({ head: 'Salón', y: 52 }, { head: 'v 7:30 pm', y: 52, small: true, x0: 170 }, { x: 330, y: 14, w: 190, h: 62, txt: 'Ventana ›', fn: () => { mode = 'menu'; }, on: false }, { x: 530, y: 14, w: 230, h: 62, txt: 'Moverte ›', fn: () => { mode = 'mover'; }, on: false });
+    L.push({ head: 'Salón', y: 52 }, { head: 'v 7:35 pm', y: 52, small: true, x0: 170 }, { x: 330, y: 14, w: 190, h: 62, txt: 'Ventana ›', fn: () => { mode = 'menu'; }, on: false }, { x: 530, y: 14, w: 230, h: 62, txt: 'Moverte ›', fn: () => { mode = 'mover'; }, on: false });
     L.push({ x: PW - 32 - 430, y: 14, w: 200, h: 62, txt: '↶ Deshacer', fn: () => { taller.undo(); carrier = null; }, on: false },
       { x: PW - 32 - 210, y: 14, w: 100, h: 62, txt: 'm', fn: () => taller.setUnit(1), on: taller.unit === 1 },
       { x: PW - 32 - 100, y: 14, w: 100, h: 62, txt: 'cm', fn: () => taller.setUnit(100), on: taller.unit === 100 });
@@ -182,7 +183,7 @@ function layout() { const r = taller.room, it = taller.selected, L = [];
     row(190, [['Más cerca', adjWin('dist', -.1)], [`${Math.round(win.dist * 100)} cm`, null], ['Más lejos', adjWin('dist', .1)]], 100);
     row(304, [['Más abajo', adjWin('h', -.06)], ['Más arriba', adjWin('h', .06)]], 100);
     row(418, [[win.follow ? 'Me sigue · fijarla aquí' : 'Fija · que me siga', () => { win.follow = !win.follow; saveWin(); if (win.follow) winOpen(); }, !win.follow], ['Traer al frente', () => { win.yaw = 0; saveWin(); winOpen(); }]], 100);
-    row(532, [['Restablecer', () => { win = { dist: .55, h: -.2, yaw: 0, k: .8, follow: true }; saveWin(); winOpen(); }]], 100);
+    row(532, [['Restablecer', () => { win = { dist: .5, h: -.2, yaw: 0, k: .8, follow: true }; saveWin(); winOpen(); }]], 100);
     L.push({ head: 'Jala la barra de arriba con el gatillo para moverla;', y: 650, small: true }, { head: 'mientras la jalas, la palanca derecha la acerca o aleja.', y: 690, small: true });
     L.push({ head: 'A o X la trae frente a ti; si ya está enfrente, la cierra.', y: 730, small: true });
     row(760, [['‹ Volver', () => { mode = 'main'; }]], 70);
@@ -302,7 +303,7 @@ const floorPl = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), tpHit = new THRE
 const hwTmp = new THREE.Vector3(), dTmp = new THREE.Vector3();
 function teleportTo(x, z, eye, yaw) { const cam = R.xr.getCamera(); cam.getWorldPosition(hwTmp);
   if (yaw != null) { cam.getWorldDirection(dTmp); const hy = Math.atan2(-dTmp.x, -dTmp.z), rot = yaw - hy; const off = rig.position.clone().sub(hwTmp).applyAxisAngle(THREE.Object3D.DEFAULT_UP, rot); rig.position.copy(hwTmp).add(off); rig.rotation.y += rot; }
-  rig.position.x += x - hwTmp.x; rig.position.z += z - hwTmp.z; rig.position.y = eye != null ? rig.position.y + eye - hwTmp.y : 0; rig.updateMatrixWorld(); setTimeout(() => { if (panel.visible && win.follow) winOpen(); }, 60); }
+  rig.position.x += x - hwTmp.x; rig.position.z += z - hwTmp.z; rig.position.y = eye != null ? rig.position.y + eye - hwTmp.y : 0; rig.updateMatrixWorld(); setTimeout(() => { if (panel.visible) winOpen(); }, 60); }
 function sitAt(seat) { teleportTo(seat.x, seat.z, 1.15, seat.ang + Math.PI); }
 const seatRing = new THREE.Mesh(new THREE.RingGeometry(.28, .36, 40), new THREE.MeshBasicMaterial({ color: 0xffd36b, transparent: true, opacity: .9, depthTest: false })); seatRing.rotation.x = -Math.PI / 2; seatRing.renderOrder = 25; seatRing.visible = false; S.add(seatRing);
 const handRing = tpRing.clone(); handRing.visible = false; S.add(handRing);
@@ -315,7 +316,7 @@ function handMove() { menuBtn.visible = !panel.visible && !!menuBtn.parent; seat
   const st = ctrls.find(c => c.hand === 'right'); const gp = st?.gp; if (!gp || gp.axes.length < 4) return; const ay = gp.axes[3];
   const busy = carrier || grab || ctrls.some(c => c.dragging);
   if (!busy && ay < -.6) { aim(st); if (st.rc.ray.intersectPlane(floorPl, tpHit) && tpHit.distanceTo(st.rc.ray.origin) < 25) { const r = taller.room; tpHit.x = Math.max(-r.w / 2 + .3, Math.min(r.w / 2 - .3, tpHit.x)); tpHit.z = Math.max(-r.d / 2 + .3, Math.min(r.d / 2 - .3, tpHit.z)); tpRing.position.set(tpHit.x, .02, tpHit.z); tpRing.visible = true; } else tpRing.visible = false; st.tp = true; }
-  else if (st.tp && ay > -.3) { st.tp = false; if (tpRing.visible) { const cam = R.xr.getCamera(), hw = new THREE.Vector3(); cam.getWorldPosition(hw); rig.position.x += tpRing.position.x - hw.x; rig.position.z += tpRing.position.z - hw.z; rig.position.y = 0; buzz(st, .6, 40); } tpRing.visible = false; } } const fwd = new THREE.Vector3(), side = new THREE.Vector3();
+  else if (st.tp && ay > -.3) { st.tp = false; if (tpRing.visible) { const cam = R.xr.getCamera(), hw = new THREE.Vector3(); cam.getWorldPosition(hw); rig.position.x += tpRing.position.x - hw.x; rig.position.z += tpRing.position.z - hw.z; rig.position.y = 0; buzz(st, .6, 40); setTimeout(() => { if (panel.visible) winOpen(); }, 60); } tpRing.visible = false; } } const fwd = new THREE.Vector3(), side = new THREE.Vector3();
 function locomotion(dt) {
   ctrls.forEach(st => { const gp = st.gp; if (!gp || gp.axes.length < 4) return; const ax = gp.axes[2], ay = gp.axes[3];
     if (st.hand === 'left' && Math.hypot(ax, ay) > .15) { R.xr.getCamera().getWorldDirection(fwd); fwd.y = 0; fwd.normalize(); side.crossVectors(fwd, THREE.Object3D.DEFAULT_UP);
