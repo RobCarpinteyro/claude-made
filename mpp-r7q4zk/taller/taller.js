@@ -53,10 +53,10 @@ export function createTaller(ctx) {
     <h5>Biblioteca <small id="bCnt"></small></h5>
     <label class="file">Cargar impresiones y videos<input id="bF" type="file" accept="image/jpeg,image/png,image/webp,video/*" multiple></label>
     <p class="tip">Lo que cargues aquí lo puedes poner en mamparas y pantallas LED desde dentro del Quest.</p><div class="cat" id="bList"></div>
-    <h5>Agregar</h5><div class="cat">${Object.entries(CATALOG).map(([k, c]) => `<button data-add="${k}">${c.n.replace(' retroproyección', '')}</button>`).join('')}</div>
+    <h5>Agregar</h5><div class="cat">${Object.entries(CATALOG).filter(([k]) => k !== 'mesa').map(([k, c]) => `<button data-add="${k}">${c.n.replace(' retroproyección', '')}</button>`).join('')}</div>
     <h5>Mesas <small id="mTot"></small></h5>
     <div class="dims"><label>Mesas<input id="mN" type="number" min="1" max="80" step="1" inputmode="numeric"></label><label>Sillas c/u<input id="mS" type="number" min="1" max="14" step="1" inputmode="numeric"></label>
-      <label>Tipo<select id="mT"><option value="redonda">Redonda</option><option value="mesa">Imperial</option></select></label></div>
+      <label hidden>Tipo<select id="mT"><option value="redonda">Redonda</option></select></label></div>
     <div class="cat"><label class="chk"><input id="mM" type="checkbox">Media luna</label><label class="chk"><input id="mC" type="checkbox">Mantel</label><label class="chk"><input id="mL" type="checkbox">Bloqueadas</label><input id="mCol" type="color" title="Color del mantel"></div>
     <p class="tip" id="mMsg">Al cambiar mesas, sillas o tipo se vuelven a acomodar frente al escenario.</p>
     <h5>Capas</h5><div class="cat" id="tCapas"></div>
@@ -74,7 +74,17 @@ export function createTaller(ctx) {
         <label class="file">Elegir video (MP4 o MOV)<input id="vF" type="file" accept="video/*"></label>
         <div class="cat"><button id="vP">Pausa</button><button id="vS">Sonido</button><button id="vX" class="ghost" hidden>Quitar video</button></div><p class="tip" id="vMsg"></p></div>
       <div class="cat" id="sFormB" hidden><button id="sForm">Forma: plano</button><span class="tip" style="margin:0">Tela hasta 3.20 m de alto; volúmenes de piso a techo.</span></div>
+      <div id="tMod" hidden><h5>Escenario Polar</h5>
+        <div class="cat"><button id="eTira">Unir en tira</button><button id="eSep" class="ghost">Separar de la tira</button></div>
+        <div class="cat"><button id="eImp">Impresión</button><button id="ePro">Proyección</button><button id="eLuz">Luz trasera</button><input id="eLC" type="color" title="Color de la luz trasera"></div>
+        <h5 style="margin-top:6px">Zonas de proyección</h5><div class="cat" id="eZL"></div>
+        <div class="dims" id="eZD"><label>Desde la izq.<input id="zX" type="number" step="0.05" inputmode="decimal"></label><label>Desde el piso<input id="zY" type="number" step="0.05" inputmode="decimal"></label>
+          <label>Ancho<input id="zW" type="number" step="0.05" inputmode="decimal"></label><label>Alto<input id="zH" type="number" step="0.05" inputmode="decimal"></label></div>
+        <div class="cat"><button id="eZA">＋ Zona</button><button id="eZX" class="ghost">Quitar zona</button></div>
+        <label class="file">Video para las zonas (MP4 o MOV)<input id="eV" type="file" accept="video/*"></label>
+        <p class="tip" id="eMsg"></p></div>
       <div class="cat"><button id="sRot">Girar 90°</button><button id="sDup">Duplicar</button><button id="sDel">Borrar</button></div>
+      <div class="cat"><button data-al="sala">Centrar en la pared</button><button data-al="pegar">Pegar a la pared</button><button data-al="x">Alinear centros ↔</button><button data-al="z">Alinear centros ↕</button><button data-al="rep">Repartir parejo</button></div>
       <div class="cat"><button id="sDrop">Dejar caer</button><button id="sUndo">Deshacer</button><button id="sGrp" hidden>Agrupar</button><button id="sUng" hidden>Desagrupar</button></div></div>
     <p class="tip">Arrastra una pieza para moverla; se acomoda cada 25 cm y se sube sola a una tarima. Flechas: roja de lado, azul al fondo, verde para subir o bajar; el aro amarillo la gira. Shift + clic suma piezas para agruparlas. Se guarda en este equipo.</p>
     <div class="cat"><button id="tUndo" class="ghost">Deshacer</button><button id="tRes" class="ghost">Rescatar piezas</button><button id="tStart" class="ghost">Montaje de arranque</button><button id="tClear" class="ghost">Vaciar salón</button></div>`;
@@ -146,10 +156,10 @@ export function createTaller(ctx) {
   const mat = (c, e = 0, ei = 1) => new THREE.MeshStandardMaterial({ color: c, roughness: .45, metalness: .2, emissive: e, emissiveIntensity: ei });
   // ---------- arte de mamparas: el frente muestra la medida visible y el rebase da la vuelta por los cantos ----------
   const artImgs = new Map(); // id -> HTMLImageElement
-  const artKey = id => 'mpp-art-' + id;
-  const getArt = it => { if (!it.art) return null; let im = artImgs.get(it.id); if (im) return im.complete ? im : null;
-    let src = null; try { src = localStorage.getItem(artKey(it.id)); } catch {} if (!src) return null;
-    im = new Image(); im.onload = () => { const real = st.items.find(o => o.id === it.id); if (!real) return; place(real); if (sel === real.id) artInfo(real); }; im.src = src; artImgs.set(it.id, im); return null; };
+  const artKey = id => 'mpp-art-' + id; const artId = it => it.tira ? 'tira-' + it.tira : it.id;
+  const getArt = it => { if (!it.art) return null; const aid = artId(it); let im = artImgs.get(aid); if (im) return im.complete ? im : null;
+    let src = null; try { src = localStorage.getItem(artKey(aid)); } catch {} if (!src) return null;
+    im = new Image(); im.onload = () => { st.items.filter(o => artId(o) === aid).forEach(place); const c = cur(); if (c && artId(c) === aid) { artInfo(c); modInfo(c); } }; im.src = src; artImgs.set(aid, im); return null; };
   const fitInfo = (it, im) => { const b = (it.bleed ?? 5) / 100, W = it.w + 2 * b, H = it.h + 2 * b, a = im.naturalWidth / im.naturalHeight, t = W / H;
     return { b, W, H, a, t, off: Math.abs(a / t - 1) }; };
   function artMats(it) { const im = getArt(it), back = mat(0x9aa3ad), plain = mat(0xf2f4f7);
@@ -193,7 +203,7 @@ export function createTaller(ctx) {
   async function addBiblio(files) { const l = biblio(); for (const f of files) { const kind = f.type.startsWith('video') ? 'vid' : 'img', k = uid(); await idb.put(k, f); l.unshift({ k, name: f.name, kind, thumb: await thumbOf(f, kind) }); } setBiblio(l.slice(0, 40)); }
   function drawBiblio() { const l = biblio(); $('bCnt').textContent = l.length ? `· ${l.length}` : ''; $('bList').innerHTML = l.slice(0, 12).map(b => `<button data-bk="${b.k}" title="${b.name.replace(/"/g, '')}" style="padding:0 8px">${b.kind === 'vid' ? '▶ ' : ''}${b.name.replace(/[<>&"]/g, '').slice(0, 18)}</button>`).join(''); }
   function useMedia(k) { const it = cur(), b = biblio().find(x => x.k === k); if (!it || !b) return 'Elige primero una mampara o una pantalla LED.';
-    if (b.kind === 'vid') { if (it.type !== 'led') return 'Los videos van en una pantalla LED.'; it.vid = k; it.vname = b.name; save(); place(it); vidInfo(it); return ''; }
+    if (b.kind === 'vid') { if (it.type === 'modulo') { tiraOf(it).forEach(o => { o.pvid = k; o.vname = b.name; if (!o.zonas?.length) addZona(o); place(o); }); modInfo(it); save(); return ''; } if (it.type !== 'led') return 'Los videos van en una pantalla LED o en las zonas de un módulo.'; it.vid = k; it.vname = b.name; save(); place(it); vidInfo(it); return ''; }
     if (it.type !== 'mampara' && it.type !== 'modulo') return 'Las impresiones van en una mampara o un módulo de tela.'; idb.get(k).then(f => f && loadArt(it, f)); return ''; }
   $('bF').addEventListener('change', e => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) addBiblio(fs); });
   P.addEventListener('click', e => { const b = e.target.closest('[data-bk]'); if (!b) return; const m = useMedia(b.dataset.bk); if (m) $('mMsg').textContent = m; });
@@ -209,10 +219,55 @@ export function createTaller(ctx) {
   function loadArt(it, file) { const r = new FileReader(); r.onload = () => { const im = new Image(); im.onload = () => {
       const k = Math.min(1, 2048 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
       c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); const url = c.toDataURL('image/jpeg', .85);
-      try { localStorage.setItem(artKey(it.id), url); } catch { $('aMsg').textContent = 'No cupo en la memoria de este equipo. Prueba con un JPG más ligero o quita otro arte.'; return; }
-      it.art = true; if (it.bleed == null) it.bleed = Math.max(it.w, it.h) > 3 ? 10 : 5; artImgs.delete(it.id); save(); place(it); artInfo(it); };
+      const aid = artId(it); try { localStorage.setItem(artKey(aid), url); } catch { $('aMsg').textContent = 'No cupo en la memoria de este equipo. Prueba con un JPG más ligero o quita otro arte.'; return; }
+      const run = it.tira ? tiraOf(it) : [it]; run.forEach(o => { o.art = true; if (o.bleed == null) o.bleed = Math.max(it.w, it.h) > 3 ? 10 : 5; }); artImgs.delete(aid); save(); run.forEach(place); artInfo(it); modInfo(it); };
     im.src = r.result; }; r.readAsDataURL(file); }
 
+  // ---------- Escenario Polar: tiras de módulos con una sola impresión continua y zonas de proyección ----------
+  const tiraOf = it => it.tira ? st.items.filter(o => o.tira === it.tira).sort((a, b) => (a.ti ?? 0) - (b.ti ?? 0)) : [it];
+  function telaMat(it) { const luz = it.luz && !it.offLuz, base = { roughness: .9, emissive: luz ? it.luz : 0x302820, emissiveIntensity: luz ? .45 : 1 };
+    const im = !it.offImp && it.art ? getArt(it) : null; if (!im) return new THREE.MeshStandardMaterial({ color: it.color || 0xf4f1ea, ...base });
+    const run = tiraOf(it), RW = run.reduce((a, o) => a + o.w, 0), off = run.slice(0, run.indexOf(it)).reduce((a, o) => a + o.w, 0), H = Math.max(...run.map(o => o.h));
+    const b = (it.bleed ?? 5) / 100, W = RW + 2 * b, HH = H + 2 * b, a = im.naturalWidth / im.naturalHeight, t = W / HH, kx = a > t ? t / a : 1, ky = a < t ? a / t : 1;
+    const x = new THREE.Texture(im); x.colorSpace = THREE.SRGBColorSpace; x.needsUpdate = true; const u0 = (b + off) / W, v0 = b / HH;
+    x.repeat.set(it.w / W * kx, it.h / HH * ky); x.offset.set(.5 + (u0 - .5) * kx, .5 + (v0 - .5) * ky);
+    const m = new THREE.MeshStandardMaterial({ map: x, ...base, color: 0xffffff }); if (luz) { m.emissiveMap = x; m.emissive.set(it.luz); m.emissiveIntensity = .35; } return m; }
+  let proyTex = null;
+  function zonaMat(it, zn) { const v = it.pvid && vidFor({ vid: it.pvid });
+    if (v && v.video.videoWidth) { const t = v.tex.clone(), va = v.video.videoWidth / v.video.videoHeight, pa = zn.w / zn.h; t.colorSpace = THREE.SRGBColorSpace;
+      if (va > pa) { t.repeat.set(pa / va, 1); t.offset.set((1 - pa / va) / 2, 0); } else { t.repeat.set(1, va / pa); t.offset.set(0, (1 - va / pa) / 2); }
+      return new THREE.MeshBasicMaterial({ map: t, toneMapped: false }); }
+    if (!proyTex) { const c = document.createElement('canvas'); c.width = 256; c.height = 160; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 256, 160);
+      gr.addColorStop(0, '#0b3a5c'); gr.addColorStop(1, '#2bd4ff'); g.fillStyle = gr; g.fillRect(0, 0, 256, 160); g.strokeStyle = 'rgba(255,255,255,.7)'; g.setLineDash([10, 8]); g.lineWidth = 6; g.strokeRect(4, 4, 248, 152);
+      g.fillStyle = '#fff'; g.font = 'bold 26px system-ui'; g.textAlign = 'center'; g.fillText('PROYECCIÓN', 128, 90); proyTex = new THREE.CanvasTexture(c); proyTex.colorSpace = THREE.SRGBColorSpace; }
+    return new THREE.MeshBasicMaterial({ map: proyTex, toneMapped: false }); }
+  function packTira(id) { const run = st.items.filter(o => o.tira === id).sort((a, b) => (a.ti ?? 0) - (b.ti ?? 0)); if (!run.length) return; const a0 = run[0], ang = a0.ang ?? a0.rot * Math.PI / 2;
+    const dx = Math.cos(ang), dz = -Math.sin(ang), nx = Math.sin(ang), nz = Math.cos(ang); let along = a0.w;
+    run.forEach((o, i) => { o.ti = i; if (i) { const off = along + o.w / 2 - a0.w / 2, sh = (o.d - a0.d) / 2; o.x = a0.x + dx * off + nx * sh; o.z = a0.z + dz * off + nz * sh; along += o.w;
+      if (a0.ang != null) o.ang = a0.ang; else { delete o.ang; o.rot = a0.rot; } o.free = true; o.y = a0.y; o.el = a0.el; } }); run.forEach(o => place(o)); }
+  function unirTira() { const list = members().filter(o => o.type === 'modulo'); if (list.length < 2) return 'Elige dos o más módulos («Elegir varias» o Shift + clic) y luego «Unir en tira».';
+    const a0 = list.find(o => o.id === sel) || list[0], ang = a0.ang ?? a0.rot * Math.PI / 2, dx = Math.cos(ang), dz = -Math.sin(ang);
+    list.sort((a, b) => (a.x * dx + a.z * dz) - (b.x * dx + b.z * dz)); const old = list.find(o => o.art), id = old?.tira || uid();
+    if (old && !old.tira) { try { const u = localStorage.getItem(artKey(old.id)); if (u) localStorage.setItem(artKey('tira-' + id), u); } catch {} }
+    list.forEach((o, i) => { o.tira = id; o.ti = i; o.g = 'tira-' + id; if (old) { o.art = true; o.bleed = old.bleed; } }); artImgs.delete('tira-' + id);
+    const first = list[0]; list.slice(1).forEach(o => { o.el = first.el; }); packTira(id); multi = []; sel = first.id; outline(); save(); return ''; }
+  function separar() { const it = cur(); if (!it?.tira) return; const id = it.tira, run = tiraOf(it), u = (() => { try { return localStorage.getItem(artKey('tira-' + id)); } catch { return null; } })();
+    run.forEach(o => { delete o.tira; delete o.ti; if (o.g === 'tira-' + id) delete o.g; if (o.art) { delete o.art; } }); if (u) try { localStorage.setItem(artKey(it.id), u); it.art = true; } catch {}
+    run.forEach(place); outline(); save(); }
+  let zSel = 0;
+  function modInfo(it) { const box = $('tMod'); box.hidden = it.type !== 'modulo'; if (box.hidden) return; const z = it.zonas || [], run = tiraOf(it);
+    if (zSel >= z.length) zSel = Math.max(0, z.length - 1);
+    $('eSep').hidden = !it.tira; $('eTira').textContent = it.tira ? `Tira de ${run.length} módulos · ${sh(run.reduce((a, o) => a + o.w, 0))}` : 'Unir en tira';
+    $('eImp').classList.toggle('on', !it.offImp); $('ePro').classList.toggle('on', !it.offPro); $('eLuz').classList.toggle('on', !!it.luz && !it.offLuz); $('eLC').value = it.luz || '#7fd8ff';
+    $('eZL').innerHTML = z.length ? z.map((_, i) => `<button data-zn="${i}" class="${i === zSel ? 'on' : ''}">Zona ${i + 1}</button>`).join('') : '<span class="tip" style="margin:0">Sin zonas: todo el módulo es impresión fija.</span>';
+    $('eZD').hidden = $('eZX').hidden = !z.length; if (z.length) { const q = z[zSel]; $('zX').value = sh(q.x); $('zY').value = sh(q.y); $('zW').value = sh(q.w); $('zH').value = sh(q.h); }
+    $('eMsg').textContent = (it.h > 3.2 ? 'Ojo: la tela llega hasta 3.20 m de alto. ' : '') + (it.pvid ? `Video en las zonas: ${it.vname || 'video'}. ` : 'Las zonas muestran «PROYECCIÓN» hasta que les pongas un video. ') +
+      (it.tira ? 'La impresión cruza toda la tira sin cortes; carga el arte una vez.' : 'Une varios módulos en tira para que una sola impresión los cruce.'); }
+  const clampZona = (it, q) => { q.w = Math.max(.1, Math.min(it.w, q.w)); q.h = Math.max(.1, Math.min(it.h, q.h)); q.x = Math.max(0, Math.min(it.w - q.w, q.x)); q.y = Math.max(0, Math.min(it.h - q.h, q.y)); };
+  function addZona(it) { it.zonas = it.zonas || []; const q = { w: Math.min(1.4, it.w * .8), h: Math.min(.9, it.h * .5) }; q.x = (it.w - q.w) / 2; q.y = Math.min(1.2, it.h - q.h); it.zonas.push(q); zSel = it.zonas.length - 1; delete it.offPro; place(it); modInfo(it); save(); }
+  function setZona(k, v) { const it = cur(); const q = it?.zonas?.[zSel]; if (!q || !isFinite(v)) return; q[k] = v; clampZona(it, q); place(it); modInfo(it); save(); }
+  function modToggle(k) { const it = cur(); if (!it || it.type !== 'modulo') return; const run = tiraOf(it), on = !it[k];
+    run.forEach(o => { if (k === 'offLuz' && !o.luz) { o.luz = it.luz || '#7fd8ff'; delete o.offLuz; } else if (on) o[k] = true; else delete o[k]; place(o); }); modInfo(it); save(); }
   function makeMesh(it) {
     const g = new THREE.Group(), { w, h, d } = it, add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; };
     if (it.type === 'pantalla') add(new THREE.BoxGeometry(w, h, Math.min(d, .05)), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: .35, roughness: .9 }), 0, h / 2, 0); // retroproyección: lienzo blanco, sin marco ni patas
@@ -237,9 +292,10 @@ export function createTaller(ctx) {
       else { const t = ledTex.clone(); t.needsUpdate = true; t.repeat.set(w / .5, h / .5);
         add(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, color: it.color || 0xffffff }), 0, h / 2, d / 2 + .003); } }
     else if (it.type === 'modulo') { // Escenario Polar: esqueleto atrás, al frente solo tela lisa; volúmenes de piso a techo con caras verticales
-      const tela = it.art && it.forma !== 'caja' && it.forma !== 'dos' ? artMats({ ...it, d: .05 }) : new THREE.MeshStandardMaterial({ color: it.color || 0xf4f1ea, emissive: 0x302820, roughness: .95 });
-      const z0 = -d / 2 + .025; add(new THREE.BoxGeometry(w, h, .05), tela, 0, h / 2, z0);
-      const telaV = Array.isArray(tela) ? tela[4] : tela;
+      const z0 = -d / 2 + .025, tela = telaMat(it); add(new THREE.BoxGeometry(w, h, .05), tela, 0, h / 2, z0);
+      const telaV = new THREE.MeshStandardMaterial({ color: it.color || 0xf4f1ea, emissive: it.luz && !it.offLuz ? it.luz : 0x302820, emissiveIntensity: it.luz && !it.offLuz ? .35 : 1, roughness: .95 });
+      if (!it.offPro) (it.zonas || []).forEach((zn, i) => { const zm = zonaMat(it, zn); const o = add(new THREE.PlaneGeometry(zn.w, zn.h), zm, -w / 2 + zn.x + zn.w / 2, zn.y + zn.h / 2, z0 + .03); o.userData.zona = i; });
+      if (it.luz && !it.offLuz) { const halo = add(new THREE.PlaneGeometry(w + .5, h + .2), new THREE.MeshBasicMaterial({ color: it.luz, transparent: true, opacity: .22, blending: THREE.AdditiveBlending, depthWrite: false }), 0, h / 2, z0 - .06); halo.raycast = () => {}; }
       if (it.forma === 'caja') add(new THREE.BoxGeometry(w * .4, h, d - .05), telaV, 0, h / 2, z0 + d / 2);
       if (it.forma === 'dos') { add(new THREE.BoxGeometry(w * .24, h, d - .05), telaV, -w * .3, h / 2, z0 + d / 2); add(new THREE.BoxGeometry(w * .24, h, d - .05), telaV, w * .3, h / 2, z0 + d / 2); }
       const al = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w, h, .05)), new THREE.LineBasicMaterial({ color: 0x8c96a3 })); al.position.set(0, h / 2, z0 - .03); g.add(al); }
@@ -280,7 +336,7 @@ export function createTaller(ctx) {
     selTag = label((c, W, H) => { c.textAlign = 'center'; c.fillStyle = 'rgba(4,14,26,.85)'; c.beginPath(); c.roundRect(0, 0, W, H, 16); c.fill();
       c.fillStyle = '#ffd36b'; c.font = '800 50px Archivo'; c.fillText(list.length > 1 ? (isMesa(it) && !it.g && multi.length < 2 ? `Mesa con ${list.length - 1} sillas${locked() ? ' · bloqueada' : ''}` : `${list.length} piezas${multi.length > 1 ? ' elegidas' : ' agrupadas'}`) : U === 100 ? `${Math.round(it.w * 100)} × ${Math.round(it.h * 100)} × ${Math.round(it.d * 100)} cm` : `${m1(it.w)} × ${m1(it.h)} × ${m1(it.d)} m`, W / 2, 64); }, 600, 92, 2.2);
     { const bb = boxOf(list), cc = bb.getCenter(new THREE.Vector3()); selTag.position.set(cc.x, bb.max.y + .6, cc.z); } world.add(selTag);
-    $('tSel').hidden = false; $('tSelN').textContent = CATALOG[it.type].n; $('sFormB').hidden = it.type !== 'modulo'; $('sForm').textContent = 'Forma: ' + ({ caja: 'con volumen', dos: 'dos volúmenes' }[it.forma] || 'plano'); artInfo(it); vidInfo(it); $('sW').value = sh(it.w); $('sH').value = sh(it.h); $('sD').value = sh(it.d); $('sC').value = it.color || '#' + (pieces.get(it.id).children.find(o => o.isMesh && o.material.isMeshStandardMaterial)?.material.color.getHexString() || 'ffffff'); }
+    $('tSel').hidden = false; $('tSelN').textContent = CATALOG[it.type].n; $('sFormB').hidden = it.type !== 'modulo'; $('sForm').textContent = 'Forma: ' + ({ caja: 'con volumen', dos: 'dos volúmenes' }[it.forma] || 'plano'); artInfo(it); vidInfo(it); modInfo(it); $('sW').value = sh(it.w); $('sH').value = sh(it.h); $('sD').value = sh(it.d); $('sC').value = it.color || '#' + (pieces.get(it.id).children.find(o => o.isMesh && o.material.isMeshStandardMaterial)?.material.color.getHexString() || 'ffffff'); }
   function select(id) { sel = id; multi = []; outline(); }
 
   // ---------- grupos, flechas por eje, aro para girar y «dejar caer» (con mouse o con el láser del Quest) ----------
@@ -336,8 +392,8 @@ export function createTaller(ctx) {
   function drawCapas() { $('tCapas').innerHTML = Object.entries(CAPAS).map(([k, [n]]) => `<button data-capa="${k}" class="${hidden(k) ? 'off' : ''}">${n}</button>`).join(''); }
   P.addEventListener('click', e => { const b = e.target.closest('[data-capa]'); if (b) setCapa(b.dataset.capa, hidden(b.dataset.capa)); });
   const isMesa = o => o.type === 'mesa' || o.type === 'redonda';
-  function montCfg() { if (st.mont) return st.mont; const t = st.items.filter(isMesa), s = st.items.filter(o => o.type === 'silla').length;
-    return st.mont = { n: t.length || 9, s: t.length ? Math.round(s / t.length) : 8, tipo: t[0]?.type === 'mesa' ? 'mesa' : 'redonda', media: true, mantel: !!t[0]?.mantel, color: t[0]?.mantel || '#f4f1ea' }; }
+  function montCfg() { if (st.mont) { st.mont.tipo = 'redonda'; return st.mont; } const t = st.items.filter(isMesa), s = st.items.filter(o => o.type === 'silla').length;
+    return st.mont = { n: t.length || 9, s: t.length ? Math.round(s / t.length) : 8, tipo: 'redonda', media: true, mantel: !!t[0]?.mantel, color: t[0]?.mantel || '#f4f1ea' }; }
   function chairsFor(t, m) { const out = [], n = m.s, ch = (x, z, ang) => out.push({ id: uid(), t: t.id, type: 'silla', w: .5, h: .9, d: .5, rot: 0, ang, free: true, x, z });
     if (t.type === 'redonda') { const R = t.w / 2 + .35; for (let c = 0; c < n; c++) { const a = m.media ? (n === 1 ? 0 : -1.4 + 2.8 * c / (n - 1)) : 2 * Math.PI * c / n; ch(t.x + Math.sin(a) * R, t.z + Math.cos(a) * R, a + Math.PI); } }
     else { const back = m.media ? n : Math.ceil(n / 2), front = n - back;
@@ -383,6 +439,30 @@ export function createTaller(ctx) {
   P.addEventListener('click', e => { const a = e.target.closest('[data-add]'); if (a) addPiece(a.dataset.add); });
   const cur = () => st.items.find(o => o.id === sel);
   $('sRot').onclick = () => { const it = cur(); if (!it || isLocked(members())) return; const list = members(); if (list.length > 1) { turn(list.map(o => ({ o, x: o.x, z: o.z, a: o.ang ?? o.rot * Math.PI / 2 })), boxOf(list).getCenter(new THREE.Vector3()), Math.PI / 2); outline(); save(); return; } delete it.ang; delete it.free; it.rot = (it.rot + 1) % 4; clampIn(it); place(it); followLeds(it); save(); };
+  $('eTira').onclick = () => { const m = unirTira(); if (m) $('eMsg').textContent = m; else modInfo(cur()); };
+  $('eSep').onclick = () => { separar(); const it = cur(); if (it) modInfo(it); };
+  $('eImp').onclick = () => modToggle('offImp'); $('ePro').onclick = () => modToggle('offPro'); $('eLuz').onclick = () => modToggle('offLuz');
+  $('eLC').addEventListener('input', () => { const it = cur(); if (!it) return; tiraOf(it).forEach(o => { o.luz = $('eLC').value; delete o.offLuz; place(o); }); modInfo(it); save(); });
+  $('eZA').onclick = () => { const it = cur(); if (it) addZona(it); };
+  $('eZX').onclick = () => { const it = cur(); if (!it?.zonas?.length) return; it.zonas.splice(zSel, 1); zSel = Math.max(0, zSel - 1); place(it); modInfo(it); save(); };
+  P.addEventListener('click', e => { const b = e.target.closest('[data-zn]'); if (!b) return; zSel = +b.dataset.zn; const it = cur(); if (it) modInfo(it); });
+  [['zX', 'x'], ['zY', 'y'], ['zW', 'w'], ['zH', 'h']].forEach(([i, k]) => $(i).addEventListener('change', () => setZona(k, parseFloat(String($(i).value).replace(',', '.')) / U)));
+  $('eV').addEventListener('change', e => { const it = cur(), f = e.target.files[0]; e.target.value = ''; if (!it || !f) return; const k = uid(); $('eMsg').textContent = 'Guardando el video en este equipo…';
+    idb.put(k, f).then(() => { tiraOf(it).forEach(o => { o.pvid = k; o.vname = f.name; if (!o.zonas?.length) addZona(o); place(o); }); modInfo(it); save(); }); });
+  function alinear(m) { const list = members(), it = cur(); if (!it || !list.length) return 'Elige una pieza.'; if (isLocked(list)) return 'Las mesas están bloqueadas.';
+    const units = []; const seen = new Set(); // cada grupo o mesa con sus sillas se mueve como una unidad
+    list.forEach(o => { const k = o.g || (o.type === 'silla' && tableOf(o)?.id) || o.id; if (seen.has(k)) return; seen.add(k); units.push(list.filter(q => (q.g || (q.type === 'silla' && tableOf(q)?.id) || q.id) === k)); });
+    const ctr = u => { const t = u.find(o => o.type !== 'silla') || u[0]; return u.length > 1 && !u.some(o => o.g) ? new THREE.Vector3(t.x, 0, t.z) : new THREE.Vector3(u.reduce((a, o) => a + o.x, 0) / u.length, 0, u.reduce((a, o) => a + o.z, 0) / u.length); }, mv = (u, dx, dz) => u.forEach(o => { o.x += dx; o.z += dz; o.free = true; clampIn(o); place(o); followLeds(o, dx, dz); });
+    if (m === 'sala' || m === 'pegar') { const bx = boxOf(list), c = bx.getCenter(new THREE.Vector3()), gx = room.w / 2 - Math.abs(c.x), gz = room.d / 2 - Math.abs(c.z), lado = gx < gz; // pared más cercana
+      if (m === 'sala') { if (lado) mv(list, 0, -c.z); else mv(list, -c.x, 0); }
+      else if (lado) mv(list, c.x > 0 ? room.w / 2 - bx.max.x : -room.w / 2 - bx.min.x, 0); else mv(list, 0, c.z > 0 ? room.d / 2 - bx.max.z : -room.d / 2 - bx.min.z); }
+    else { if (units.length < 2) return 'Elige dos o más piezas con «Elegir varias» (o Shift + clic).'; const a = units.find(u => u.includes(it)) || units[0], ca = ctr(a);
+      if (m === 'x') units.forEach(u => { if (u !== a) mv(u, ca.x - ctr(u).x, 0); });
+      else if (m === 'z') units.forEach(u => { if (u !== a) mv(u, 0, ca.z - ctr(u).z); });
+      else { const cs = units.map(u => ({ u, c: ctr(u) })), wide = Math.abs(Math.max(...cs.map(q => q.c.x)) - Math.min(...cs.map(q => q.c.x))) >= Math.abs(Math.max(...cs.map(q => q.c.z)) - Math.min(...cs.map(q => q.c.z))), k = wide ? 'x' : 'z';
+        cs.sort((p, q) => p.c[k] - q.c[k]); const a0 = cs[0].c[k], a1 = cs[cs.length - 1].c[k]; cs.forEach((q, i) => { const t = a0 + (a1 - a0) * i / (cs.length - 1); mv(q.u, k === 'x' ? t - q.c.x : 0, k === 'z' ? t - q.c.z : 0); }); } }
+    outline(); save(); return ''; }
+  P.addEventListener('click', e => { const b = e.target.closest('[data-al]'); if (!b) return; const m = alinear(b.dataset.al); $('mMsg').textContent = m || 'Listo.'; });
   const FORMAS = [undefined, 'caja', 'dos'];
   $('sForm').onclick = () => { const it = cur(); if (!it) return; it.forma = FORMAS[(FORMAS.indexOf(it.forma) + 1) % 3]; place(it); outline(); save(); };
   $('sDup').onclick = () => { const list = members(); if (!list.length) return; if (list.length === 1) return addPiece(list[0].type, list[0]);
@@ -403,7 +483,7 @@ export function createTaller(ctx) {
   $('aX').onclick = () => { const it = cur(); if (!it) return; try { localStorage.removeItem(artKey(it.id)); } catch {} delete it.art; artImgs.delete(it.id); save(); place(it); artInfo(it); };
   $('sC').addEventListener('input', () => { const it = cur(); if (!it) return; it.color = $('sC').value; place(it); save(); });
   ['sW', 'sH', 'sD'].forEach(id => $(id).addEventListener('change', () => { const it = cur(); if (!it) return;
-    let v = num($(id), .05, 40); if (v == null) return; if (it.type === 'led' && id !== 'sD') { v = Math.max(.5, Math.round(v / .5) * .5); $(id).value = sh(v); } it[{ sW: 'w', sH: 'h', sD: 'd' }[id]] = v; clampIn(it); place(it); followLeds(it); save(); }));
+    let v = num($(id), .05, 40); if (v == null) return; if (it.type === 'led' && id !== 'sD') { v = Math.max(.5, Math.round(v / .5) * .5); $(id).value = sh(v); } it[{ sW: 'w', sH: 'h', sD: 'd' }[id]] = v; clampIn(it); (it.zonas || []).forEach(q => clampZona(it, q)); place(it); followLeds(it); if (it.tira) tiraOf(it).forEach(o => place(o)), packTira(it.tira); if (it.type === 'modulo') modInfo(it); save(); }));
   function resize() { drawRoom(); st.items.forEach(it => { clampIn(it); place(it); }); $('tpEj').textContent = ''; st.touched = true; save(); }
 
   // ---------- puntero ----------
@@ -439,7 +519,11 @@ export function createTaller(ctx) {
   return {
     setUnit, get unit() { return U; },
     setDim(target, k, v) { if (target === 'room') { room[k] = Math.max(2, Math.min(k === 'h' ? 20 : 80, v)); resize(); return; } const it = cur(); if (!it) return;
-      if (it.type === 'led' && k !== 'd') v = Math.max(.5, Math.round(v / .5) * .5); it[k] = Math.max(.01, Math.min(40, v)); clampIn(it); place(it); followLeds(it); outline(); save(); },
+      if (it.type === 'led' && k !== 'd') v = Math.max(.5, Math.round(v / .5) * .5); it[k] = Math.max(.01, Math.min(40, v)); clampIn(it); (it.zonas || []).forEach(q => clampZona(it, q)); place(it); followLeds(it); if (it.tira) packTira(it.tira); outline(); save(); },
+    get escenario() { const it = st && cur(); if (!it || it.type !== 'modulo') return null; const z = it.zonas || []; return { tira: it.tira ? tiraOf(it).length : 0, imp: !it.offImp, pro: !it.offPro, luz: !!it.luz && !it.offLuz, zonas: z.length, z: zSel, zona: z[zSel] || null, video: it.vname || '' }; },
+    _pick(ids) { multi = ids.slice(); sel = ids[0]; outline(); }, get _items() { return st ? st.items : []; },
+    alinear, unirTira, separar, modToggle, addZona: () => { const it = cur(); if (it) addZona(it); }, nextZona: () => { const it = cur(); const n = it?.zonas?.length || 0; if (n) { zSel = (zSel + 1) % n; modInfo(it); } }, quitarZona: () => $('eZX').onclick(), setZona,
+    luzColor: c => { const it = cur(); if (!it) return; tiraOf(it).forEach(o => { o.luz = c; delete o.offLuz; place(o); }); modInfo(it); save(); },
     get locked() { return locked(); }, setLock, get mesas() { return st ? { ...montCfg(), lugares: st.items.filter(o => o.type === 'silla').length } : null; }, setMesas, get capas() { return Object.entries(CAPAS).map(([k, [n]]) => ({ k, n, on: !hidden(k) })); }, setCapa,
     rescue, get biblio() { return biblio(); }, useMedia, pickFiles: () => $('bF').click(), get artBleed() { const it = st && cur(); return it ? it.bleed : null; }, setBleed(v) { const it = cur(); if (it) { it.bleed = v; save(); place(it); artInfo(it); } },
     vidPlay, vidSound, pickVideo: () => $('vF').click(), get video() { const v = curVid(); return v ? { paused: v.paused, muted: v.muted } : null; },

@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
-import { createTaller } from './taller.js?v=1798065782';
+import { createTaller } from './taller.js?v=1798066200';
 
 const $ = id => document.getElementById(id);
 const V3 = $('v3'), canvas = $('c3');
@@ -31,7 +31,7 @@ let view;
 document.fonts.ready.then(() => { view = taller.enter('publico'); C.position.set(...view.cam); O.target.set(...view.tgt); O.update(); });
 
 // ---------- panel de mano (Quest): traslúcido, con botón señalado iluminado y teclado para medidas ----------
-const PW = 1024, PH = 860; let BTN = [], hoverIdx = -1, mode = 'main', pad = null, msg = ''; const thumbs = new Map();
+const PW = 1024, PH = 860; let BTN = [], hoverIdx = -1, mode = 'main', pad = null, msg = '', bk = 'img', lastLuz = '#7fd8ff'; const thumbs = new Map();
 const panel = label(() => {}, PW, PH, .3); panel.material.opacity = .95; panel.material.depthWrite = false;
 const T = { w: 'Ancho', h: 'Alto', d: 'Fondo' };
 const fmt = v => taller.unit === 100 ? `${Math.round(v * 100)} cm` : `${Math.round(v * 100) / 100} m`;
@@ -40,9 +40,9 @@ const carry = () => { const st = ctrls.find(c => c.hand === 'right') || ctrls.fi
 const add = type => { const b = document.querySelector(`[data-add="${type}"]`); if (b) { b.click(); carry(); } };
 const openPad = (target, k) => { const it = taller.selected; if (target === 'piece' && !it) return; mode = 'pad'; pad = { target, k, buf: '' }; };
 function layout() { const r = taller.room, it = taller.selected, L = [];
-  const row = (y, items, h = 84) => { const n = items.length, bw = (PW - 64 - (n - 1) * 10) / n; items.forEach(([txt, fn, on], k) => L.push({ x: 32 + k * (bw + 10), y, w: bw, h, txt, fn, on })); };
+  const row = (y, items, h = 84) => { const n = items.length, bw = (PW - 64 - (n - 1) * 10) / n; items.forEach(([txt, fn, on, sw], k) => L.push({ x: 32 + k * (bw + 10), y, w: bw, h, txt, fn, on, sw })); };
   if (mode === 'main') {
-    L.push({ head: 'Salón', y: 52 }, { head: 'v 5:05 pm', y: 52, small: true, x0: 170 });
+    L.push({ head: 'Salón', y: 52 }, { head: 'v 5:25 pm', y: 52, small: true, x0: 170 });
     L.push({ x: PW - 32 - 430, y: 14, w: 200, h: 62, txt: '↶ Deshacer', fn: () => { taller.undo(); carrier = null; }, on: false },
       { x: PW - 32 - 210, y: 14, w: 100, h: 62, txt: 'm', fn: () => taller.setUnit(1), on: taller.unit === 1 },
       { x: PW - 32 - 100, y: 14, w: 100, h: 62, txt: 'cm', fn: () => taller.setUnit(100), on: taller.unit === 100 });
@@ -52,39 +52,57 @@ function layout() { const r = taller.room, it = taller.selected, L = [];
     row(334, [['Tarima', () => add('tarima')], ['Mesa red.', () => add('redonda')], ['Silla', () => add('silla')], ['Luz', () => add('luz')]]);
     const n = taller.multiCount; L.push({ head: n > 1 ? `${n} piezas elegidas` : it ? `Pieza: ${it.type}${taller.grouped ? ' (en grupo)' : ''}` : taller.multiMode ? 'Toca las piezas que quieras juntar' : 'Pieza: apunta a una y jala el gatillo', y: 470 });
     if (it) { row(488, ['w', 'h', 'd'].map(k => [`${T[k]} ${fmt(it[k])}`, () => openPad('piece', k)]));
-      row(582, [['Traer aquí', carry], ['Girar', () => $('sRot').click()], ['Duplicar', () => $('sDup').click()], ...(it.type === 'modulo' ? [['Forma', () => $('sForm').click()]] : []), ['Borrar', () => $('sDel').click()]]);
+      row(582, [['Traer aquí', carry], ['Girar', () => $('sRot').click()], ['Duplicar', () => $('sDup').click()], ['Alinear ›', () => { mode = 'al'; msg = ''; }], ...(it.type === 'modulo' ? [['Forma', () => $('sForm').click()]] : []), ['Borrar', () => $('sDel').click()]]);
       row(676, [['Dejar caer', () => taller.drop()], ['Elegir varias', () => { taller.multiMode = !taller.multiMode; }, taller.multiMode],
-        ...(['mampara', 'modulo'].includes(it.type) ? [['Impresión ›', () => { mode = 'biblio'; }]] : it.type === 'led' ? [['Video ›', () => { mode = 'biblio'; }]] : []),
+        ...(it.type === 'modulo' ? [['Escenario ›', () => { mode = 'esc'; }]] : it.type === 'mampara' ? [['Impresión ›', () => { mode = 'biblio'; }]] : it.type === 'led' ? [['Video ›', () => { mode = 'biblio'; }]] : []),
         ...(n > 1 ? [['Agrupar', () => { taller.group(); taller.multiMode = false; }]] : taller.grouped ? [['Desagrupar', () => taller.ungroup()]] : [])]); }
     else row(488, [['Elegir varias', () => { taller.multiMode = !taller.multiMode; }, taller.multiMode]]);
     L.push({ head: carrier ? 'Apunta al piso o a una mampara y jala el gatillo para soltarla' : 'X oculta o muestra este menú', y: 830, small: true });
-  } else if (mode === 'biblio') { const vid = it && it.type === 'led', items = taller.biblio.filter(b => b.kind === (vid ? 'vid' : 'img')).slice(0, 8);
-    L.push({ head: vid ? 'Videos para la pantalla LED' : 'Impresiones para la mampara', y: 52 });
+  } else if (mode === 'biblio') { const vid = it && (it.type === 'led' || (it.type === 'modulo' && bk === 'vid')), items = taller.biblio.filter(b => b.kind === (vid ? 'vid' : 'img')).slice(0, 8);
+    L.push({ head: vid ? (it.type === 'modulo' ? 'Video para las zonas de proyección' : 'Videos para la pantalla LED') : (it && it.type === 'modulo' ? 'Impresión de la tela' : 'Impresiones para la mampara'), y: 52 });
     if (!items.length) L.push({ head: 'Aún no hay archivos. Usa «Subir archivo» o la Biblioteca de la página.', y: 130, small: true });
     items.forEach((b, i) => L.push({ x: 32 + (i % 4) * 244, y: 76 + Math.floor(i / 4) * 196, w: 232, h: 184, txt: b.name.slice(0, 16), img: b.thumb, k: b.k, fn: () => { msg = taller.useMedia(b.k) || (vid ? 'Video puesto' : 'Impresión puesta'); } }));
-    if (vid) { const v = taller.video; if (v) row(480, [[v.paused ? '▶ Reproducir' : '❚❚ Pausa', () => taller.vidPlay()], [v.muted ? 'Activar sonido' : 'Silenciar', () => taller.vidSound()]]); }
-    else row(480, [['Rebase 5 cm', () => taller.setBleed(5), taller.artBleed === 5], ['Rebase 10 cm', () => taller.setBleed(10), taller.artBleed === 10]]);
+    if (vid && it.type === 'led') { const v = taller.video; if (v) row(480, [[v.paused ? '▶ Reproducir' : '❚❚ Pausa', () => taller.vidPlay()], [v.muted ? 'Activar sonido' : 'Silenciar', () => taller.vidSound()]]); }
+    else if (!vid) row(480, [['Rebase 5 cm', () => taller.setBleed(5), taller.artBleed === 5], ['Rebase 10 cm', () => taller.setBleed(10), taller.artBleed === 10]]);
     row(590, [['Subir archivo (sale de VR)', () => { taller.pickFiles(); R.xr.getSession()?.end(); }]]);
     if (msg) L.push({ head: msg, y: 700, small: true });
-    row(716 + 40, [['‹ Volver', () => { mode = 'main'; msg = ''; }], ['↶ Deshacer', () => taller.undo()]], 70);
-  } else if (mode === 'mesas') { const m = taller.mesas, M = p => () => taller.setMesas(p), COL = ['#f4f1ea', '#ffffff', '#1d2a44', '#6a3fd0', '#c9a14a', '#b3262e'];
+    row(716 + 40, [['‹ Volver', () => { mode = it && it.type === 'modulo' ? 'esc' : 'main'; msg = ''; }], ['↶ Deshacer', () => taller.undo()]], 70);
+  } else if (mode === 'esc') { const e = taller.escenario; if (!e) { mode = 'main'; return layout(); } const LUZ = ['#7fd8ff', '#ff6fb5', '#ffd36b', '#9b7bff', '#ffffff'];
+    L.push({ head: e.tira ? `Escenario Polar · tira de ${e.tira} módulos` : 'Escenario Polar · módulo suelto', y: 52 });
+    row(76, [['Impresión ›', () => { bk = 'img'; mode = 'biblio'; }], ['Video zonas ›', () => { bk = 'vid'; mode = 'biblio'; }], e.tira ? ['Separar tira', () => taller.separar()] : ['Unir en tira', () => { msg = taller.unirTira() || 'Tira armada'; taller.multiMode = false; }]]);
+    row(170, [['Impresión', () => taller.modToggle('offImp'), e.imp], ['Proyección', () => taller.modToggle('offPro'), e.pro], ['Luz trasera', () => taller.modToggle('offLuz'), e.luz], ['Color luz', () => { lastLuz = LUZ[(LUZ.indexOf(lastLuz) + 1) % LUZ.length]; taller.luzColor(lastLuz); }]]);
+    L.push({ head: e.zonas ? `Zona ${e.z + 1} de ${e.zonas}` : 'Sin zonas de proyección', y: 300 });
+    row(318, [['＋ Zona', () => taller.addZona()], ...(e.zonas ? [['Zona siguiente', () => taller.nextZona()], ['Quitar zona', () => taller.quitarZona()]] : [])]);
+    if (e.zona) row(412, [['x', 'Izq.'], ['y', 'Piso'], ['w', 'Ancho'], ['h', 'Alto']].map(([k, n]) => [`${n} ${fmt(e.zona[k])}`, () => { mode = 'pad'; pad = { target: 'zona', k, n, buf: '' }; }]));
+    if (msg) L.push({ head: msg, y: 540, small: true });
+    L.push({ head: 'Para unir: «Elegir varias», toca los módulos y luego «Unir en tira».', y: 600, small: true });
+    row(716, [['‹ Volver', () => { mode = 'main'; msg = ''; }], ['Elegir varias', () => { taller.multiMode = !taller.multiMode; mode = 'main'; }, taller.multiMode], ['↶ Deshacer', () => taller.undo()]]);
+  } else if (mode === 'al') { const n = taller.multiCount, A = m => () => { msg = taller.alinear(m) || 'Listo'; };
+    L.push({ head: n > 1 ? `Alinear ${n} piezas` : 'Alinear', y: 52 });
+    row(76, [['Centrar en la pared', A('sala')], ['Pegar a la pared', A('pegar')]], 110);
+    row(200, [['Centros ↔ (de lado)', A('x')], ['Centros ↕ (al fondo)', A('z')]], 110);
+    row(324, [['Repartir parejo', A('rep')]], 110);
+    L.push({ head: 'Usa la pared más cercana. Varias piezas se alinean con la última que tocaste.', y: 480, small: true });
+    if (msg) L.push({ head: msg, y: 530, small: true });
+    row(716, [['‹ Volver', () => { mode = 'main'; msg = ''; }], ['Elegir varias', () => { taller.multiMode = !taller.multiMode; }, taller.multiMode], ['↶ Deshacer', () => taller.undo()]]);
+  } else if (mode === 'mesas') { const m = taller.mesas, M = p => () => taller.setMesas(p), PAL = ['#ffffff', '#f4f1ea', '#c9c3b6', '#1b1b1f', '#1d2a44', '#2f6fd6', '#6a3fd0', '#b3262e', '#c9a14a', '#2e8b57'];
     L.push({ head: `Mesas · ${m.lugares} lugares`, y: 52 });
     row(76, [['− mesa', M({ n: m.n - 1 })], [`${m.n} mesas`, null], ['+ mesa', M({ n: m.n + 1 })]]);
     row(170, [['− silla', M({ s: m.s - 1 })], [`${m.s} sillas c/u`, null], ['+ silla', M({ s: m.s + 1 })]]);
-    row(264, [['Redonda', M({ tipo: 'redonda' }), m.tipo === 'redonda'], ['Imperial', M({ tipo: 'mesa' }), m.tipo === 'mesa'], ['Media luna', M({ media: !m.media }), m.media]]);
-    row(358, [['Mantel', M({ mantel: !m.mantel }), m.mantel], ['Color mantel', M({ color: COL[(COL.indexOf(m.color) + 1) % COL.length], mantel: true })], [taller.locked ? '🔒 Bloqueadas' : 'Desbloqueadas', () => taller.setLock(!taller.locked), taller.locked]]);
-    L.push({ head: 'Capas (apagar solo oculta)', y: 484 }); const cp = taller.capas.map(c => [c.n.replace('Mamparas y estructuras', 'Estructuras').replace('Pantallas y LED', 'Pantallas'), () => taller.setCapa(c.k, !c.on), c.on]);
-    row(502, cp.slice(0, 4)); row(596, cp.slice(4));
+    row(264, [['Media luna', M({ media: !m.media }), m.media], ['Mantel', M({ mantel: !m.mantel }), m.mantel], [taller.locked ? '🔒 Bloqueadas' : 'Desbloqueadas', () => taller.setLock(!taller.locked), taller.locked]]);
+    L.push({ head: 'Color del mantel', y: 386, small: true }); row(398, PAL.map(c => ['', M({ color: c, mantel: true }), m.mantel && m.color === c, c]), 70);
+    L.push({ head: 'Capas (apagar solo oculta)', y: 506 }); const cp = taller.capas.map(c => [c.n.replace('Mamparas y estructuras', 'Estructuras').replace('Pantallas y LED', 'Pantallas'), () => taller.setCapa(c.k, !c.on), c.on]);
+    row(516, cp.slice(0, 4), 80); row(606, cp.slice(4), 80);
     row(716, [['‹ Volver', () => { mode = 'main'; }], ['Rescatar piezas', () => taller.rescue()], ['↶ Deshacer', () => taller.undo()]]);
   } else {
     const u = taller.unit === 100 ? 'cm' : 'm';
-    L.push({ head: `${T[pad.k]} ${pad.target === 'room' ? 'del salón' : 'de la pieza'}`, y: 52 });
+    L.push({ head: pad.target === 'zona' ? `${pad.n} · zona de proyección` : `${T[pad.k]} ${pad.target === 'room' ? 'del salón' : 'de la pieza'}`, y: 52 });
     L.push({ disp: (pad.buf || '…') + ' ' + u, y: 76 });
     const keys = ['7', '8', '9', '4', '5', '6', '1', '2', '3', '.', '0', '⌫'];
     keys.forEach((k, i) => { const c = i % 3, rr = Math.floor(i / 3); L.push({ x: 32 + c * 200, y: 190 + rr * 136, w: 190, h: 126, txt: k, big: true,
       fn: () => { pad.buf = k === '⌫' ? pad.buf.slice(0, -1) : (pad.buf + k).slice(0, 7); } }); });
-    const side = [['OK', () => { const v = parseFloat(pad.buf); if (isFinite(v) && v > 0) taller.setDim(pad.target, pad.k, v / taller.unit); mode = 'main'; }, true],
-      [taller.unit === 100 ? 'Pasar a m' : 'Pasar a cm', () => taller.setUnit(taller.unit === 100 ? 1 : 100)], ['Cancelar', () => { mode = 'main'; }]];
+    const side = [['OK', () => { const v = parseFloat(pad.buf); if (isFinite(v) && (v > 0 || pad.target === 'zona')) { if (pad.target === 'zona') taller.setZona(pad.k, v / taller.unit); else taller.setDim(pad.target, pad.k, v / taller.unit); } mode = pad.target === 'zona' ? 'esc' : 'main'; }, true],
+      [taller.unit === 100 ? 'Pasar a m' : 'Pasar a cm', () => taller.setUnit(taller.unit === 100 ? 1 : 100)], ['Cancelar', () => { mode = pad.target === 'zona' ? 'esc' : 'main'; }]];
     side.forEach(([txt, fn, on], i) => L.push({ x: 662, y: 190 + i * 182, w: 330, h: 170, txt, fn, on, big: true }));
   }
   return L; }
@@ -98,6 +116,8 @@ function drawPanel() { BTN = layout(); panel.userData.redraw((g, w, h) => {
       if (im && im.complete && im.width) { const k = Math.min((b.w - 12) / im.width, (b.h - 46) / im.height), iw = im.width * k, ih = im.height * k; g.drawImage(im, b.x + (b.w - iw) / 2, b.y + 6 + (b.h - 46 - ih) / 2, iw, ih); }
       g.fillStyle = '#fff'; g.font = '600 24px Archivo'; g.textAlign = 'center'; g.fillText(b.txt, b.x + b.w / 2, b.y + b.h - 12);
       g.strokeStyle = hot ? '#5ee7ff' : 'rgba(160,230,255,.5)'; g.lineWidth = hot ? 6 : 2; g.beginPath(); g.roundRect(b.x, b.y, b.w, b.h, 14); g.stroke(); return; }
+    if (b.sw) { const hot = i === hoverIdx; g.fillStyle = b.sw; g.beginPath(); g.roundRect(b.x, b.y, b.w, b.h, 18); g.fill(); g.strokeStyle = hot ? '#5ee7ff' : b.on ? '#ffd36b' : 'rgba(255,255,255,.5)'; g.lineWidth = hot || b.on ? 8 : 2; g.stroke();
+      if (b.on) { g.fillStyle = /^#(f|e|d|c)/i.test(b.sw) ? '#04101c' : '#fff'; g.font = '800 40px Archivo'; g.textAlign = 'center'; g.fillText('✓', b.x + b.w / 2, b.y + b.h / 2 + 14); } return; }
     const hot = i === hoverIdx; g.fillStyle = hot ? '#5ee7ff' : b.on ? 'rgba(94,231,255,.45)' : 'rgba(18,49,74,.78)';
     g.beginPath(); g.roundRect(b.x, b.y, b.w, b.h, 18); g.fill(); g.strokeStyle = hot ? '#fff' : 'rgba(160,230,255,.6)'; g.lineWidth = hot ? 6 : 2; g.stroke();
     g.fillStyle = hot ? '#04101c' : '#fff'; g.font = (b.big ? '800 46px' : '700 30px') + ' Archivo'; g.textAlign = 'center'; g.fillText(b.txt, b.x + b.w / 2, b.y + b.h / 2 + (b.big ? 16 : 11)); });
