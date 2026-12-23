@@ -191,22 +191,18 @@ SETS.forEach(st => {
   const cool = new THREE.PointLight(0x8fd3ff, 0, 12, 1.6); cool.position.set(0, 3, 1); g.add(cool); st.lights.push([cool, 25]);
 }
 
-// ---------- Polo, director de escena ----------
+// ---------- centro del foro (sin Polo) ----------
 const dais = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 2, .35, 48), new THREE.MeshStandardMaterial({ color: 0xdfeaf5, metalness: .1, roughness: .15, transparent: true, opacity: .85 }));
-dais.position.set(0, .18, 4); dais.receiveShadow = true; S.add(dais);
+dais.position.set(0, .18, 4); dais.receiveShadow = true;
 const poloSpot = mkSpot(0xe8f4ff, 160, new THREE.Vector3(0, 15, 12), new THREE.Vector3(0, 1, 4), .2, true);
 const chairM = new THREE.MeshStandardMaterial({ color: 0x2a1a10, roughness: .6 }), canvasM = new THREE.MeshStandardMaterial({ color: 0x101820, roughness: .9 });
 let polo = null;
-new GLTFLoader().load('../models/polo.glb', gl => { const m = gl.scene, bb = new THREE.Box3().setFromObject(m), sz = bb.getSize(new THREE.Vector3()), k = 3 / sz.y;
-  m.scale.setScalar(k); const bb2 = new THREE.Box3().setFromObject(m), c = bb2.getCenter(new THREE.Vector3());
-  m.position.set(-c.x, -bb2.min.y, -c.z); m.traverse(o => { if (o.isMesh) { o.castShadow = true; } });
-  polo = new THREE.Group(); polo.add(m); polo.position.set(0, .35, 4); S.add(polo);
-}, undefined, e => console.warn('polo', e));
+// Polo retirado del foro (23 dic, a petición de Roberto); el modelo sigue en ../models/polo.glb
 // claqueta del director
 const clap = new THREE.Group();
 const slate = new THREE.Mesh(new THREE.BoxGeometry(.9, .7, .06), canvasM); clap.add(slate);
 const stick = new THREE.Mesh(new THREE.BoxGeometry(.9, .14, .07), new THREE.MeshStandardMaterial({ color: 0xeeeeee })); stick.position.y = .43; clap.add(stick);
-clap.position.set(1.6, 1.1, 4.6); clap.rotation.y = -.5; S.add(clap);
+clap.position.set(1.6, 1.1, 4.6); clap.rotation.y = -.5;
 
 // ---------- postproceso ----------
 const comp = new EffectComposer(R); comp.addPass(new RenderPass(S, C));
