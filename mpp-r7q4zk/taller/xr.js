@@ -65,7 +65,7 @@ function layout() { const r = taller.room, it = taller.selected, L = [];
     row(358, [['Mantel', M({ mantel: !m.mantel }), m.mantel], ['Color del mantel', M({ color: COL[(COL.indexOf(m.color) + 1) % COL.length], mantel: true })]]);
     L.push({ head: 'Capas (apagar solo oculta)', y: 484 }); const cp = taller.capas.map(c => [c.n.replace('Mamparas y estructuras', 'Estructuras').replace('Pantallas y LED', 'Pantallas'), () => taller.setCapa(c.k, !c.on), c.on]);
     row(502, cp.slice(0, 4)); row(596, cp.slice(4));
-    row(716, [['‹ Volver', () => { mode = 'main'; }], ['↶ Deshacer', () => taller.undo()]]);
+    row(716, [['‹ Volver', () => { mode = 'main'; }], ['Rescatar piezas', () => taller.rescue()], ['↶ Deshacer', () => taller.undo()]]);
   } else {
     const u = taller.unit === 100 ? 'cm' : 'm';
     L.push({ head: `${T[pad.k]} ${pad.target === 'room' ? 'del salón' : 'de la pieza'}`, y: 52 });
