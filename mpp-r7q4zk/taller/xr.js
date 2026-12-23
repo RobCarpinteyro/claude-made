@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
-import { createTaller } from './taller.js?v=1798065312';
+import { createTaller } from './taller.js?v=1798065413';
 
 const $ = id => document.getElementById(id);
 const V3 = $('v3'), canvas = $('c3');
@@ -42,7 +42,7 @@ const openPad = (target, k) => { const it = taller.selected; if (target === 'pie
 function layout() { const r = taller.room, it = taller.selected, L = [];
   const row = (y, items, h = 84) => { const n = items.length, bw = (PW - 64 - (n - 1) * 10) / n; items.forEach(([txt, fn, on], k) => L.push({ x: 32 + k * (bw + 10), y, w: bw, h, txt, fn, on })); };
   if (mode === 'main') {
-    L.push({ head: 'Salón', y: 52 }, { head: 'v 4:40 pm', y: 52, small: true, x0: 170 });
+    L.push({ head: 'Salón', y: 52 }, { head: 'v 4:45 pm', y: 52, small: true, x0: 170 });
     L.push({ x: PW - 32 - 430, y: 14, w: 200, h: 62, txt: '↶ Deshacer', fn: () => { taller.undo(); carrier = null; }, on: false },
       { x: PW - 32 - 210, y: 14, w: 100, h: 62, txt: 'm', fn: () => taller.setUnit(1), on: taller.unit === 1 },
       { x: PW - 32 - 100, y: 14, w: 100, h: 62, txt: 'cm', fn: () => taller.setUnit(100), on: taller.unit === 100 });
@@ -133,6 +133,7 @@ function locomotion(dt) {
   ctrls.forEach(st => { const gp = st.gp; if (!gp || gp.axes.length < 4) return; const ax = gp.axes[2], ay = gp.axes[3];
     if (st.hand === 'left' && Math.hypot(ax, ay) > .15) { R.xr.getCamera().getWorldDirection(fwd); fwd.y = 0; fwd.normalize(); side.crossVectors(fwd, THREE.Object3D.DEFAULT_UP);
       rig.position.addScaledVector(fwd, -ay * 2.2 * dt).addScaledVector(side, ax * 2.2 * dt); }
+    if (st.hand === 'right' && (carrier || ctrls.some(c => c.dragging)) && Math.abs(ay) > .2) taller.xrPush(-ay * 4 * dt); // palanca derecha: acerca o aleja lo que traes
     if (st.hand === 'right') { if (Math.abs(ax) > .7 && turnReady) { rig.rotation.y -= Math.sign(ax) * Math.PI / 6; turnReady = false; } else if (Math.abs(ax) < .3) turnReady = true; } });
 }
 

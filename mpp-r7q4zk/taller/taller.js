@@ -212,9 +212,9 @@ export function createTaller(ctx) {
     return tar ? tar.h : 0; }
   function clampIn(it) { ['x', 'z'].forEach(k => { if (!isFinite(it[k])) it[k] = 0; }); if (it.el != null && !isFinite(it.el)) delete it.el; if (it.ang != null && !isFinite(it.ang)) delete it.ang; const [fw, fd] = footprint(it); const R2 = it.free ? (v => v) : RS; it.x = R2(Math.max(-room.w / 2 + fw / 2, Math.min(room.w / 2 - fw / 2, it.x))); it.z = R2(Math.max(-room.d / 2 + fd / 2, Math.min(room.d / 2 - fd / 2, it.z))); it.y = restY(it); if (it.type === 'led') mountLed(it); }
   function followLeds(m, dx = 0, dz = 0) { if (m.type !== 'mampara') return;
-    st.items.forEach(o => { if (o.type === 'led' && o.on === m.id) { o.x += dx; o.z += dz; mountLed(o); if (o.on !== m.id) { o.x = m.x; o.z = m.z; mountLed(o); } place(o); } }); }
+    st.items.forEach(o => { if (o.type === 'led' && o.top === m.id) { o.x += dx; o.z += dz; o.el = m.y + m.h; clampIn(o); place(o); return; } if (o.type === 'led' && o.on === m.id) { o.x += dx; o.z += dz; mountLed(o); if (o.on !== m.id) { o.x = m.x; o.z = m.z; mountLed(o); } place(o); } }); }
   // la pantalla LED que cae sobre una mampara se monta en su frente, centrada en alto
-  function mountLed(it) { delete it.on;
+  function mountLed(it) { if (it.el != null) return; delete it.on;
     const m = st.items.find(o => o.type === 'mampara' && (() => { const [fw, fd] = footprint(o); return Math.abs(it.x - o.x) <= fw / 2 + .3 && Math.abs(it.z - o.z) <= fd / 2 + .3; })());
     if (!m) return; const th = m.rot * Math.PI / 2, nx = Math.sin(th), nz = Math.cos(th), tx = Math.cos(th), tz = -Math.sin(th);
     let u = (it.x - m.x) * tx + (it.z - m.z) * tz; const lim = Math.max(0, (m.w - it.w) / 2); u = Math.max(-lim, Math.min(lim, RS(u)));
@@ -258,7 +258,7 @@ export function createTaller(ctx) {
   function gzMove() { if (!ray.ray.intersectPlane(drag.plane, hit)) return;
     if (drag.gz === 'r') { let da = Math.atan2(hit.z - drag.c.z, hit.x - drag.c.x) - drag.a0; da = Math.round(da / (Math.PI / 12)) * (Math.PI / 12); if (da === drag.last) return; drag.last = da; turn(drag.start, drag.c, da); }
     else { const t = Math.round(hit.clone().sub(drag.p0).dot(drag.axis) * 100) / 100; if (t === drag.last) return; drag.last = t;
-      drag.start.forEach(s => { const o = s.o; if (drag.gz === 'y') o.el = Math.max(0, s.y + t); else { o[drag.gz] = s[drag.gz] + t; o.free = true; } clampIn(o); place(o); followLeds(o); }); }
+      drag.start.forEach(s => { const o = s.o; delete o.top; if (drag.gz === 'y') o.el = Math.max(0, s.y + t); else { o[drag.gz] = s[drag.gz] + t; o.free = true; } clampIn(o); place(o); followLeds(o); }); }
     outline(); }
   // gira las piezas alrededor de su centro común (da en radianes)
   function turn(start, c, da) { const co = Math.cos(da), si = Math.sin(da);
@@ -267,7 +267,11 @@ export function createTaller(ctx) {
   function dropSel() { const list = members(); if (!list.length) return; const ids = new Set(list.map(o => o.id)), bottom = Math.min(...list.map(o => o.y)); let sup = 0;
     st.items.forEach(o => { if (ids.has(o.id) || CATALOG[o.type].ceiling) return; const top = o.y + o.h; if (top > bottom + .02) return; const [ow, od] = footprint(o);
       if (list.some(m => { const [mw, md] = footprint(m); return Math.abs(m.x - o.x) < (ow + mw) / 2 - .01 && Math.abs(m.z - o.z) < (od + md) / 2 - .01; })) sup = Math.max(sup, top); });
-    const dy = sup - bottom; list.forEach(o => { o.el = o.y + dy; clampIn(o); place(o); followLeds(o); }); outline(); save(); }
+    const dy = sup - bottom; list.forEach(o => { o.el = o.y + dy; delete o.top; clampIn(o); place(o); followLeds(o); });
+    // una pantalla LED que cae sobre una mampara queda encima de ella, centrada y alineada (luego se puede mover)
+    if (list.length === 1 && list[0].type === 'led') { const o = list[0], m = st.items.find(q => q.type === 'mampara' && Math.abs(q.y + q.h - o.y) < .02 && (() => { const [fw, fd] = footprint(q); return Math.abs(o.x - q.x) <= fw / 2 + .3 && Math.abs(o.z - q.z) <= fd / 2 + .3; })());
+      if (m) { o.x = m.x; o.z = m.z; o.rot = m.rot; delete o.ang; o.free = true; o.el = m.y + m.h; o.top = m.id; delete o.on; clampIn(o); place(o); } }
+    outline(); save(); }
   // ---------- mesas como grupo (cuántas, sillas, tipo, manteles) y capas que se prenden y apagan ----------
   const CAPAS = { mesas: ['Mesas', ['mesa', 'redonda']], sillas: ['Sillas', ['silla']], manteles: ['Manteles', []], pantallas: ['Pantallas y LED', ['pantalla', 'led']],
     estructuras: ['Mamparas y estructuras', ['mampara', 'modulo', 'muro']], tarimas: ['Tarimas', ['tarima']], luces: ['Luces', ['luz']] };
@@ -356,12 +360,12 @@ export function createTaller(ctx) {
     if (hh) { drag = { handle: hh.object.userData.handle }; if (drag.handle === 'h') { const n = new THREE.Vector3(); C.getWorldDirection(n); n.y = 0; n.normalize(); drag.plane = new THREE.Plane().setFromNormalAndCoplanarPoint(n.negate(), hh.point); } }
     else { const ph = ray.intersectObjects([...pieces.values()].filter(g => g.visible), true).find(h => h.object.visible);
       if (ph && (e.shiftKey || multiMode)) { toggleMulti(ph.object.userData.piece); if (!e.xr) e.stopImmediatePropagation(); return true; }
-      if (ph) { const id = ph.object.userData.piece; if (!members().some(o => o.id === id)) select(id); else sel = id; const it = cur(); ray.ray.intersectPlane(floorPl, hit); drag = { it, dx: it.x - hit.x, dz: it.z - hit.z }; }
+      if (ph) { const id = ph.object.userData.piece; if (!members().some(o => o.id === id)) select(id); else sel = id; const it = cur(); if (e.xr) drag = { it, xrDist: ph.distance, dx: it.x - ph.point.x, dz: it.z - ph.point.z }; else { ray.ray.intersectPlane(floorPl, hit); drag = { it, dx: it.x - hit.x, dz: it.z - hit.z }; } }
       else return false; } }
     O.enabled = false; if (!e.xr) { e.stopImmediatePropagation(); canvas.setPointerCapture?.(e.pointerId); } return true; }
   function move(e) { if (!active || !drag) return; setPtr(e);
     if (drag.gz) gzMove();
-    else if (drag.it) { if (!ray.ray.intersectPlane(floorPl, hit)) return; const it = drag.it, px = it.x, pz = it.z, list = members(), many = list.length > 1; it.x = hit.x + drag.dx; it.z = hit.z + drag.dz; if (many) it.free = true; else delete it.free; clampIn(it); followLeds(it, it.x - px, it.z - pz);
+    else if (drag.it) { if (drag.xrDist) ray.ray.at(drag.xrDist, hit); else if (!ray.ray.intersectPlane(floorPl, hit)) return; const it = drag.it, px = it.x, pz = it.z, list = members(), many = list.length > 1; it.x = hit.x + drag.dx; it.z = hit.z + drag.dz; if (many) it.free = true; else delete it.free; clampIn(it); followLeds(it, it.x - px, it.z - pz);
       const ddx = it.x - px, ddz = it.z - pz; if (!ddx && !ddz) return; pieces.get(it.id).position.set(it.x, it.y, it.z);
       list.forEach(o => { if (o === it) return; o.x += ddx; o.z += ddz; o.free = true; clampIn(o); place(o); followLeds(o, ddx, ddz); }); outline(); }
     else if (drag.handle === 'h') { if (!ray.ray.intersectPlane(drag.plane, hit)) return; room.h = Math.max(2, Math.min(20, Math.round(hit.y * 2) / 2)); if (room.h !== drag.last) { drag.last = room.h; resize(); } }
@@ -381,7 +385,8 @@ export function createTaller(ctx) {
     get mesas() { return st ? { ...montCfg(), lugares: st.items.filter(o => o.type === 'silla').length } : null; }, setMesas, get capas() { return Object.entries(CAPAS).map(([k, [n]]) => ({ k, n, on: !hidden(k) })); }, setCapa,
     rescue, undo, get canUndo() { return hist.length > 0; }, drop: dropSel, group: groupSel, ungroup: ungroupSel, get multiCount() { return multi.length; }, get grouped() { const it = st && cur(); return !!it?.g && multi.length < 2; },
     get multiMode() { return multiMode; }, set multiMode(v) { multiMode = !!v; },
-    xrCarry() { const it = st && cur(); if (!it) return false; delete it.free; drag = { it, dx: 0, dz: 0 }; O.enabled = false; return true; },
+    xrPush(d) { if (drag && drag.xrDist) drag.xrDist = Math.max(.6, Math.min(25, drag.xrDist + d)); },
+    xrCarry() { const it = st && cur(); if (!it) return false; delete it.free; drag = { it, dx: 0, dz: 0, xrDist: 3 }; O.enabled = false; return true; },
     xrDown: rc => down({ xr: rc }), xrMove: rc => move({ xr: rc }), xrUp: up, get room() { return room; }, get selected() { return st ? cur() : null; },
     enter(k, def) { key = 'mpp-taller-' + k; active = true; pieces.clear(); sel = null; multi = []; selBox = selTag = null;
       st = load(key); if (!st) { const r = { ...(def || DEFAULT_ROOM) }; st = { room: r, items: def ? [] : starter(r) }; } room = st.room; hist = []; snap = JSON.stringify(st);
