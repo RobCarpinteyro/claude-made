@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
-import { createTaller } from './taller.js?v=1798067540';
+import { createTaller } from './taller.js?v=1798067768';
 
 const $ = id => document.getElementById(id);
 const V3 = $('v3'), canvas = $('c3');
@@ -33,9 +33,11 @@ document.fonts.ready.then(() => { view = taller.enter('publico'); C.position.set
 // ---------- panel de mano (Quest): traslúcido, con botón señalado iluminado y teclado para medidas ----------
 const PW = 1024, PH = 860; let recent = [], BTN = [], hoverIdx = -1, mode = 'main', pad = null, msg = '', bk = 'img', lastLuz = '#7fd8ff'; const thumbs = new Map();
 // posición del menú en la mano izquierda: palma (de lado, mirando hacia la otra mano), palma volteada, o encima del control
-const POSES = [{ n: 'palma', p: [.17, .02, -.05], r: [-Math.PI / 2, Math.PI / 2, 0] }, { n: 'palma volteada', p: [.17, .02, -.05], r: [Math.PI / 2, Math.PI / 2, 0] }, { n: 'encima', p: [0, .03, -.1], r: [-1.25, 0, 0] }];
-let pose = +(localStorage.getItem('mpp_taller_pose') || 0) % POSES.length;
-function poseMenu(step = 0) { pose = (pose + step) % POSES.length; localStorage.setItem('mpp_taller_pose', pose); const q = POSES[pose]; panel.position.set(...q.p); panel.rotation.set(...q.r); }
+const POSES = [{ n: 'palma', p: [.1, .02, -.12], r: [-Math.PI / 2, Math.PI / 2, 0] }, { n: 'palma volteada', p: [.1, .02, -.12], r: [Math.PI / 2, Math.PI / 2, 0] }, { n: 'encima', p: [0, .03, -.1], r: [-1.25, 0, 0] }];
+let pose = +(localStorage.getItem('mpp_taller_pose2') || 0) % POSES.length, adj = (() => { try { return JSON.parse(localStorage.getItem('mpp_taller_adj2')) || null; } catch { return null; } })() || { roll: -1, dx: 0, dz: 0 };
+function poseMenu(step = 0) { pose = (pose + step) % POSES.length; localStorage.setItem('mpp_taller_pose2', pose); localStorage.setItem('mpp_taller_adj2', JSON.stringify(adj)); const q = POSES[pose];
+  panel.position.set(q.p[0] + adj.dx, q.p[1], q.p[2] + adj.dz); panel.rotation.set(...q.r); panel.rotateZ(adj.roll * Math.PI / 2); }
+const adjMenu = (k, v) => () => { if (k === 'roll') adj.roll = (adj.roll + v + 4) % 4; else adj[k] = Math.round((adj[k] + v) * 100) / 100; poseMenu(); };
 const panel = label(() => {}, PW, PH, .3); panel.material.opacity = .95; panel.material.depthWrite = false;
 const T = { w: 'Ancho', h: 'Alto', d: 'Fondo' };
 const fmt = v => taller.unit === 100 ? `${Math.round(v * 100)} cm` : `${Math.round(v * 100) / 100} m`;
@@ -46,7 +48,7 @@ const openPad = (target, k) => { const it = taller.selected; if (target === 'pie
 function layout() { const r = taller.room, it = taller.selected, L = [];
   const row = (y, items, h = 84) => { const n = items.length, bw = (PW - 64 - (n - 1) * 10) / n; items.forEach(([txt, fn, on, sw], k) => L.push({ x: 32 + k * (bw + 10), y, w: bw, h, txt, fn, on, sw })); };
   if (mode === 'main') {
-    L.push({ head: 'Salón', y: 52 }, { head: 'v 6:20 pm', y: 52, small: true, x0: 170 }, { x: 330, y: 14, w: 190, h: 62, txt: 'Menú ↻', fn: () => poseMenu(1), on: false });
+    L.push({ head: 'Salón', y: 52 }, { head: 'v 6:30 pm', y: 52, small: true, x0: 170 }, { x: 330, y: 14, w: 190, h: 62, txt: 'Menú ›', fn: () => { mode = 'menu'; }, on: false });
     L.push({ x: PW - 32 - 430, y: 14, w: 200, h: 62, txt: '↶ Deshacer', fn: () => { taller.undo(); carrier = null; }, on: false },
       { x: PW - 32 - 210, y: 14, w: 100, h: 62, txt: 'm', fn: () => taller.setUnit(1), on: taller.unit === 1 },
       { x: PW - 32 - 100, y: 14, w: 100, h: 62, txt: 'cm', fn: () => taller.setUnit(100), on: taller.unit === 100 });
@@ -61,15 +63,15 @@ function layout() { const r = taller.room, it = taller.selected, L = [];
         ...(['luz', 'barra', 'direccional', 'seguidor', 'cabeza'].includes(it.type) ? [['Luz ›', () => { mode = 'luzp'; }]] : []),
         ...(it.type === 'tarima' ? [['Tarima ›', () => { mode = 'forro'; }]] : []),
         ...(['mampara', 'muro', 'modulo', 'pantalla', 'redonda', 'mesa'].includes(it.type) ? [['Color ›', () => { mode = 'color'; }]] : []),
-        ...(it.type === 'modulo' ? [['Escenario ›', () => { mode = 'esc'; }]] : it.type === 'mampara' ? [['Impresión ›', () => { mode = 'biblio'; }]] : it.type === 'led' ? [['Video ›', () => { mode = 'biblio'; }]] : []),
+        ...(it.type === 'modulo' ? [['Escenario ›', () => { mode = 'esc'; }]] : it.type === 'mampara' ? [['Impresión ›', () => { mode = 'biblio'; }]] : it.type === 'led' || it.type === 'pantalla' ? [['Video ›', () => { mode = 'biblio'; }]] : []),
         ...(n > 1 ? [['Agrupar', () => { taller.group(); taller.multiMode = false; }]] : taller.grouped ? [['Desagrupar', () => taller.ungroup()]] : [])]); }
     else row(488, [['Elegir varias', () => { taller.multiMode = !taller.multiMode; }, taller.multiMode]]);
     L.push({ head: carrier ? 'Apunta al piso o a una mampara y jala el gatillo para soltarla' : 'X oculta o muestra este menú', y: 830, small: true });
-  } else if (mode === 'biblio') { const vid = it && (it.type === 'led' || (it.type === 'modulo' && bk === 'vid')), items = taller.biblio.filter(b => b.kind === (vid ? 'vid' : 'img')).slice(0, 8);
-    L.push({ head: vid ? (it.type === 'modulo' ? 'Video para las zonas de proyección' : 'Videos para la pantalla LED') : (it && it.type === 'modulo' ? 'Impresión de la tela' : 'Impresiones para la mampara'), y: 52 });
+  } else if (mode === 'biblio') { const vid = it && (it.type === 'led' || it.type === 'pantalla' || (it.type === 'modulo' && bk === 'vid')), items = taller.biblio.filter(b => b.kind === (vid ? 'vid' : 'img')).slice(0, 8);
+    L.push({ head: vid ? (it.type === 'modulo' ? 'Video para las zonas de proyección' : 'Videos para la pantalla') : (it && it.type === 'modulo' ? 'Impresión de la tela' : 'Impresiones para la mampara'), y: 52 });
     if (!items.length) L.push({ head: 'Aún no hay archivos. Usa «Subir archivo» o la Biblioteca de la página.', y: 130, small: true });
     items.forEach((b, i) => L.push({ x: 32 + (i % 4) * 244, y: 76 + Math.floor(i / 4) * 196, w: 232, h: 184, txt: b.name.slice(0, 16), img: b.thumb, k: b.k, fn: () => { msg = taller.useMedia(b.k) || (vid ? 'Video puesto' : 'Impresión puesta'); } }));
-    if (vid && it.type === 'led') { const v = taller.video; if (v) row(480, [[v.paused ? '▶ Reproducir' : '❚❚ Pausa', () => taller.vidPlay()], [v.muted ? 'Activar sonido' : 'Silenciar', () => taller.vidSound()]]); }
+    if (vid && it.type !== 'modulo') { const v = taller.video; if (v) row(480, [[v.paused ? '▶ Reproducir' : '❚❚ Pausa', () => taller.vidPlay()], [v.muted ? 'Activar sonido' : 'Silenciar', () => taller.vidSound()]]); }
     else if (!vid) row(480, [['Rebase 5 cm', () => taller.setBleed(5), taller.artBleed === 5], ['Rebase 10 cm', () => taller.setBleed(10), taller.artBleed === 10]]);
     row(590, [['Subir archivo (sale de VR)', () => { taller.pickFiles(); R.xr.getSession()?.end(); }]]);
     if (msg) L.push({ head: msg, y: 700, small: true });
@@ -148,6 +150,13 @@ function layout() { const r = taller.room, it = taller.selected, L = [];
     row(604, [['Aclarar', adj(0, 0, .07)], ['Oscurecer', adj(0, 0, -.07)], ['Avivar', adj(0, .12, 0)], ['Apagar', adj(0, -.12, 0)], ['◀ Tono', adj(-8, 0, 0)], ['Tono ▶', adj(8, 0, 0)]], 70);
     if (recent.length) { L.push({ head: 'Recientes', y: 702, small: true }); const bw = (PW - 64 - 11 * 10) / 12; recent.forEach((c, k) => L.push({ x: 32 + k * (bw + 10), y: 712, w: bw, h: 50, txt: '', fn: pick(c), on: c === cur, sw: c })); }
     row(772, [['‹ Volver', () => { mode = 'main'; }], ['↶ Deshacer', () => taller.undo()]], 70);
+  } else if (mode === 'menu') { L.push({ head: 'Acomodar este menú', y: 52 });
+    row(76, [['Girar 90° ↻', adjMenu('roll', -1)], ['Girar 90° ↺', adjMenu('roll', 1)]], 110);
+    row(200, [['Más cerca de la mano', adjMenu('dx', -.03)], ['Más lejos de la mano', adjMenu('dx', .03)]], 110);
+    row(324, [['Hacia adelante', adjMenu('dz', -.04)], ['Hacia atrás', adjMenu('dz', .04)]], 110);
+    row(448, [[`Posición: ${POSES[pose].n}`, () => poseMenu(1)], ['Restablecer', () => { adj = { roll: -1, dx: 0, dz: 0 }; pose = 0; poseMenu(); }]], 110);
+    L.push({ head: 'Se guarda en este Quest.', y: 600, small: true });
+    row(716, [['‹ Volver', () => { mode = 'main'; }]]);
   } else if (mode === 'sillas') { const m = taller.mesas, M = p => () => taller.setMesas(p), est = m.silla || 'tapizada', PAL = ['#ffffff', '#f4f1ea', '#c9c3b6', '#1b1b1f', '#1d2a44', '#2f6fd6', '#6a3fd0', '#b3262e', '#c9a14a', '#2e8b57'];
     L.push({ head: 'Sillas · estilo', y: 52 });
     row(76, [['Tapizada', M({ silla: 'tapizada' }), est === 'tapizada'], ['Tiffany dorada', M({ silla: 'tiffany' }), est === 'tiffany'], ['Acrílico', M({ silla: 'ghost' }), est === 'ghost']]);
