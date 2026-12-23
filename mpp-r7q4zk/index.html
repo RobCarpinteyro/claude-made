@@ -15,7 +15,7 @@ canvas{display:block;touch-action:none}
 #crumbs{display:flex;flex-wrap:wrap;gap:6px;font-size:14px;font-weight:700;color:#8fb8c2;pointer-events:auto}
 #crumbs button{background:none;border:0;color:#51C4CA;font:inherit;cursor:pointer;padding:6px 2px;min-height:32px}
 #crumbs span.now{color:#E8E038;padding:6px 2px}
-#login,#back{pointer-events:auto;min-height:44px;padding:0 16px;border-radius:12px;border:1.5px solid #51C4CA;background:rgba(7,23,34,.6);color:#EAF6F8;font:700 15px Manrope,sans-serif;cursor:pointer;display:none}
+#login,#back,#cargaHist{pointer-events:auto;min-height:44px;padding:0 16px;border-radius:12px;border:1.5px solid #51C4CA;background:rgba(7,23,34,.6);color:#EAF6F8;font:700 15px Manrope,sans-serif;cursor:pointer;display:none}
 #login{display:block}
 #taller{position:fixed;right:14px;top:84px;width:300px;max-height:calc(100vh - 110px);overflow:auto;display:none;flex-direction:column;gap:8px;padding:14px 14px 12px;border-radius:18px;background:linear-gradient(180deg,rgba(9,28,40,.94),rgba(6,18,26,.94));border:1.5px solid rgba(255,166,43,.55);box-shadow:0 12px 40px rgba(0,0,0,.45);color:#EAF6F8;font:600 13px Manrope,sans-serif;z-index:5;backdrop-filter:blur(8px)}
 #taller .th{display:flex;align-items:baseline;justify-content:space-between;padding-bottom:6px;border-bottom:1px solid rgba(255,166,43,.3)}
@@ -69,7 +69,7 @@ button:focus-visible{outline:2px solid #E8E038;outline-offset:2px}
 <button id="enter" disabled>Cargando…</button>
 <div id="load">Preparando el palacio</div>
 </div>
-<div id="hud"><div id="crumbs"></div><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end"><button id="login">Entrar con tu cuenta del Hub</button><button id="back">Volver</button></div></div>
+<div id="hud"><div id="crumbs"></div><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end"><button id="login">Entrar con tu cuenta del Hub</button><button id="cargaHist" style="display:none">Cargar historial privado</button><input id="archHist" type="file" accept=".json,application/json" hidden><button id="back">Volver</button></div></div>
 <div id="taller"><div class="th"><b>El Taller</b><small>medidas en metros</small></div>
 <h4>1 · Qué vas a poner</h4><div class="row" id="tTipo"></div><p class="mode" id="tMode"></p>
 <h4>2 · Material</h4><div class="row" id="tMat"></div>
@@ -95,7 +95,7 @@ button:focus-visible{outline:2px solid #E8E038;outline-offset:2px}
 </aside>
 <div id="hint"></div>
 <div id="toast"></div>
-<div id="tag">Prototipo · historial de Adium tomado del proyecto; con tu cuenta del Hub se suman las fichas en vivo</div>
+<div id="tag">Prototipo · el historial de clientes y las fichas en vivo se ven con tu cuenta del Hub</div>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
 </script>
@@ -137,77 +137,7 @@ const AREAS = [
   { k:'prod', label:'Producción y logística', c:C.orange },
   { k:'fin', label:'Finanzas', c:C.yel }
 ];
-// historial curado de Isuzu (Drive y correo de Polar, solo lectura)
-const ISUZU = [
-  { name:'ISUZU HUB', kpi:['2 opciones', 'mensualidad o pago único'], when:'Oct a dic 2026', sort:'2026-11', status:'Esperando al cliente', stc:C.yel,
-    a:{ dir:['Portal propio de materiales de marca','Reemplaza Drive y WeTransfer para la red de concesionarios. Isuzu sería dueña del software; Polar lo opera con una póliza.'],
-        com:['Demo presentado el 6 nov','A Karla y Mariana. Seguimiento el 17 nov preguntando por el desglose, tiempos y usuarios.'],
-        cre:['Estilo «Showroom»','Con mapa de la red, validación de entrada y una Base Isuzu como en los hubs de Carnot.'],
-        fin:['Dos opciones','Mensualidad con hasta 8 plantillas nuevas al mes, o pago único. Los montos se ven en la Bóveda con tu sesión.'] },
-    next:'Que Mariana lo meta al presupuesto 2027; arranque posible en febrero.' },
-  { name:'Servicio mensual de diseño', kpi:['Desde 2024', 'factura y bitácora cada mes'], when:'2024 a 2026', sort:'2026-08', status:'En curso', stc:C.teal,
-    a:{ cre:['Diseños, carteles y folletos','Bitácora mensual con el enlace de descarga de materiales.'],
-        prod:['Fichas técnicas D-MAX','Modelos SE, HL y DX en digital (junio 2026).'],
-        com:['Medallones MAO · Irapuato','Cotización de publicidad de julio y agosto 2026 con Karla.'],
-        fin:['Factura cada mes','Ceci Cruz e Iraís Loranca confirman de recibido. '] },
-    next:'Seguir con la bitácora y la factura del mes.' },
-  { name:'Propuestas Polar 2026', when:'15 ene 2026', sort:'2026-01', status:'Entregado', stc:C.teal,
-    a:{ dir:['Nueva era de colaboración','Reunión con Mariana e Iraís; Roberto les envió las propuestas 2026.'],
-        com:['Reuniones de diciembre 2025','15 y 18 dic 2025 con notas de la reunión.'] },
-    next:'Base para ISUZU HUB.' },
-  { name:'Video intro de directivos', when:'Sep 2025', sort:'2025-09', status:'Entregado', stc:C.teal,
-    a:{ cre:['Intro con fotos de directivos','Correcciones de Isuzu: se agregó a Akio Yamaguchi, Director de Administración y Finanzas.'],
-        prod:['Edición en Premiere','Proyecto «IntroISUZU» en Drive con tres carpetas de fotos.'] },
-    next:'Entregado.' },
-  { name:'Presentación Polar Alpha', when:'1 abr 2025', sort:'2025-04', status:'Entregado', stc:C.teal,
-    a:{ com:['Nuevas soluciones para Isuzu','Paulette presentó Polar Alpha a Mariana; en mayo mandó ejemplos personalizados.'] },
-    next:'Entregado.' },
-  { name:'Karla Garcés', kind:'Relación', when:'Marketing Isuzu', sort:'2026-12', status:'Relación activa', stc:C.mag,
-    a:{ com:['ISUZU HUB','Recibió el demo el 6 nov; Roberto se comprometió con ella a tener demo y rango de precio.'],
-        pr:['Tarjeta navideña 2026','«Un gran abrazo de oso», hecha el 17 dic.'] },
-    ctx:{ title:'Karla Garcés', body:[{ head:'Qué sigue', c:C.yel }, 'Respuesta sobre el desglose de ISUZU HUB.', { head:'Últimos contactos', c:C.mag }, '17 nov · correo: ¿revisaron el desglose, tiempos y usuarios?', '3 nov · Vero le reenvía el test drive del portal tras hablar por WhatsApp.', '24 ago · cotización de medallones MAO Irapuato.'] },
-    next:'Esperar su respuesta sobre ISUZU HUB.' },
-  { name:'Mariana Cervantes', kind:'Relación', when:'Marketing Isuzu', sort:'2026-12', status:'Relación activa', stc:C.mag,
-    a:{ dir:['Impulsa ISUZU HUB','Para el presupuesto 2027, con posible arranque en febrero.'],
-        pr:['Tarjeta navideña 2026','«Un gran abrazo de oso», hecha el 17 dic.'] },
-    ctx:{ title:'Mariana Cervantes', body:[{ head:'Qué sigue', c:C.yel }, 'Presupuesto 2027 para ISUZU HUB.', { head:'Historia', c:C.mag }, 'Oct 2024 · primer correo de Roberto.', 'Abr 2025 · presentación de Polar Alpha.', '15 ene 2026 · propuestas 2026.', '6 nov 2026 · demo de ISUZU HUB.'] },
-    next:'Seguimiento al presupuesto 2027.' },
-  { name:'Ceci Cruz e Iraís Loranca', kind:'Relación', when:'Administración Isuzu', sort:'2026-03', status:'Relación activa', stc:C.mag,
-    a:{ fin:['Reciben las facturas','Confirman de recibido cada mes.'] },
-    ctx:{ title:'Ceci Cruz e Iraís Loranca', body:[{ head:'Qué hacen', c:C.yel }, 'Reciben la factura y la bitácora del servicio mensual.'] },
-    next:'Factura del mes.' }
-];
-const ADIUM = [
-  { name:'Licitaciones Uro 2027', kpi:['Esperando', 'invitación de Compras'], when:'Dic 2026', status:'Esperando al cliente', stc:C.yel,
-    a:{ dir:['Seducción Adium 27','Presentación para Susana Nieto (Compras). La junta del 14 dic se canceló y está por reagendar.'],
-        com:['Vanessa avisa a Compras','16 dic por WhatsApp: las licitaciones de Uro arrancan entre esta semana y la primera de enero; consulta a Compras y avisa.'],
-        pr:['Laura Zamora, One Team 2026','Recibió el premio el 10 dic. Ayuda con su LinkedIn como cortesía; sesión por agendar.'] },
-    next:'Asegurar que Compras invite a Polar a la licitación de Uro.' },
-  { name:'Eventos de noviembre', kpi:['2 eventos', '45 invitados en Satélite'], when:'25 y 26 nov 2026', status:'Cerrado (ilustrativo)', stc:C.teal,
-    a:{ cre:['Regalo: pluma y libreta','Lo habitual para los médicos en eventos de Adium.'],
-        prod:['Querétaro y Satélite','Holiday Inn Querétaro (25 nov): sede, alimentos y 4 habitaciones. Fiesta Americana Satélite (26 nov): 45 personas, cena emplatada.'],
-        fin:['Dos facturas','Querétaro: finiquito pagado. Satélite: cena emplatada. Los montos se ven en la Bóveda con tu sesión.'] },
-    next:'Confirmar que las dos facturas quedaron cobradas (ilustrativo).' },
-  { name:'Temporada de premios 2026', img:'img/premios.jpg', kpi:['5', 'reconocimientos'], when:'Nov a dic 2026', status:'Entregado', stc:C.teal,
-    a:{ pr:['Comunicado interno','Cinco reconocimientos: cuatro Oros en 28 Women\u2019s Health y Mejor Audiovisual en Aspid Latinoamérica.'],
-        cre:['Posts para redes','«Adium temporada» en 4:5 y 9:16, más «plato fuerte» y «mesa servida» para Aspid.'] },
-    next:'El comunicado aún espera la cita del vocero de Adium.' },
-  { name:'Top Gin Resident 2026', kpi:['48', 'residentes de 14 estados'], when:'2026', status:'Entregado', stc:C.teal,
-    a:{ cre:['La Forja del Criterio','Experiencia formativa para fortalecer el criterio clínico de nuevos especialistas.'],
-        prod:['48 residentes','De 14 estados y 21 hospitales.'],
-        pr:['Oro','Formación médica reglada, 28 Women\u2019s Health.'] },
-    next:'Proyecto cerrado y premiado.' },
-  { name:'El Rostro Invisible', img:'img/rostro.jpg', kpi:['3', 'ciudades · 2 Oros y un Aspid'], when:'2026 · D-Expert Tour', status:'Entregado', stc:C.teal,
-    a:{ cre:['El caso servido en la mesa','Proyección 3D sobre mantel y vajilla, tres historias de pacientes y tres canciones originales.'],
-        prod:['Tres ciudades','Encuentros con médicos en Guadalajara, Monterrey y Ciudad de México.'],
-        pr:['Dos Oros y un Aspid','Oros en 28 Women\u2019s Health y Mejor Audiovisual en Aspid. «El Rostro de Alejandra» también ganó Oro.'] },
-    next:'Proyecto cerrado y premiado.' },
-  { name:'Giras de Uro', kpi:['Uro', 'base para 2027'], when:'Hace unos dos años', status:'Cerrado', stc:C.teal,
-    a:{ prod:['Giras de la línea Uro','Polar hizo las giras de Vanessa Mendoza.'],
-        com:['Relación con Vanessa','Le gusta cómo trabaja Polar, pero el año pasado no invitaron a Polar a la licitación.'] },
-    next:'Base para retomar la relación en 2027.' }
-];
-
+// El historial curado de clientes NO va en este archivo (es público): vive en Firestore, hub_seguimiento/palace_historial, y se lee con la cuenta del Hub
 // ---------- escena ----------
 const renderer = new THREE.WebGLRenderer({ antialias:true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -628,7 +558,8 @@ const BASE_CLIENTES = [
 const A_OTROS = new Set(['Alpharma', 'Ferrer', 'Canacintra']);
 const PALETA = [C.blue, C.yel, C.red, C.teal, C.mag];
 const ETAPAS = { pitch:['Pitch','cre'], cotizacion:['Cotización','fin'], propuesta:['Propuesta enviada','com'], go:['Go extraoficial','dir'], aprobado:['Aprobado · OC','prod'], cerrado:['Cerrado','fin'], perdido:['No se dio','dir'] };
-const curated = ADIUM.map((p, i) => ({ ...p, title:p.name, id:'adium_' + i, client:'Adium', kind:'Proyecto', ord:i })).concat(ISUZU.map((p, i) => ({ ...p, title:p.name, id:'isuzu_' + i, client:'Isuzu', kind:p.kind || 'Proyecto', ord:i })));
+let curated = [];
+const VACIA = { id:'sin_sesion', client:'Seguimientos', title:'Entra con tu cuenta', kind:'Proyecto', status:'Privado', a:{}, next:'El historial de clientes se ve al entrar con tu cuenta del Hub.' };
 let liveBooks = [], liveState = 'off';
 function spineTex(title, color, sub, band, edge){
   // lomo de libro: cuerpo oscuro, cabezada y nervios en el color del cliente y etiqueta sólida con letra de alto contraste
@@ -868,9 +799,7 @@ const beam = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMater
 const nodes = AREAS.map(ar => { const s = new THREE.Mesh(new THREE.SphereGeometry(0.11, 24, 24), new THREE.MeshBasicMaterial({ color:new THREE.Color(ar.c) })); stack.add(s); return s; });
 const ficha = panel({ w:3.9, h:5.4, color:'#FFFFFF', title:'', alpha:.06 });
 ficha.position.set(A3.x+9.2, A3.y+0.9, A3.z-.6); ficha.rotation.y = -0.4; scene.add(ficha); cardify(ficha, C.teal);
-const entrada = panel({ w:3.6, h:4.6, color:C.mag, kicker:'Entrada única · ilustrativo', title:'Vanessa Mendoza · Uro', alpha:.16, bodySize:30,
-  body:['«Las licitaciones de Uro arrancan entre esta semana y la primera de enero. Ya pregunté en Compras y te aviso. ¿Me recuerdas qué hicimos la última vez?»',
-    {head:'Qué pide', c:C.mag}, 'Recordar el último proyecto y la licitación 2027.', {head:'Área', c:C.mag}, 'Comercial · Licitaciones Uro 2027'] });
+const entrada = panel({ w:3.6, h:4.6, color:C.mag, kicker:'Entrada única · ilustrativo', title:'', alpha:.16, bodySize:30 });
 entrada.position.set(A3.x-9.2, A3.y+0.6, A3.z-.6); entrada.rotation.y = 0.4; scene.add(entrada); cardify(entrada, C.mag);
 const ctxP = panel({ w:4.6, h:7, color:C.teal, kicker:'Contexto', title:'', alpha:.14, bodySize:34 });
 ctxP.position.set(A3.x-9.2, A3.y+0.9, A3.z-.6); ctxP.rotation.y = 0.4; ctxP.visible = false; scene.add(ctxP); cardify(ctxP, C.teal);
@@ -909,7 +838,28 @@ function placeHere(){
   // la biblioteca sigue visible: puedes tocar otro libro y la ficha cambia sola
   L.ficha.pos = cp.clone(); L.ficha.tgt = anchor.clone(); FLOOR.ficha = null;
 }
-const CONTACTOS = { Adium:'Laura Zamora · Vanessa Mendoza · Daniel Salinas · Susana Nieto · Vero', Isuzu:'Karla Garcés · Mariana Cervantes · Ceci Cruz · Iraís Loranca · Vero' };
+let CONTACTOS = {};
+// historial privado: llega de Firestore después de entrar; aquí solo se acomoda
+let entradaLista = false;
+function ponHistorial(h){
+  const lib = (arr, client, pre) => (arr || []).map((p, i) => ({ ...p, a:p.a || {}, title:p.name, id:pre + i, client, kind:p.kind || 'Proyecto', ord:i }));
+  curated = [...lib(h.adium, 'Adium', 'adium_'), ...lib(h.isuzu, 'Isuzu', 'isuzu_')];
+  CONTACTOS = h.contactos || {};
+  if (h.entrada){ redraw(entrada, h.entrada); entradaLista = true; }
+}
+function leeHistorial(d){
+  const btn = document.getElementById('cargaHist');
+  let h = null; if (d) try { h = JSON.parse(d.json); } catch (e) { console.error('palace_historial', e); }
+  btn.style.display = h ? 'none' : 'block';
+  if (h){ ponHistorial(h); if (curBook?.id === VACIA.id && curated[0]) openBook(curated[0], false); }
+}
+async function subeHistorial(file){
+  if (!file || !fbMods?.a.currentUser) return;
+  let h; try { h = JSON.parse(await file.text()); if (!Array.isArray(h.adium) || !Array.isArray(h.isuzu)) throw 0; } catch { toast('Ese archivo no es el historial del Palace'); return; }
+  const { fs, db, a } = fbMods;
+  try { await fs.setDoc(fs.doc(db, 'hub_seguimiento', 'palace_historial'), { tipo:'palace', por:a.currentUser.email, json:JSON.stringify(h) }); toast('Historial guardado en el Hub'); }
+  catch (e) { console.error('palace_historial', e); toast('No se guardó: ' + (e.code || e.message)); }
+}
 
 function openBook(bk, nav=true){
   curBook = bk; try { refreshPinBtn(); } catch {}
@@ -923,7 +873,7 @@ function openBook(bk, nav=true){
   const isRel = bk.kind === 'Relación';
   shelfTiles.visible = false;                          // solo la ficha que abriste, sin las demás del cliente
   stack.visible = !isRel; planes.forEach(p => p.visible = true); ficha.visible = true;
-  entrada.visible = bk.id === 'adium_0';
+  entrada.visible = entradaLista && bk.id === 'adium_0';
   ctxP.visible = !!bk.ctx;
   try { showLabNotes(bk); } catch {}
   if (bk.ctx) redraw(ctxP, { kicker: bk.kind === 'Relación' ? 'Plan de contacto' : 'Historia del proyecto', title: bk.ctx.title, body: bk.ctx.body, bodySize:32, alpha:.14 });
@@ -1020,6 +970,7 @@ async function hubLogin(silent){
     await a.authStateReady();
     if (!a.currentUser){ if (silent){ btn.textContent = 'Entrar con tu cuenta del Hub'; return; } await auth.signInWithPopup(a, new auth.GoogleAuthProvider()); }
     fs.onSnapshot(fs.collection(db, 'hub_seguimiento'), qs => {
+      let hist = null; qs.forEach(d => { if (d.id === 'palace_historial') hist = d.data(); }); leeHistorial(hist);
       qs.forEach(d => { if (d.id === 'espejo') { try { espejoCorreos = (JSON.parse(d.data().json || '{}').correos) || []; } catch { espejoCorreos = []; } } });
       const out = []; qs.forEach(d => { const v = d.data(); if (d.id.startsWith('rel_') && v.tipo === 'relacion') out.push(fromRel(d.id, v)); else if (d.id.startsWith('pry_') && v.tipo === 'proyecto') out.push(fromPry(d.id, v)); });
       liveBooks = out; liveState = 'on'; bovedaLive(); trineoLive(); setTimeout(pintaSalas, 4000); buildLibrary(); buildPins(); const nd = qs.size; btn.textContent = `En vivo · ${out.length} fichas de ${nd} documentos · ${a.currentUser?.email || ''}`; btn.disabled = true;
@@ -1029,6 +980,7 @@ async function hubLogin(silent){
   }
 }
 document.getElementById('login').onclick = () => hubLogin(false);
+{ const f = document.getElementById('archHist'); document.getElementById('cargaHist').onclick = () => f.click(); f.onchange = () => { subeHistorial(f.files[0]); f.value = ''; }; }
 // ---------- Bóveda en vivo: lee el Hub con tu sesión (reglas actuales, solo lectura) ----------
 const BV = { on:false, estado:null, mes:null, kpi:null, mesNombre:'', ingresos:null, meta:null, movs:null, err:'' , unMes:null };
 const pesos = n => '$' + Math.round(+n || 0).toLocaleString('es-MX');
@@ -1480,7 +1432,7 @@ async function trineoLive(force){
 const EVENTOS_URL = 'https://claude.ai/artifact/APqiKruHdqoAPQfZP8bjyS';
 const EVT = [
   { t:'Entrega de la licitación Summits', cl:'Weser Pharma', c:'#3A8FE8', m:0, d0:11, d1:11, f:'11 ene', sede:'Hito', est:'Confirmado' },
-  { t:'Regresa Laura Zamora', cl:'Adium', c:'#FFA62B', m:0, d0:11, d1:11, f:'11 ene', sede:'Hito', est:'Confirmado' },
+  { t:'Regresa contacto clave', cl:'Adium', c:'#FFA62B', m:0, d0:11, d1:11, f:'11 ene', sede:'Hito', est:'Confirmado' },
   { t:'Lanzamiento Bifenot D', cl:'Carnot', c:'#2F7DE1', m:1, d0:8, d1:14, f:'Febrero, de la 2a semana en adelante', sede:'InSpace Del Valle, CDMX', est:'Por confirmar: falta la agenda de Carnot' },
   { t:'Top Gin', cl:'Adium', c:'#FFA62B', m:4, d0:28, d1:30, f:'28 al 30 may', sede:'Quinta Avelinas (Cuernavaca) o Marriott Mesón del Ángel (Puebla)', est:'Confirmado · sede por elegir' },
   { t:'Summit Dolor', cl:'Weser Pharma', c:'#3A8FE8', m:5, d0:17, d1:20, f:'17 al 20 jun', sede:'Nacional o Cartagena / Costa Rica', est:'Licitación' },
@@ -2191,7 +2143,7 @@ const enter = document.getElementById('enter');
 document.fonts.load('800 52px Manrope').then(() => document.fonts.load('500 30px Manrope')).catch(()=>{}).finally(() => {
   // repinta paneles ya creados con la fuente cargada
   scene.traverse(o => { if (o.isMesh && o.userData.opts) redraw(o, {}); });
-  buildLibrary(); openBook(curated[0], false);
+  buildLibrary(); openBook(curated[0] || VACIA, false);
   enter.disabled = false; enter.textContent = 'Entrar al palacio';
   document.getElementById('load').textContent = 'En Meta Quest: toca «ENTER VR». Gatillo abre o te teletransporta al piso, agarre toma y suelta (con los dos agarres la agrandas o achicas), B/Y regresa, palanca vuela y gira.';
 });
