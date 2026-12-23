@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
-import { createTaller } from './taller.js?v=1798066200';
+import { createTaller } from './taller.js?v=1798067020';
 
 const $ = id => document.getElementById(id);
 const V3 = $('v3'), canvas = $('c3');
@@ -26,7 +26,7 @@ function label(draw, w, h, pxW) { const c = document.createElement('canvas'); c.
   const m = new THREE.Mesh(new THREE.PlaneGeometry(pxW, pxW * h / w), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }));
   m.userData.redraw = fn => { g.clearRect(0, 0, w, h); fn(g, w, h); t.needsUpdate = true; }; return m; }
 
-const taller = createTaller({ world, C, O, canvas, label, V3 });
+const taller = createTaller({ world, C, O, canvas, label, V3, R });
 let view;
 document.fonts.ready.then(() => { view = taller.enter('publico'); C.position.set(...view.cam); O.target.set(...view.tgt); O.update(); });
 
@@ -42,18 +42,21 @@ const openPad = (target, k) => { const it = taller.selected; if (target === 'pie
 function layout() { const r = taller.room, it = taller.selected, L = [];
   const row = (y, items, h = 84) => { const n = items.length, bw = (PW - 64 - (n - 1) * 10) / n; items.forEach(([txt, fn, on, sw], k) => L.push({ x: 32 + k * (bw + 10), y, w: bw, h, txt, fn, on, sw })); };
   if (mode === 'main') {
-    L.push({ head: 'Salón', y: 52 }, { head: 'v 5:25 pm', y: 52, small: true, x0: 170 });
+    L.push({ head: 'Salón', y: 52 }, { head: 'v 5:10 pm', y: 52, small: true, x0: 170 });
     L.push({ x: PW - 32 - 430, y: 14, w: 200, h: 62, txt: '↶ Deshacer', fn: () => { taller.undo(); carrier = null; }, on: false },
       { x: PW - 32 - 210, y: 14, w: 100, h: 62, txt: 'm', fn: () => taller.setUnit(1), on: taller.unit === 1 },
       { x: PW - 32 - 100, y: 14, w: 100, h: 62, txt: 'cm', fn: () => taller.setUnit(100), on: taller.unit === 100 });
     if (r) row(86, ['w', 'd', 'h'].map(k => [`${T[k]} ${fmt(r[k])}`, () => openPad('room', k)]));
     L.push({ head: 'Agregar', y: 222 }, { x: PW - 32 - 300, y: 176, w: 300, h: 56, txt: 'Mesas y capas ›', fn: () => { mode = 'mesas'; } });
     row(240, [['Pantalla', () => add('pantalla')], ['LED', () => add('led')], ['Mampara', () => add('mampara')], ['Módulo', () => add('modulo')]]);
-    row(334, [['Tarima', () => add('tarima')], ['Mesa red.', () => add('redonda')], ['Silla', () => add('silla')], ['Luz', () => add('luz')]]);
+    row(334, [['Tarima', () => add('tarima')], ['Mesa red.', () => add('redonda')], ['Silla', () => add('silla')], ['Luces ›', () => { mode = 'luces'; }]]);
     const n = taller.multiCount; L.push({ head: n > 1 ? `${n} piezas elegidas` : it ? `Pieza: ${it.type}${taller.grouped ? ' (en grupo)' : ''}` : taller.multiMode ? 'Toca las piezas que quieras juntar' : 'Pieza: apunta a una y jala el gatillo', y: 470 });
     if (it) { row(488, ['w', 'h', 'd'].map(k => [`${T[k]} ${fmt(it[k])}`, () => openPad('piece', k)]));
       row(582, [['Traer aquí', carry], ['Girar', () => $('sRot').click()], ['Duplicar', () => $('sDup').click()], ['Alinear ›', () => { mode = 'al'; msg = ''; }], ...(it.type === 'modulo' ? [['Forma', () => $('sForm').click()]] : []), ['Borrar', () => $('sDel').click()]]);
       row(676, [['Dejar caer', () => taller.drop()], ['Elegir varias', () => { taller.multiMode = !taller.multiMode; }, taller.multiMode],
+        ...(['luz', 'barra', 'direccional', 'seguidor', 'cabeza'].includes(it.type) ? [['Luz ›', () => { mode = 'luzp'; }]] : []),
+        ...(it.type === 'tarima' ? [['Forro ›', () => { mode = 'forro'; }]] : []),
+        ...(it.type === 'tarima' ? [[`Escaleras: ${({ ambos: 'ambos', izq: 'izq.', der: 'der.', no: 'no' })[it.esc || 'ambos']}`, () => { const o = ['ambos', 'izq', 'der', 'no']; taller.setEsc('esc', o[(o.indexOf(it.esc || 'ambos') + 1) % 4]); }]] : []),
         ...(it.type === 'modulo' ? [['Escenario ›', () => { mode = 'esc'; }]] : it.type === 'mampara' ? [['Impresión ›', () => { mode = 'biblio'; }]] : it.type === 'led' ? [['Video ›', () => { mode = 'biblio'; }]] : []),
         ...(n > 1 ? [['Agrupar', () => { taller.group(); taller.multiMode = false; }]] : taller.grouped ? [['Desagrupar', () => taller.ungroup()]] : [])]); }
     else row(488, [['Elegir varias', () => { taller.multiMode = !taller.multiMode; }, taller.multiMode]]);
@@ -85,6 +88,34 @@ function layout() { const r = taller.room, it = taller.selected, L = [];
     L.push({ head: 'Usa la pared más cercana. Varias piezas se alinean con la última que tocaste.', y: 480, small: true });
     if (msg) L.push({ head: msg, y: 530, small: true });
     row(716, [['‹ Volver', () => { mode = 'main'; msg = ''; }], ['Elegir varias', () => { taller.multiMode = !taller.multiMode; }, taller.multiMode], ['↶ Deshacer', () => taller.undo()]]);
+  } else if (mode === 'luces') { const amb = taller.amb, ad = t => () => { add(t); mode = 'main'; };
+    L.push({ head: 'Agregar luz', y: 52 });
+    row(76, [['Wash cenital', ad('luz')], ['Barra LED pared', ad('barra')], ['Direccional', ad('direccional')]], 100);
+    row(186, [['Seguidor', ad('seguidor')], ['Cabeza móvil', ad('cabeza')]], 100);
+    L.push({ head: 'Ambiente del salón', y: 340 });
+    row(360, [['Trabajo', () => taller.setAmb('trabajo'), amb === 'trabajo'], ['Evento', () => taller.setAmb('evento'), amb === 'evento'], ['Show', () => taller.setAmb('show'), amb === 'show']], 100);
+    L.push({ head: 'La barra LED va en el piso junto a la pared; gírala para que bañe la pared.', y: 520, small: true });
+    row(716, [['‹ Volver', () => { mode = 'main'; }], ['↶ Deshacer', () => taller.undo()]]);
+  } else if (mode === 'luzp') { if (!it) { mode = 'main'; return layout(); } const P2 = taller.LPAL, col = it.col, cam = it.modo === 'cambio', S2 = p => () => taller.setLuz(p), D = { luz: [40, 0], barra: [0, 0], direccional: [22, 35], seguidor: [9, 45], cabeza: [6, 30] }[it.type] || [20, 0];
+    const ang = it.ang ?? D[0], tilt = it.tilt ?? D[1], li = it.lint ?? 100;
+    L.push({ head: 'Luz · color', y: 52 });
+    row(70, P2.map(c => ['', S2({ col: c, modo: 'fijo' }), !cam && col === c, c]), 76);
+    row(160, [['Color fijo', S2({ modo: 'fijo' }), !cam], ['Cambia de color', S2({ modo: 'cambio' }), cam]]);
+    if (it.type !== 'barra') { row(268, [['− inclinar', S2({ tilt: Math.max(0, tilt - 10) })], [`Inclinación ${tilt}°`, null], ['+ inclinar', S2({ tilt: Math.min(80, tilt + 10) })]]);
+      row(362, [['− abrir', S2({ ang: Math.max(3, ang - 4) })], [`Apertura ${ang}°`, null], ['+ abrir', S2({ ang: Math.min(70, ang + 4) })]]); }
+    row(456, [['− intensidad', S2({ lint: Math.max(10, li - 20) })], [`Intensidad ${li}%`, null], ['+ intensidad', S2({ lint: Math.min(200, li + 20) })]]);
+    L.push({ head: 'Apunta la luz girándola con el aro amarillo.', y: 590, small: true });
+    row(716, [['‹ Volver', () => { mode = 'main'; }], ['↶ Deshacer', () => taller.undo()]]);
+  } else if (mode === 'forro') { if (!it) { mode = 'main'; return layout(); } const cub = it.cubierta || 'alfombra', fal = it.falda || 'telaN', F = taller.forros, S3 = (k, v) => () => taller.setEsc(k, v);
+    const ALF = ['#1d2a44', '#141518', '#5a5e66', '#7a1520', '#2f6fd6', '#6a3fd0', '#2e8b57', '#c9a14a', '#b3262e', '#e9e9ec'];
+    L.push({ head: 'Cubierta', y: 52 });
+    row(70, [['Alfombra', S3('cubierta', 'alfombra'), cub === 'alfombra'], ['Charol negro mate', S3('cubierta', 'charolNM'), cub === 'charolNM'], ['Charol negro brillo', S3('cubierta', 'charolNB'), cub === 'charolNB']]);
+    row(164, [['Charol blanco mate', S3('cubierta', 'charolBM'), cub === 'charolBM'], ['Charol blanco brillo', S3('cubierta', 'charolBB'), cub === 'charolBB']]);
+    if (cub === 'alfombra') { L.push({ head: 'Color de la alfombra', y: 286, small: true }); row(298, ALF.map(c => ['', S3('alf', c), (it.alf || '#1d2a44') === c, c]), 70); }
+    L.push({ head: 'Faldón', y: 414 });
+    row(432, F.fal.slice(0, 3).map(f => [f.n.replace('Faldón de ', ''), S3('falda', f.k), fal === f.k]));
+    row(526, F.fal.slice(3).map(f => [f.n.replace(' (arte)', ''), S3('falda', f.k), fal === f.k]));
+    row(716, [['‹ Volver', () => { mode = 'main'; }], ['↶ Deshacer', () => taller.undo()]]);
   } else if (mode === 'mesas') { const m = taller.mesas, M = p => () => taller.setMesas(p), PAL = ['#ffffff', '#f4f1ea', '#c9c3b6', '#1b1b1f', '#1d2a44', '#2f6fd6', '#6a3fd0', '#b3262e', '#c9a14a', '#2e8b57'];
     L.push({ head: `Mesas · ${m.lugares} lugares`, y: 52 });
     row(76, [['− mesa', M({ n: m.n - 1 })], [`${m.n} mesas`, null], ['+ mesa', M({ n: m.n + 1 })]]);
@@ -93,7 +124,15 @@ function layout() { const r = taller.room, it = taller.selected, L = [];
     L.push({ head: 'Color del mantel', y: 386, small: true }); row(398, PAL.map(c => ['', M({ color: c, mantel: true }), m.mantel && m.color === c, c]), 70);
     L.push({ head: 'Capas (apagar solo oculta)', y: 506 }); const cp = taller.capas.map(c => [c.n.replace('Mamparas y estructuras', 'Estructuras').replace('Pantallas y LED', 'Pantallas'), () => taller.setCapa(c.k, !c.on), c.on]);
     row(516, cp.slice(0, 4), 80); row(606, cp.slice(4), 80);
-    row(716, [['‹ Volver', () => { mode = 'main'; }], ['Rescatar piezas', () => taller.rescue()], ['↶ Deshacer', () => taller.undo()]]);
+    row(716, [['‹ Volver', () => { mode = 'main'; }], ['Sillas ›', () => { mode = 'sillas'; }], ['Rescatar', () => taller.rescue()], ['↶ Deshacer', () => taller.undo()]]);
+  } else if (mode === 'sillas') { const m = taller.mesas, M = p => () => taller.setMesas(p), est = m.silla || 'tapizada', PAL = ['#ffffff', '#f4f1ea', '#c9c3b6', '#1b1b1f', '#1d2a44', '#2f6fd6', '#6a3fd0', '#b3262e', '#c9a14a', '#2e8b57'];
+    L.push({ head: 'Sillas · estilo', y: 52 });
+    row(76, [['Tapizada', M({ silla: 'tapizada' }), est === 'tapizada'], ['Tiffany dorada', M({ silla: 'tiffany' }), est === 'tiffany'], ['Acrílico', M({ silla: 'ghost' }), est === 'ghost']]);
+    row(170, [['Madera cross-back', M({ silla: 'crossback' }), est === 'crossback'], ['Plegable blanca', M({ silla: 'plegable' }), est === 'plegable']]);
+    row(264, [['Funda', M({ funda: !m.funda }), !!m.funda], ['Igual al mantel', M({ fcol: null, funda: true }), !!m.funda && !m.fcol]]);
+    L.push({ head: est === 'tiffany' || est === 'ghost' ? 'Esta silla va sin funda' : 'Color de la funda', y: 386, small: true });
+    row(398, PAL.map(c => ['', M({ fcol: c, funda: true }), !!m.funda && (m.fcol || m.color) === c, c]), 70);
+    row(716, [['‹ Mesas', () => { mode = 'mesas'; }], ['↶ Deshacer', () => taller.undo()]]);
   } else {
     const u = taller.unit === 100 ? 'cm' : 'm';
     L.push({ head: pad.target === 'zona' ? `${pad.n} · zona de proyección` : `${T[pad.k]} ${pad.target === 'room' ? 'del salón' : 'de la pieza'}`, y: 52 });
@@ -189,4 +228,4 @@ R.setAnimationLoop(() => { const dt = Math.min(clock.getDelta(), .05);
     acc += dt; if (acc > .5) { acc = 0; drawPanel(); } }
   else O.update();
   R.render(S, C); });
-window.__xr = { taller, drawPanel, get BTN() { return BTN; }, panel, setMode: m => { mode = m; pad = { target: "room", k: "w", buf: "15.4" }; } };
+window.__xr = { taller, drawPanel, R, S, get BTN() { return BTN; }, panel, setMode: m => { mode = m; pad = { target: "room", k: "w", buf: "15.4" }; } };
