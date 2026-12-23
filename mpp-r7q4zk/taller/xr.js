@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
-import { createTaller } from './taller.js?v=1798065413';
+import { createTaller } from './taller.js?v=1798065729';
 
 const $ = id => document.getElementById(id);
 const V3 = $('v3'), canvas = $('c3');
@@ -31,7 +31,7 @@ let view;
 document.fonts.ready.then(() => { view = taller.enter('publico'); C.position.set(...view.cam); O.target.set(...view.tgt); O.update(); });
 
 // ---------- panel de mano (Quest): traslúcido, con botón señalado iluminado y teclado para medidas ----------
-const PW = 1024, PH = 860; let BTN = [], hoverIdx = -1, mode = 'main', pad = null;
+const PW = 1024, PH = 860; let BTN = [], hoverIdx = -1, mode = 'main', pad = null, msg = ''; const thumbs = new Map();
 const panel = label(() => {}, PW, PH, .3); panel.material.opacity = .95; panel.material.depthWrite = false;
 const T = { w: 'Ancho', h: 'Alto', d: 'Fondo' };
 const fmt = v => taller.unit === 100 ? `${Math.round(v * 100)} cm` : `${Math.round(v * 100) / 100} m`;
@@ -42,7 +42,7 @@ const openPad = (target, k) => { const it = taller.selected; if (target === 'pie
 function layout() { const r = taller.room, it = taller.selected, L = [];
   const row = (y, items, h = 84) => { const n = items.length, bw = (PW - 64 - (n - 1) * 10) / n; items.forEach(([txt, fn, on], k) => L.push({ x: 32 + k * (bw + 10), y, w: bw, h, txt, fn, on })); };
   if (mode === 'main') {
-    L.push({ head: 'Salón', y: 52 }, { head: 'v 4:45 pm', y: 52, small: true, x0: 170 });
+    L.push({ head: 'Salón', y: 52 }, { head: 'v 5:00 pm', y: 52, small: true, x0: 170 });
     L.push({ x: PW - 32 - 430, y: 14, w: 200, h: 62, txt: '↶ Deshacer', fn: () => { taller.undo(); carrier = null; }, on: false },
       { x: PW - 32 - 210, y: 14, w: 100, h: 62, txt: 'm', fn: () => taller.setUnit(1), on: taller.unit === 1 },
       { x: PW - 32 - 100, y: 14, w: 100, h: 62, txt: 'cm', fn: () => taller.setUnit(100), on: taller.unit === 100 });
@@ -54,15 +54,25 @@ function layout() { const r = taller.room, it = taller.selected, L = [];
     if (it) { row(488, ['w', 'h', 'd'].map(k => [`${T[k]} ${fmt(it[k])}`, () => openPad('piece', k)]));
       row(582, [['Traer aquí', carry], ['Girar', () => $('sRot').click()], ['Duplicar', () => $('sDup').click()], ...(it.type === 'modulo' ? [['Forma', () => $('sForm').click()]] : []), ['Borrar', () => $('sDel').click()]]);
       row(676, [['Dejar caer', () => taller.drop()], ['Elegir varias', () => { taller.multiMode = !taller.multiMode; }, taller.multiMode],
+        ...(['mampara', 'modulo'].includes(it.type) ? [['Impresión ›', () => { mode = 'biblio'; }]] : it.type === 'led' ? [['Video ›', () => { mode = 'biblio'; }]] : []),
         ...(n > 1 ? [['Agrupar', () => { taller.group(); taller.multiMode = false; }]] : taller.grouped ? [['Desagrupar', () => taller.ungroup()]] : [])]); }
     else row(488, [['Elegir varias', () => { taller.multiMode = !taller.multiMode; }, taller.multiMode]]);
     L.push({ head: carrier ? 'Apunta al piso o a una mampara y jala el gatillo para soltarla' : 'X oculta o muestra este menú', y: 830, small: true });
+  } else if (mode === 'biblio') { const vid = it && it.type === 'led', items = taller.biblio.filter(b => b.kind === (vid ? 'vid' : 'img')).slice(0, 8);
+    L.push({ head: vid ? 'Videos para la pantalla LED' : 'Impresiones para la mampara', y: 52 });
+    if (!items.length) L.push({ head: 'Aún no hay archivos. Usa «Subir archivo» o la Biblioteca de la página.', y: 130, small: true });
+    items.forEach((b, i) => L.push({ x: 32 + (i % 4) * 244, y: 76 + Math.floor(i / 4) * 196, w: 232, h: 184, txt: b.name.slice(0, 16), img: b.thumb, k: b.k, fn: () => { msg = taller.useMedia(b.k) || (vid ? 'Video puesto' : 'Impresión puesta'); } }));
+    if (vid) { const v = taller.video; if (v) row(480, [[v.paused ? '▶ Reproducir' : '❚❚ Pausa', () => taller.vidPlay()], [v.muted ? 'Activar sonido' : 'Silenciar', () => taller.vidSound()]]); }
+    else row(480, [['Rebase 5 cm', () => taller.setBleed(5), taller.artBleed === 5], ['Rebase 10 cm', () => taller.setBleed(10), taller.artBleed === 10]]);
+    row(590, [['Subir archivo (sale de VR)', () => { taller.pickFiles(); R.xr.getSession()?.end(); }]]);
+    if (msg) L.push({ head: msg, y: 700, small: true });
+    row(716 + 40, [['‹ Volver', () => { mode = 'main'; msg = ''; }], ['↶ Deshacer', () => taller.undo()]], 70);
   } else if (mode === 'mesas') { const m = taller.mesas, M = p => () => taller.setMesas(p), COL = ['#f4f1ea', '#ffffff', '#1d2a44', '#6a3fd0', '#c9a14a', '#b3262e'];
     L.push({ head: `Mesas · ${m.lugares} lugares`, y: 52 });
     row(76, [['− mesa', M({ n: m.n - 1 })], [`${m.n} mesas`, null], ['+ mesa', M({ n: m.n + 1 })]]);
     row(170, [['− silla', M({ s: m.s - 1 })], [`${m.s} sillas c/u`, null], ['+ silla', M({ s: m.s + 1 })]]);
     row(264, [['Redonda', M({ tipo: 'redonda' }), m.tipo === 'redonda'], ['Imperial', M({ tipo: 'mesa' }), m.tipo === 'mesa'], ['Media luna', M({ media: !m.media }), m.media]]);
-    row(358, [['Mantel', M({ mantel: !m.mantel }), m.mantel], ['Color del mantel', M({ color: COL[(COL.indexOf(m.color) + 1) % COL.length], mantel: true })]]);
+    row(358, [['Mantel', M({ mantel: !m.mantel }), m.mantel], ['Color mantel', M({ color: COL[(COL.indexOf(m.color) + 1) % COL.length], mantel: true })], [taller.locked ? '🔒 Bloqueadas' : 'Desbloqueadas', () => taller.setLock(!taller.locked), taller.locked]]);
     L.push({ head: 'Capas (apagar solo oculta)', y: 484 }); const cp = taller.capas.map(c => [c.n.replace('Mamparas y estructuras', 'Estructuras').replace('Pantallas y LED', 'Pantallas'), () => taller.setCapa(c.k, !c.on), c.on]);
     row(502, cp.slice(0, 4)); row(596, cp.slice(4));
     row(716, [['‹ Volver', () => { mode = 'main'; }], ['Rescatar piezas', () => taller.rescue()], ['↶ Deshacer', () => taller.undo()]]);
@@ -83,6 +93,11 @@ function drawPanel() { BTN = layout(); panel.userData.redraw((g, w, h) => {
   BTN.forEach((b, i) => {
     if (b.head) { g.fillStyle = b.small ? 'rgba(207,228,242,.8)' : '#ffd36b'; g.font = b.small ? '400 28px Archivo' : '800 38px Archivo'; g.textAlign = 'left'; g.fillText(b.head, b.x0 || 34, b.y); return; }
     if (b.disp) { g.fillStyle = 'rgba(0,0,0,.45)'; g.beginPath(); g.roundRect(32, b.y, w - 64, 96, 18); g.fill(); g.fillStyle = '#fff'; g.font = '800 60px Archivo'; g.textAlign = 'right'; g.fillText(b.disp, w - 60, b.y + 70); return; }
+    if (b.img !== undefined) { const hot = i === hoverIdx; g.fillStyle = 'rgba(18,49,74,.85)'; g.beginPath(); g.roundRect(b.x, b.y, b.w, b.h, 14); g.fill();
+      let im = thumbs.get(b.k); if (!im && b.img) { im = new Image(); im.onload = () => drawPanel(); im.src = b.img; thumbs.set(b.k, im); }
+      if (im && im.complete && im.width) { const k = Math.min((b.w - 12) / im.width, (b.h - 46) / im.height), iw = im.width * k, ih = im.height * k; g.drawImage(im, b.x + (b.w - iw) / 2, b.y + 6 + (b.h - 46 - ih) / 2, iw, ih); }
+      g.fillStyle = '#fff'; g.font = '600 24px Archivo'; g.textAlign = 'center'; g.fillText(b.txt, b.x + b.w / 2, b.y + b.h - 12);
+      g.strokeStyle = hot ? '#5ee7ff' : 'rgba(160,230,255,.5)'; g.lineWidth = hot ? 6 : 2; g.beginPath(); g.roundRect(b.x, b.y, b.w, b.h, 14); g.stroke(); return; }
     const hot = i === hoverIdx; g.fillStyle = hot ? '#5ee7ff' : b.on ? 'rgba(94,231,255,.45)' : 'rgba(18,49,74,.78)';
     g.beginPath(); g.roundRect(b.x, b.y, b.w, b.h, 18); g.fill(); g.strokeStyle = hot ? '#fff' : 'rgba(160,230,255,.6)'; g.lineWidth = hot ? 6 : 2; g.stroke();
     g.fillStyle = hot ? '#04101c' : '#fff'; g.font = (b.big ? '800 46px' : '700 30px') + ' Archivo'; g.textAlign = 'center'; g.fillText(b.txt, b.x + b.w / 2, b.y + b.h / 2 + (b.big ? 16 : 11)); });
