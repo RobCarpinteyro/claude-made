@@ -31,7 +31,7 @@ let view;
 document.fonts.ready.then(() => { view = taller.enter('publico'); C.position.set(...view.cam); O.target.set(...view.tgt); O.update(); });
 
 // ---------- panel de mano (Quest): traslúcido, con botón señalado iluminado y teclado para medidas ----------
-const PW = 1024, PH = 760; let BTN = [], hoverIdx = -1, mode = 'main', pad = null;
+const PW = 1024, PH = 860; let BTN = [], hoverIdx = -1, mode = 'main', pad = null;
 const panel = label(() => {}, PW, PH, .3); panel.material.opacity = .95; panel.material.depthWrite = false;
 const T = { w: 'Ancho', h: 'Alto', d: 'Fondo' };
 const fmt = v => taller.unit === 100 ? `${Math.round(v * 100)} cm` : `${Math.round(v * 100) / 100} m`;
@@ -43,15 +43,20 @@ function layout() { const r = taller.room, it = taller.selected, L = [];
   const row = (y, items, h = 84) => { const n = items.length, bw = (PW - 64 - (n - 1) * 10) / n; items.forEach(([txt, fn, on], k) => L.push({ x: 32 + k * (bw + 10), y, w: bw, h, txt, fn, on })); };
   if (mode === 'main') {
     L.push({ head: 'Salón', y: 52 });
-    row(20, [['m', () => taller.setUnit(1), taller.unit === 1], ['cm', () => taller.setUnit(100), taller.unit === 100]].map(x => x), 60); L.splice(1, 2, ...L.slice(1, 3).map((b, k) => ({ ...b, x: PW - 32 - 2 * 110 + k * 110, w: 100 })));
+    L.push({ x: PW - 32 - 430, y: 14, w: 200, h: 62, txt: '↶ Deshacer', fn: () => { taller.undo(); carrier = null; }, on: false },
+      { x: PW - 32 - 210, y: 14, w: 100, h: 62, txt: 'm', fn: () => taller.setUnit(1), on: taller.unit === 1 },
+      { x: PW - 32 - 100, y: 14, w: 100, h: 62, txt: 'cm', fn: () => taller.setUnit(100), on: taller.unit === 100 });
     if (r) row(86, ['w', 'd', 'h'].map(k => [`${T[k]} ${fmt(r[k])}`, () => openPad('room', k)]));
     L.push({ head: 'Agregar', y: 222 });
     row(240, [['Pantalla', () => add('pantalla')], ['LED', () => add('led')], ['Mampara', () => add('mampara')], ['Módulo', () => add('modulo')]]);
     row(334, [['Tarima', () => add('tarima')], ['Mesa red.', () => add('redonda')], ['Silla', () => add('silla')], ['Luz', () => add('luz')]]);
-    L.push({ head: it ? `Pieza: ${it.type}` : 'Pieza: apunta a una y jala el gatillo', y: 470 });
+    const n = taller.multiCount; L.push({ head: n > 1 ? `${n} piezas elegidas` : it ? `Pieza: ${it.type}${taller.grouped ? ' (en grupo)' : ''}` : taller.multiMode ? 'Toca las piezas que quieras juntar' : 'Pieza: apunta a una y jala el gatillo', y: 470 });
     if (it) { row(488, ['w', 'h', 'd'].map(k => [`${T[k]} ${fmt(it[k])}`, () => openPad('piece', k)]));
-      row(582, [['Traer aquí', carry], ['Girar', () => $('sRot').click()], ['Duplicar', () => $('sDup').click()], ...(it.type === 'modulo' ? [['Forma', () => $('sForm').click()]] : []), ['Borrar', () => $('sDel').click()]]); }
-    L.push({ head: carrier ? 'Apunta al piso o a una mampara y jala el gatillo para soltarla' : 'X oculta o muestra este menú', y: 724, small: true });
+      row(582, [['Traer aquí', carry], ['Girar', () => $('sRot').click()], ['Duplicar', () => $('sDup').click()], ...(it.type === 'modulo' ? [['Forma', () => $('sForm').click()]] : []), ['Borrar', () => $('sDel').click()]]);
+      row(676, [['Dejar caer', () => taller.drop()], ['Elegir varias', () => { taller.multiMode = !taller.multiMode; }, taller.multiMode],
+        ...(n > 1 ? [['Agrupar', () => { taller.group(); taller.multiMode = false; }]] : taller.grouped ? [['Desagrupar', () => taller.ungroup()]] : [])]); }
+    else row(488, [['Elegir varias', () => { taller.multiMode = !taller.multiMode; }, taller.multiMode]]);
+    L.push({ head: carrier ? 'Apunta al piso o a una mampara y jala el gatillo para soltarla' : 'X oculta o muestra este menú', y: 830, small: true });
   } else {
     const u = taller.unit === 100 ? 'cm' : 'm';
     L.push({ head: `${T[pad.k]} ${pad.target === 'room' ? 'del salón' : 'de la pieza'}`, y: 52 });

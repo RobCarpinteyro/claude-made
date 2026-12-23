@@ -59,9 +59,10 @@ export function createTaller(ctx) {
           <input id="aB" type="number" step="1" min="0" max="50" style="width:70px" inputmode="decimal"><span style="font-size:12px;color:#b9d6ea">cm</span></div>
         <p class="tip" id="aMsg"></p><button id="aX" class="ghost" hidden>Quitar arte</button></div>
       <div class="cat" id="sFormB" hidden><button id="sForm">Forma: plano</button><span class="tip" style="margin:0">Tela hasta 3.20 m de alto; volúmenes de piso a techo.</span></div>
-      <div class="cat"><button id="sRot">Girar 90°</button><button id="sDup">Duplicar</button><button id="sDel">Borrar</button></div></div>
-    <p class="tip">Arrastra una pieza para moverla; se acomoda cada 25 cm y se sube sola a una tarima. Se guarda en este equipo.</p>
-    <div class="cat"><button id="tStart" class="ghost">Montaje de arranque</button><button id="tClear" class="ghost">Vaciar salón</button></div>`;
+      <div class="cat"><button id="sRot">Girar 90°</button><button id="sDup">Duplicar</button><button id="sDel">Borrar</button></div>
+      <div class="cat"><button id="sDrop">Dejar caer</button><button id="sUndo">Deshacer</button><button id="sGrp" hidden>Agrupar</button><button id="sUng" hidden>Desagrupar</button></div></div>
+    <p class="tip">Arrastra una pieza para moverla; se acomoda cada 25 cm y se sube sola a una tarima. Flechas: roja de lado, azul al fondo, verde para subir o bajar; el aro amarillo la gira. Shift + clic suma piezas para agruparlas. Se guarda en este equipo.</p>
+    <div class="cat"><button id="tUndo" class="ghost">Deshacer</button><button id="tStart" class="ghost">Montaje de arranque</button><button id="tClear" class="ghost">Vaciar salón</button></div>`;
   P.hidden = true; V3.appendChild(P);
   const css = document.createElement('style'); css.textContent = `
     #v3 .tp{position:absolute;right:16px;top:72px;width:270px;max-height:calc(100% - 150px);overflow:auto;background:rgba(6,18,31,.9);border:1px solid rgba(160,230,255,.45);border-radius:14px;padding:14px 16px}
@@ -88,7 +89,12 @@ export function createTaller(ctx) {
   P.addEventListener('click', e => { const b = e.target.closest('[data-u]'); if (b) setUnit(+b.dataset.u); });
 
   // ---------- guardar ----------
-  const save = () => { try { localStorage.setItem(key, JSON.stringify(st)); } catch {} };
+  // deshacer: cada cambio guardado deja una foto del estado anterior (hasta 60 pasos)
+  let hist = [], snap = null;
+  const save = () => { const j = JSON.stringify(st); if (snap && j !== snap) { hist.push(snap); if (hist.length > 60) hist.shift(); } snap = j; try { localStorage.setItem(key, j); } catch {} };
+  function undo() { if (!hist.length || !active) return false; const prev = hist.pop(); drag = null;
+    pieces.forEach(g => world.remove(g)); pieces.clear(); st = JSON.parse(prev); room = st.room; snap = prev; sel = null; multi = [];
+    drawRoom(); st.items.forEach(place); outline(); setUnit(U); try { localStorage.setItem(key, prev); } catch {} return true; }
   const load = k => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); if (v && v.room && Array.isArray(v.items)) return v; } catch {} return null; };
 
   // ---------- salón ----------
@@ -188,6 +194,7 @@ export function createTaller(ctx) {
     const g = makeMesh(it); g.position.set(it.x, it.y, it.z); g.rotation.y = it.ang ?? it.rot * Math.PI / 2; world.add(g); pieces.set(it.id, g); if (sel === it.id) outline(); }
   const footprint = it => it.rot % 2 ? [it.d, it.w] : [it.w, it.d];
   function restY(it) { const c = CATALOG[it.type];
+    if (it.el != null) return Math.max(0, Math.min(Math.max(0, room.h - it.h), it.el));
     if (c.ceiling) return room.h - it.h; if (c.lift) return c.lift;
     if (it.type === 'tarima') return 0;
     const tar = st.items.find(o => o.type === 'tarima' && o.id !== it.id && (() => { const [fw, fd] = footprint(o); return Math.abs(it.x - o.x) <= fw / 2 && Math.abs(it.z - o.z) <= fd / 2; })());
@@ -206,13 +213,56 @@ export function createTaller(ctx) {
   // selección y cota de la pieza
   let selBox = null, selTag = null;
   function outline() { if (selBox) { world.remove(selBox); selBox.geometry.dispose(); } if (selTag) { world.remove(selTag); selTag.material.map.dispose(); selTag = null; }
-    selBox = null; const it = st.items.find(o => o.id === sel); if (!it) { $('tSel').hidden = true; return; }
-    selBox = new THREE.BoxHelper(pieces.get(it.id), 0xffd36b); world.add(selBox);
+    selBox = null; const it = st.items.find(o => o.id === sel); if (!it) { $('tSel').hidden = true; multi = []; drawGizmo(); return; }
+    const list = members(); selBox = new THREE.Box3Helper(boxOf(list), 0xffd36b); world.add(selBox); drawGizmo();
+    $('sGrp').hidden = multi.length < 2; $('sUng').hidden = !it.g || multi.length > 1;
     selTag = label((c, W, H) => { c.textAlign = 'center'; c.fillStyle = 'rgba(4,14,26,.85)'; c.beginPath(); c.roundRect(0, 0, W, H, 16); c.fill();
-      c.fillStyle = '#ffd36b'; c.font = '800 50px Archivo'; c.fillText(U === 100 ? `${Math.round(it.w * 100)} × ${Math.round(it.h * 100)} × ${Math.round(it.d * 100)} cm` : `${m1(it.w)} × ${m1(it.h)} × ${m1(it.d)} m`, W / 2, 64); }, 600, 92, 2.2);
-    selTag.position.set(it.x, it.y + it.h + .6, it.z); world.add(selTag);
+      c.fillStyle = '#ffd36b'; c.font = '800 50px Archivo'; c.fillText(list.length > 1 ? `${list.length} piezas${multi.length > 1 ? ' elegidas' : ' agrupadas'}` : U === 100 ? `${Math.round(it.w * 100)} × ${Math.round(it.h * 100)} × ${Math.round(it.d * 100)} cm` : `${m1(it.w)} × ${m1(it.h)} × ${m1(it.d)} m`, W / 2, 64); }, 600, 92, 2.2);
+    { const bb = boxOf(list), cc = bb.getCenter(new THREE.Vector3()); selTag.position.set(cc.x, bb.max.y + .6, cc.z); } world.add(selTag);
     $('tSel').hidden = false; $('tSelN').textContent = CATALOG[it.type].n; $('sFormB').hidden = it.type !== 'modulo'; $('sForm').textContent = 'Forma: ' + ({ caja: 'con volumen', dos: 'dos volúmenes' }[it.forma] || 'plano'); artInfo(it); $('sW').value = sh(it.w); $('sH').value = sh(it.h); $('sD').value = sh(it.d); $('sC').value = it.color || '#' + (pieces.get(it.id).children.find(o => o.isMesh && o.material.isMeshStandardMaterial)?.material.color.getHexString() || 'ffffff'); }
-  function select(id) { sel = id; outline(); }
+  function select(id) { sel = id; multi = []; outline(); }
+
+  // ---------- grupos, flechas por eje, aro para girar y «dejar caer» (con mouse o con el láser del Quest) ----------
+  let multi = [], gizmo = null, gHandles = [], multiMode = false;
+  function members() { const it = st && st.items.find(o => o.id === sel); if (!it) return [];
+    if (multi.length > 1) return st.items.filter(o => multi.includes(o.id)); return it.g ? st.items.filter(o => o.g === it.g) : [it]; }
+  const boxOf = list => { const b = new THREE.Box3(); list.forEach(o => { const g = pieces.get(o.id); if (g) b.expandByObject(g); }); return b; };
+  function drawGizmo() { if (gizmo) { world.remove(gizmo); gizmo.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); } gizmo = null; gHandles = [];
+    const list = members(); if (!list.length || !active) return; const b = boxOf(list), c = b.getCenter(new THREE.Vector3()), sz = b.getSize(new THREE.Vector3());
+    const L = Math.max(.9, Math.max(sz.x, sz.z) * .5 + .4), g = gizmo = new THREE.Group(); g.position.set(c.x, b.max.y + .15, c.z);
+    const mk = (geo, col, op = .95) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: col, depthTest: false, transparent: true, opacity: op })); m.renderOrder = 15; return m; };
+    [['x', 0xff5a6e, [1, 0, 0]], ['z', 0x5aa8ff, [0, 0, 1]], ['y', 0x6dff9a, [0, 1, 0]]].forEach(([k, col, d]) => [1, -1].forEach(sg => { if (k === 'y' && sg < 0) return;
+      const arm = new THREE.Group(); arm.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...d).multiplyScalar(sg));
+      const sh = mk(new THREE.CylinderGeometry(.035, .035, L, 10), col); sh.position.y = L / 2;
+      const tip = mk(new THREE.ConeGeometry(.13, .3, 16), col); tip.position.y = L + .15;
+      const grab = mk(new THREE.SphereGeometry(.22, 12, 8), col, .12); grab.position.y = L + .15; // zona amplia para atinarle con el láser
+      [sh, tip, grab].forEach(o => { o.userData.gz = k; gHandles.push(o); arm.add(o); }); g.add(arm); }));
+    const ring = mk(new THREE.TorusGeometry(Math.max(sz.x, sz.z) / 2 + .45, .06, 10, 64), 0xffd36b); ring.rotation.x = Math.PI / 2; ring.position.y = b.min.y - g.position.y + .04;
+    ring.userData.gz = 'r'; gHandles.push(ring); g.add(ring); world.add(g); }
+  function gzStart(gh) { const k = gh.object.userData.gz, list = members(), c = boxOf(list).getCenter(new THREE.Vector3());
+    const d = { gz: k, c, start: list.map(o => ({ o, x: o.x, z: o.z, y: o.y, a: o.ang ?? o.rot * Math.PI / 2 })) };
+    if (k === 'r') { d.plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -gh.point.y); d.a0 = Math.atan2(gh.point.z - c.z, gh.point.x - c.x); return d; }
+    d.axis = new THREE.Vector3(...{ x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] }[k]); const n = d.axis.clone().cross(ray.ray.direction).cross(d.axis);
+    if (n.lengthSq() < 1e-6) return null; d.plane = new THREE.Plane().setFromNormalAndCoplanarPoint(n.normalize(), gh.point); d.p0 = gh.point.clone(); return d; }
+  function gzMove() { if (!ray.ray.intersectPlane(drag.plane, hit)) return;
+    if (drag.gz === 'r') { let da = Math.atan2(hit.z - drag.c.z, hit.x - drag.c.x) - drag.a0; da = Math.round(da / (Math.PI / 12)) * (Math.PI / 12); if (da === drag.last) return; drag.last = da; turn(drag.start, drag.c, da); }
+    else { const t = Math.round(hit.clone().sub(drag.p0).dot(drag.axis) * 100) / 100; if (t === drag.last) return; drag.last = t;
+      drag.start.forEach(s => { const o = s.o; if (drag.gz === 'y') o.el = Math.max(0, s.y + t); else { o[drag.gz] = s[drag.gz] + t; o.free = true; } clampIn(o); place(o); followLeds(o); }); }
+    outline(); }
+  // gira las piezas alrededor de su centro común (da en radianes)
+  function turn(start, c, da) { const co = Math.cos(da), si = Math.sin(da);
+    start.forEach(s => { const o = s.o, dx = s.x - c.x, dz = s.z - c.z; o.x = c.x + dx * co - dz * si; o.z = c.z + dx * si + dz * co; o.ang = s.a - da; o.free = true;
+      const q = Math.round(o.ang / (Math.PI / 2)); if (Math.abs(o.ang - q * Math.PI / 2) < 1e-6) { o.rot = ((q % 4) + 4) % 4; delete o.ang; } clampIn(o); place(o); followLeds(o); }); }
+  function dropSel() { const list = members(); if (!list.length) return; const ids = new Set(list.map(o => o.id)), bottom = Math.min(...list.map(o => o.y)); let sup = 0;
+    st.items.forEach(o => { if (ids.has(o.id) || CATALOG[o.type].ceiling) return; const top = o.y + o.h; if (top > bottom + .02) return; const [ow, od] = footprint(o);
+      if (list.some(m => { const [mw, md] = footprint(m); return Math.abs(m.x - o.x) < (ow + mw) / 2 - .01 && Math.abs(m.z - o.z) < (od + md) / 2 - .01; })) sup = Math.max(sup, top); });
+    const dy = sup - bottom; list.forEach(o => { o.el = o.y + dy; clampIn(o); place(o); followLeds(o); }); outline(); save(); }
+  function toggleMulti(id) { const it = st.items.find(o => o.id === id); if (!it) return; const grp = it.g ? st.items.filter(o => o.g === it.g).map(o => o.id) : [id];
+    if (!multi.length && sel) multi = members().map(o => o.id);
+    if (grp.every(x => multi.includes(x))) multi = multi.filter(x => !grp.includes(x)); else multi.push(...grp.filter(x => !multi.includes(x)));
+    sel = multi[multi.length - 1] ?? null; outline(); }
+  function groupSel() { if (multi.length < 2) return; const g = uid(); st.items.forEach(o => { if (multi.includes(o.id)) o.g = g; }); multi = []; outline(); save(); }
+  function ungroupSel() { const it = cur(); if (!it?.g) return; const g = it.g; st.items.forEach(o => { if (o.g === g) delete o.g; }); multi = []; outline(); save(); }
 
   // ---------- acciones ----------
   const uid = () => Math.random().toString(36).slice(2, 9);
@@ -226,11 +276,15 @@ export function createTaller(ctx) {
     clampIn(it); st.items.push(it); place(it); select(it.id); save(); }
   P.addEventListener('click', e => { const a = e.target.closest('[data-add]'); if (a) addPiece(a.dataset.add); });
   const cur = () => st.items.find(o => o.id === sel);
-  $('sRot').onclick = () => { const it = cur(); if (!it) return; delete it.ang; delete it.free; it.rot = (it.rot + 1) % 4; clampIn(it); place(it); followLeds(it); save(); };
+  $('sRot').onclick = () => { const it = cur(); if (!it) return; const list = members(); if (list.length > 1) { turn(list.map(o => ({ o, x: o.x, z: o.z, a: o.ang ?? o.rot * Math.PI / 2 })), boxOf(list).getCenter(new THREE.Vector3()), Math.PI / 2); outline(); save(); return; } delete it.ang; delete it.free; it.rot = (it.rot + 1) % 4; clampIn(it); place(it); followLeds(it); save(); };
   const FORMAS = [undefined, 'caja', 'dos'];
   $('sForm').onclick = () => { const it = cur(); if (!it) return; it.forma = FORMAS[(FORMAS.indexOf(it.forma) + 1) % 3]; place(it); outline(); save(); };
-  $('sDup').onclick = () => { const it = cur(); if (it) addPiece(it.type, it); };
-  const del = () => { const it = cur(); if (!it) return; try { localStorage.removeItem(artKey(it.id)); } catch {} st.items = st.items.filter(o => o !== it); const g = pieces.get(it.id); world.remove(g); pieces.delete(it.id); sel = null; outline(); save(); };
+  $('sDup').onclick = () => { const list = members(); if (!list.length) return; if (list.length === 1) return addPiece(list[0].type, list[0]);
+    const b = boxOf(list), off = b.max.x - b.min.x + .5, g = uid(), ids = [];
+    list.forEach(o => { const n = { ...o, id: uid(), x: o.x + off, free: true, g }; if (o.art) { try { localStorage.setItem(artKey(n.id), localStorage.getItem(artKey(o.id))); } catch { delete n.art; } }
+      clampIn(n); st.items.push(n); place(n); ids.push(n.id); }); multi = []; sel = ids[0]; outline(); save(); };
+  $('sDrop').onclick = dropSel; $('sUndo').onclick = undo; $('tUndo').onclick = undo; $('sGrp').onclick = groupSel; $('sUng').onclick = ungroupSel;
+  const del = () => { const list = members(); if (!list.length) return; list.forEach(it => { const g = pieces.get(it.id); world.remove(g); pieces.delete(it.id); }); st.items = st.items.filter(o => !list.includes(o)); sel = null; multi = []; outline(); save(); };
   $('sDel').onclick = del;
   $('tStart').onclick = () => { $('tClear').onclick(); st.items = starter(room); st.items.forEach(it => { it.y = restY(it); place(it); }); save(); };
   $('tClear').onclick = () => { st.items.forEach(it => { world.remove(pieces.get(it.id)); if (it.art) try { localStorage.removeItem(artKey(it.id)); } catch {} }); pieces.clear(); st.items = []; sel = null; outline(); save(); };
@@ -249,35 +303,43 @@ export function createTaller(ctx) {
   // ---------- puntero ----------
   const setPtr = e => { if (e.xr) { ray.ray.copy(e.xr.ray); return; } const r = canvas.getBoundingClientRect(); ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(ptr, C); };
   function down(e) { if (!active) return; setPtr(e);
-    const hh = ray.intersectObjects(handles, false)[0];
+    const gh = ray.intersectObjects(gHandles, false)[0];
+    if (gh) { drag = gzStart(gh); if (!drag) return false; }
+    else { const hh = ray.intersectObjects(handles, false)[0];
     if (hh) { drag = { handle: hh.object.userData.handle }; if (drag.handle === 'h') { const n = new THREE.Vector3(); C.getWorldDirection(n); n.y = 0; n.normalize(); drag.plane = new THREE.Plane().setFromNormalAndCoplanarPoint(n.negate(), hh.point); } }
     else { const ph = ray.intersectObjects([...pieces.values()], true)[0];
-      if (ph) { const id = ph.object.userData.piece; select(id); const it = cur(); ray.ray.intersectPlane(floorPl, hit); drag = { it, dx: it.x - hit.x, dz: it.z - hit.z }; }
-      else return false; }
+      if (ph && (e.shiftKey || multiMode)) { toggleMulti(ph.object.userData.piece); if (!e.xr) e.stopImmediatePropagation(); return true; }
+      if (ph) { const id = ph.object.userData.piece; if (!members().some(o => o.id === id)) select(id); else sel = id; const it = cur(); ray.ray.intersectPlane(floorPl, hit); drag = { it, dx: it.x - hit.x, dz: it.z - hit.z }; }
+      else return false; } }
     O.enabled = false; if (!e.xr) { e.stopImmediatePropagation(); canvas.setPointerCapture?.(e.pointerId); } return true; }
   function move(e) { if (!active || !drag) return; setPtr(e);
-    if (drag.it) { if (!ray.ray.intersectPlane(floorPl, hit)) return; const it = drag.it, px = it.x, pz = it.z; it.x = hit.x + drag.dx; it.z = hit.z + drag.dz; delete it.free; clampIn(it); followLeds(it, it.x - px, it.z - pz);
-      const g = pieces.get(it.id); g.position.set(it.x, it.y, it.z); outline(); }
+    if (drag.gz) gzMove();
+    else if (drag.it) { if (!ray.ray.intersectPlane(floorPl, hit)) return; const it = drag.it, px = it.x, pz = it.z, list = members(), many = list.length > 1; it.x = hit.x + drag.dx; it.z = hit.z + drag.dz; if (many) it.free = true; else delete it.free; clampIn(it); followLeds(it, it.x - px, it.z - pz);
+      const ddx = it.x - px, ddz = it.z - pz; if (!ddx && !ddz) return; pieces.get(it.id).position.set(it.x, it.y, it.z);
+      list.forEach(o => { if (o === it) return; o.x += ddx; o.z += ddz; o.free = true; clampIn(o); place(o); followLeds(o, ddx, ddz); }); outline(); }
     else if (drag.handle === 'h') { if (!ray.ray.intersectPlane(drag.plane, hit)) return; room.h = Math.max(2, Math.min(20, Math.round(hit.y * 2) / 2)); if (room.h !== drag.last) { drag.last = room.h; resize(); } }
     else { if (!ray.ray.intersectPlane(floorPl, hit)) return; const k = drag.handle; const v = k === 'w' ? Math.abs(hit.x) * 2 : Math.abs(hit.z) * 2;
       room[k] = Math.max(2, Math.min(80, Math.round(v * 2) / 2)); if (room[k] !== drag.last) { drag.last = room[k]; resize(); } } }
   function up() { if (!drag) return; drag = null; O.enabled = true; save(); }
   canvas.addEventListener('pointerdown', down, true); canvas.addEventListener('pointermove', move); addEventListener('pointerup', up);
   addEventListener('keydown', e => { if (!active || /INPUT/.test(document.activeElement?.tagName)) return;
-    if (e.key === 'Delete' || e.key === 'Backspace') del(); else if (e.key === 'r' || e.key === 'R') $('sRot').onclick(); });
+    if ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z')) { e.preventDefault(); undo(); return; }
+    if (e.key === 'Delete' || e.key === 'Backspace') del(); else if (e.key === 'r' || e.key === 'R') $('sRot').onclick(); else if (e.key === 'd' || e.key === 'D') dropSel(); else if (e.key === 'g' || e.key === 'G') groupSel(); });
 
   // ---------- entrar y salir ----------
   return {
     setUnit, get unit() { return U; },
     setDim(target, k, v) { if (target === 'room') { room[k] = Math.max(2, Math.min(k === 'h' ? 20 : 80, v)); resize(); return; } const it = cur(); if (!it) return;
       if (it.type === 'led' && k !== 'd') v = Math.max(.5, Math.round(v / .5) * .5); it[k] = Math.max(.01, Math.min(40, v)); clampIn(it); place(it); followLeds(it); outline(); save(); },
+    undo, get canUndo() { return hist.length > 0; }, drop: dropSel, group: groupSel, ungroup: ungroupSel, get multiCount() { return multi.length; }, get grouped() { const it = st && cur(); return !!it?.g && multi.length < 2; },
+    get multiMode() { return multiMode; }, set multiMode(v) { multiMode = !!v; },
     xrCarry() { const it = st && cur(); if (!it) return false; delete it.free; drag = { it, dx: 0, dz: 0 }; O.enabled = false; return true; },
     xrDown: rc => down({ xr: rc }), xrMove: rc => move({ xr: rc }), xrUp: up, get room() { return room; }, get selected() { return st ? cur() : null; },
-    enter(k, def) { key = 'mpp-taller-' + k; active = true; pieces.clear(); sel = null; selBox = selTag = null;
-      st = load(key); if (!st) { const r = { ...(def || DEFAULT_ROOM) }; st = { room: r, items: def ? [] : starter(r) }; } room = st.room;
+    enter(k, def) { key = 'mpp-taller-' + k; active = true; pieces.clear(); sel = null; multi = []; selBox = selTag = null;
+      st = load(key); if (!st) { const r = { ...(def || DEFAULT_ROOM) }; st = { room: r, items: def ? [] : starter(r) }; } room = st.room; hist = []; snap = JSON.stringify(st);
       $('tpEj').textContent = st.touched ? '' : '· '+(room.name||'')+''; setUnit(U); drawRoom(); st.items.forEach(place); outline(); P.hidden = false; const h3 = document.getElementById('hint3'); if (h3) { h3.dataset.t = h3.dataset.t || h3.textContent; h3.textContent = 'Arrastra el fondo para girar, la rueda o dos dedos para acercar. Arrastra una pieza para moverla.'; }
       O.maxDistance = 70; O.minDistance = 2; O.maxPolarAngle = 1.5; O.minPolarAngle = .2;
       const far = Math.max(room.w, room.d); return { cam: [room.w * .15, far * .55 + 3, room.d / 2 + far * .55], tgt: [0, .8, 0] }; },
-    leave() { const h3 = document.getElementById('hint3'); if (h3 && h3.dataset.t) h3.textContent = h3.dataset.t; active = false; drag = null; P.hidden = true; roomGroup = null; O.enabled = true; },
+    leave() { gizmo && world.remove(gizmo); gizmo = null; gHandles = []; const h3 = document.getElementById('hint3'); if (h3 && h3.dataset.t) h3.textContent = h3.dataset.t; active = false; drag = null; P.hidden = true; roomGroup = null; O.enabled = true; },
   };
 }
