@@ -42,7 +42,7 @@ const openPad = (target, k) => { const it = taller.selected; if (target === 'pie
 function layout() { const r = taller.room, it = taller.selected, L = [];
   const row = (y, items, h = 84) => { const n = items.length, bw = (PW - 64 - (n - 1) * 10) / n; items.forEach(([txt, fn, on, sw], k) => L.push({ x: 32 + k * (bw + 10), y, w: bw, h, txt, fn, on, sw })); };
   if (mode === 'main') {
-    L.push({ head: 'Salón', y: 52 }, { head: 'v 5:10 pm', y: 52, small: true, x0: 170 });
+    L.push({ head: 'Salón', y: 52 }, { head: 'v 6:00 pm', y: 52, small: true, x0: 170 });
     L.push({ x: PW - 32 - 430, y: 14, w: 200, h: 62, txt: '↶ Deshacer', fn: () => { taller.undo(); carrier = null; }, on: false },
       { x: PW - 32 - 210, y: 14, w: 100, h: 62, txt: 'm', fn: () => taller.setUnit(1), on: taller.unit === 1 },
       { x: PW - 32 - 100, y: 14, w: 100, h: 62, txt: 'cm', fn: () => taller.setUnit(100), on: taller.unit === 100 });
