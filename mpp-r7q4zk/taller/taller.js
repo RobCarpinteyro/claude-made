@@ -456,11 +456,11 @@ export function createTaller(ctx) {
   P.addEventListener('click', e => { const a = e.target.closest('[data-lm]'), c = e.target.closest('[data-lc]'); if (a) setLuz({ modo: a.dataset.lm }); if (c) setLuz({ col: c.dataset.lc, modo: 'fijo' }); });
   $('lCol').addEventListener('input', () => setLuz({ col: $('lCol').value, modo: 'fijo' }));
   [['lTilt', 'tilt', 0, 80], ['lAng', 'ang', 3, 70], ['lInt', 'lint', 10, 200]].forEach(([i, k, a, b]) => $(i).addEventListener('change', () => { const v = parseFloat($(i).value); if (isFinite(v)) setLuz({ [k]: Math.max(a, Math.min(b, v)) }); }));
-  // Escaleras del templete a escala real: peralte máx. 17 cm, huella 30 cm (2P + H ≈ 63 cm), narices marcadas y pasamanos para salones con poca luz
+  // Escaleras del templete a escala real: peralte máx. 17 cm, huella 30 cm (2P + H ≈ 63 cm), narices marcadas para salones con poca luz (sin pasamanos, decisión de Roberto)
   function escalera(it) { if (it.type !== 'tarima' || it.esc === 'no' || it.h < .18) return null; const n = Math.ceil(it.h / .17 - 1e-6), r = it.h / n, t = Math.max(.30, Math.min(.34, .63 - 2 * r)), ancho = Math.min(1.2, Math.max(.9, it.d * .35));
     const pos = it.escPos || 'atras', z = pos === 'centro' ? 0 : pos === 'frente' ? it.d / 2 - ancho / 2 - .15 : -it.d / 2 + ancho / 2 + .15;
     return { n, r, t, ancho, run: (n - 1) * t, z, lados: it.esc === 'izq' ? [-1] : it.esc === 'der' ? [1] : [-1, 1] }; }
-  const escTxt = it => { const E = escalera(it); return E ? `Escaleras: ${E.n} peraltes de ${Math.round(E.r * 1000) / 10} cm, huella ${Math.round(E.t * 100)} cm, ${Math.round(E.ancho * 100)} cm de ancho, ${Math.round(E.run * 100)} cm de desarrollo por lado. Narices marcadas y pasamanos para poca luz.` : it.h < .18 ? 'A esta altura no hace falta escalera.' : 'Sin escaleras.'; };
+  const escTxt = it => { const E = escalera(it); return E ? `Escaleras: ${E.n} peraltes de ${Math.round(E.r * 1000) / 10} cm, huella ${Math.round(E.t * 100)} cm, ${Math.round(E.ancho * 100)} cm de ancho, ${Math.round(E.run * 100)} cm de desarrollo por lado. Narices marcadas para poca luz.` : it.h < .18 ? 'A esta altura no hace falta escalera.' : 'Sin escaleras.'; };
   function makeMesh(it) {
     const g = new THREE.Group(), { w, h, d } = it, add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; };
     if (it.type === 'pantalla') { add(new THREE.BoxGeometry(w, h, Math.min(d, .05)), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: .35, roughness: .9 }), 0, h / 2, 0); // retroproyección: lienzo blanco, sin marco ni patas
@@ -475,7 +475,7 @@ export function createTaller(ctx) {
             add(new THREE.BoxGeometry(E.t, top, E.ancho), sm, xc, top / 2, zc);
             add(new THREE.BoxGeometry(.03, .012, E.ancho), filo, xc + sx * (E.t / 2 - .015), top + .006, zc); } // nariz marcada para poca luz
           add(new THREE.BoxGeometry(.03, .012, E.ancho), filo, x0 - sx * .015, h + .006, zc);
-          [-1, 1].forEach(sz => { const L = Math.hypot(E.run, h - E.r), ph = add(new THREE.BoxGeometry(L + .1, .04, .04), mat(0xb9c2cc), x0 + sx * E.run / 2, (h + E.r) / 2 + .9, zc + sz * (E.ancho / 2 - .02)); ph.rotation.z = -sx * Math.atan2(h - E.r, E.run); }); }); } }
+        }); } }
     else if (it.type === 'mesa') { add(new THREE.BoxGeometry(w, .05, d), mat(0xeeeeee), 0, h - .025, 0);
       [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => add(new THREE.BoxGeometry(.05, h - .05, .05), mat(0x888888), a * (w / 2 - .06), (h - .05) / 2, b * (d / 2 - .06)));
       if (it.mantel) add(new THREE.BoxGeometry(w + .05, h, d + .05), new THREE.MeshStandardMaterial({ color: it.mantel, roughness: 1 }), 0, h / 2 + .006, 0).userData.mantel = true; }
@@ -587,7 +587,10 @@ export function createTaller(ctx) {
   const tableOf = c => st.items.find(o => isMesa(o) && (c.t === o.id || (!c.t && Math.hypot(c.x - o.x, c.z - o.z) < Math.max(o.w, o.d) / 2 + .8)));
   const locked = () => st && st.lockMesas !== false;
   const isLocked = list => locked() && list.some(o => isMesa(o) || (o.type === 'silla' && tableOf(o)));
-  const boxOf = list => { const b = new THREE.Box3(); list.forEach(o => { const g = pieces.get(o.id); if (g) b.expandByObject(g); }); return b; };
+  // la caja de selección mide solo el cuerpo de la pieza: deja fuera haces, círculos de luz y baños de pared (los que no se pueden tocar)
+  const boxOf = list => { const b = new THREE.Box3(), tb = new THREE.Box3(); list.forEach(o => { const g = pieces.get(o.id); if (!g) return; g.updateWorldMatrix(true, true); let n = 0;
+    g.traverse(m => { if (!m.isMesh || !m.geometry || m.raycast !== THREE.Mesh.prototype.raycast) return; if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); tb.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld); b.union(tb); n++; });
+    if (!n) b.expandByObject(g); }); return b; };
   function drawGizmo() { if (gizmo) { world.remove(gizmo); gizmo.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); } gizmo = null; gHandles = [];
     const list = members(); if (!list.length || !active || isLocked(list)) return; const b = boxOf(list), c = b.getCenter(new THREE.Vector3()), sz = b.getSize(new THREE.Vector3());
     const L = Math.max(.9, Math.max(sz.x, sz.z) * .5 + .4), g = gizmo = new THREE.Group(); g.position.set(c.x, b.max.y + .15, c.z);

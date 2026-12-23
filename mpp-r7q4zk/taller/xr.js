@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
 import { XRHandModelFactory } from 'three/addons/webxr/XRHandModelFactory.js';
-import { createTaller } from './taller.js?v=1798069682';
+import { createTaller } from './taller.js?v=1798069902';
 
 const $ = id => document.getElementById(id);
 const V3 = $('v3'), canvas = $('c3');
@@ -72,7 +72,7 @@ const openPad = (target, k) => { const it = taller.selected; if (target === 'pie
 function layout() { const r = taller.room, it = taller.selected, L = [];
   const row = (y, items, h = 84) => { const n = items.length, bw = (PW - 64 - (n - 1) * 10) / n; items.forEach(([txt, fn, on, sw], k) => L.push({ x: 32 + k * (bw + 10), y, w: bw, h, txt, fn, on, sw })); };
   if (mode === 'main') {
-    L.push({ head: 'Salón', y: 52 }, { head: 'v 7:40 pm', y: 52, small: true, x0: 170 }, { x: 330, y: 14, w: 190, h: 62, txt: 'Ventana ›', fn: () => { mode = 'menu'; }, on: false }, { x: 530, y: 14, w: 230, h: 62, txt: 'Moverte ›', fn: () => { mode = 'mover'; }, on: false });
+    L.push({ head: 'Salón', y: 52 }, { head: 'v 7:45 pm', y: 52, small: true, x0: 170 }, { x: 330, y: 14, w: 190, h: 62, txt: 'Ventana ›', fn: () => { mode = 'menu'; }, on: false }, { x: 530, y: 14, w: 230, h: 62, txt: 'Moverte ›', fn: () => { mode = 'mover'; }, on: false });
     L.push({ x: PW - 32 - 430, y: 14, w: 200, h: 62, txt: '↶ Deshacer', fn: () => { taller.undo(); carrier = null; }, on: false },
       { x: PW - 32 - 210, y: 14, w: 100, h: 62, txt: 'm', fn: () => taller.setUnit(1), on: taller.unit === 1 },
       { x: PW - 32 - 100, y: 14, w: 100, h: 62, txt: 'cm', fn: () => taller.setUnit(100), on: taller.unit === 100 });
