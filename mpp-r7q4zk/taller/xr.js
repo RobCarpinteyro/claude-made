@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
-import { createTaller } from './taller.js';
+import { createTaller } from './taller.js?v=1798065186';
 
 const $ = id => document.getElementById(id);
 const V3 = $('v3'), canvas = $('c3');
@@ -56,7 +56,7 @@ function layout() { const r = taller.room, it = taller.selected, L = [];
       row(676, [['Dejar caer', () => taller.drop()], ['Elegir varias', () => { taller.multiMode = !taller.multiMode; }, taller.multiMode],
         ...(n > 1 ? [['Agrupar', () => { taller.group(); taller.multiMode = false; }]] : taller.grouped ? [['Desagrupar', () => taller.ungroup()]] : [])]); }
     else row(488, [['Elegir varias', () => { taller.multiMode = !taller.multiMode; }, taller.multiMode]]);
-    L.push({ head: carrier ? 'Apunta al piso o a una mampara y jala el gatillo para soltarla' : 'X oculta o muestra este menú', y: 830, small: true });
+    L.push({ head: carrier ? 'Apunta al piso o a una mampara y jala el gatillo para soltarla' : 'X oculta o muestra este menú · versión 4:35 pm', y: 830, small: true });
   } else if (mode === 'mesas') { const m = taller.mesas, M = p => () => taller.setMesas(p), COL = ['#f4f1ea', '#ffffff', '#1d2a44', '#6a3fd0', '#c9a14a', '#b3262e'];
     L.push({ head: `Mesas · ${m.lugares} lugares`, y: 52 });
     row(76, [['− mesa', M({ n: m.n - 1 })], [`${m.n} mesas`, null], ['+ mesa', M({ n: m.n + 1 })]]);
