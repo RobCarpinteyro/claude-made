@@ -1,0 +1,257 @@
+// Taller de construcción: el salón de un proyecto a escala real (1 unidad = 1 metro).
+// Rápido como bloques (tomas, pones, se acomoda a la cuadrícula) y exacto como CAD (medidas en metros, cotas).
+// Lo armado se guarda solo en este dispositivo (localStorage).
+import * as THREE from 'three';
+
+const SNAP = .25, RS = v => Math.round(v / SNAP) * SNAP, m1 = v => (Math.round(v * 100) / 100).toFixed(2).replace(/\.?0+$/, '');
+const CATALOG = {
+  pantalla: { n: 'Pantalla retroproyección', w: 6, h: 3.4, d: .05, lift: 1 },
+  tarima: { n: 'Tarima', w: 6, h: .6, d: 3 },
+  mesa: { n: 'Mesa', w: 1.8, h: .75, d: .6 },
+  redonda: { n: 'Mesa redonda', w: 1.8, h: .75, d: 1.8 },
+  silla: { n: 'Silla', w: .5, h: .9, d: .5 },
+  muro: { n: 'Muro', w: 3, h: 3, d: .2 },
+  mampara: { n: 'Mampara', w: 3, h: 2.4, d: .1 },
+  led: { n: 'Pantalla LED', w: 3, h: 2, d: .1, mod: .5 },
+  luz: { n: 'Luz', w: .4, h: .4, d: .4, ceiling: true },
+};
+const ledTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 128, 128); gr.addColorStop(0, '#3a7bd5'); gr.addColorStop(1, '#6a3fd0'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  g.fillStyle = 'rgba(0,0,0,.18)'; for (let i = 0; i < 128; i += 4) { g.fillRect(i, 0, 1, 128); g.fillRect(0, i, 128, 1); }
+  g.strokeStyle = '#050608'; g.lineWidth = 3; g.strokeRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; })();
+const DEFAULT_ROOM = { w: 15.4, h: 6.8, d: 14.47, name: 'salón tipo, medidas editables' };
+// Montaje de arranque: escenario con pantalla y 9 mesas redondas en media luna (65 lugares), mirando al escenario.
+function starter(room) { const it = [], id = () => Math.random().toString(36).slice(2, 9), zb = -room.d / 2;
+  it.push({ id: id(), type: 'pantalla', w: 8, h: 3.6, d: .05, rot: 0, x: 0, z: zb + .4, y: 1.2 });
+  it.push({ id: id(), type: 'tarima', w: 8, h: .6, d: 3, rot: 0, x: 0, z: zb + 2.1, y: 0 });
+  let k = 0;
+  [-4.6, 0, 4.6].forEach(x => [-1.3, 2.1, 5.3].forEach(z => { const n = k++ < 2 ? 8 : 7;
+    it.push({ id: id(), type: 'redonda', w: 1.8, h: .75, d: 1.8, rot: 0, x, z, y: 0 });
+    for (let c = 0; c < n; c++) { const a = -1.4 + 2.8 * c / (n - 1);
+      it.push({ id: id(), type: 'silla', w: .5, h: .9, d: .5, rot: 0, ang: a + Math.PI, free: true, x: x + Math.sin(a) * 1.25, z: z + Math.cos(a) * 1.25, y: 0 }); } }));
+  return it; }
+
+export function createTaller(ctx) {
+  const { world, C, O, canvas, label, V3 } = ctx;
+  let key, st, room, sel = null, drag = null, handles = [], roomGroup = null, active = false;
+  const pieces = new Map(); // id -> group
+  const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(), floorPl = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3();
+
+  // ---------- panel ----------
+  const P = document.createElement('div'); P.className = 'tp'; P.innerHTML = `
+    <h5>Salón <small id="tpEj"></small></h5>
+    <div class="dims"><label>Ancho<input id="tW" type="number" step="0.5" min="2" max="80" inputmode="decimal"></label>
+      <label>Alto<input id="tH" type="number" step="0.5" min="2" max="20" inputmode="decimal"></label>
+      <label>Fondo<input id="tD" type="number" step="0.5" min="2" max="80" inputmode="decimal"></label></div>
+    <p class="tip">Escribe la medida en metros o jala las esferas de las paredes.</p>
+    <h5>Agregar</h5><div class="cat">${Object.entries(CATALOG).map(([k, c]) => `<button data-add="${k}">${c.n.replace(' retroproyección', '')}</button>`).join('')}</div>
+    <div id="tSel" hidden><h5 id="tSelN"></h5>
+      <div class="dims"><label>Ancho<input id="sW" type="number" step="0.05" min="0.1" inputmode="decimal"></label>
+        <label>Alto<input id="sH" type="number" step="0.05" min="0.05" inputmode="decimal"></label>
+        <label>Fondo<input id="sD" type="number" step="0.05" min="0.05" inputmode="decimal"></label></div>
+      <label class="col">Color<input id="sC" type="color"></label>
+      <div id="tArt" hidden><h5>Arte de la mampara</h5>
+        <label class="file">Elegir JPG o PNG<input id="aF" type="file" accept="image/jpeg,image/png,image/webp"></label>
+        <div class="cat" style="align-items:center"><span style="font-size:12px;color:#b9d6ea">Rebase</span><button data-bl="5">5 cm</button><button data-bl="10">10 cm</button>
+          <input id="aB" type="number" step="1" min="0" max="50" style="width:70px" inputmode="decimal"><span style="font-size:12px;color:#b9d6ea">cm</span></div>
+        <p class="tip" id="aMsg"></p><button id="aX" class="ghost" hidden>Quitar arte</button></div>
+      <div class="cat"><button id="sRot">Girar 90°</button><button id="sDup">Duplicar</button><button id="sDel">Borrar</button></div></div>
+    <p class="tip">Arrastra una pieza para moverla; se acomoda cada 25 cm y se sube sola a una tarima. Se guarda en este equipo.</p>
+    <div class="cat"><button id="tStart" class="ghost">Montaje de arranque</button><button id="tClear" class="ghost">Vaciar salón</button></div>`;
+  P.hidden = true; V3.appendChild(P);
+  const css = document.createElement('style'); css.textContent = `
+    #v3 .tp{position:absolute;right:16px;top:72px;width:270px;max-height:calc(100% - 150px);overflow:auto;background:rgba(6,18,31,.9);border:1px solid rgba(160,230,255,.45);border-radius:14px;padding:14px 16px}
+    #v3 .tp h5{margin:6px 0 8px;font:800 16px Archivo}#v3 .tp h5 small{font:400 12px Archivo;color:#b9d6ea}
+    #v3 .tp .dims{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+    #v3 .tp label{display:flex;flex-direction:column;font-size:12px;color:#b9d6ea;gap:3px}
+    #v3 .tp input{width:100%;min-height:40px;border-radius:8px;border:1px solid rgba(160,230,255,.5);background:#04101c;color:#fff;font:700 16px Archivo;padding:0 8px}
+    #v3 .tp .cat{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}#v3 .tp .cat button{min-height:40px;padding:0 12px;font-size:13px}
+    #v3 .tp label.col{flex-direction:row;align-items:center;gap:10px;margin:8px 0}#v3 .tp input[type=color]{width:56px;min-height:36px;padding:2px}
+    #v3 .tp label.file{display:block;text-align:center;padding:10px;border:1px dashed rgba(160,230,255,.6);border-radius:10px;cursor:pointer;margin:4px 0;font-size:13px;color:#fff}#v3 .tp label.file input{display:none}
+    #v3 .tp .tip{font-size:12px;color:#9fc3d8;margin:6px 0 10px}#v3 .tp .ghost{min-height:36px;font-size:12px;opacity:.8}
+    @media(max-width:700px){#v3 .tp{left:12px;right:12px;width:auto;top:auto;bottom:12px;max-height:42%}}`;
+  document.head.appendChild(css);
+  const $ = id => P.querySelector('#' + id);
+
+  // ---------- guardar ----------
+  const save = () => { try { localStorage.setItem(key, JSON.stringify(st)); } catch {} };
+  const load = k => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); if (v && v.room && Array.isArray(v.items)) return v; } catch {} return null; };
+
+  // ---------- salón ----------
+  const wallM = new THREE.MeshStandardMaterial({ color: 0xbfe6ff, transparent: true, opacity: .16, roughness: .3, metalness: .1, side: THREE.DoubleSide, depthWrite: false });
+  function drawRoom() {
+    if (roomGroup) { world.remove(roomGroup); roomGroup.traverse(o => { o.geometry?.dispose(); if (o.material && o.material !== wallM) { o.material.map?.dispose(); o.material.dispose(); } }); }
+    handles = []; const { w, h, d } = room; const g = roomGroup = new THREE.Group(); world.add(g);
+    const fl = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({ color: 0x1a2a3a, roughness: .7, metalness: .1 }));
+    fl.rotation.x = -Math.PI / 2; fl.position.y = .005; g.add(fl);
+    const pts = []; for (let x = -w / 2; x <= w / 2 + 1e-6; x += 1) pts.push(x, .01, -d / 2, x, .01, d / 2);
+    for (let z = -d / 2; z <= d / 2 + 1e-6; z += 1) pts.push(-w / 2, .01, z, w / 2, .01, z);
+    const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    g.add(new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0x3f7ea6, transparent: true, opacity: .55 })));
+    const t = .15;
+    [[w, h, t, 0, h / 2, -d / 2 - t / 2], [t, h, d, -w / 2 - t / 2, h / 2, 0], [t, h, d, w / 2 + t / 2, h / 2, 0]].forEach(([a, b, c, x, y, z]) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(a, b, c), wallM); m.position.set(x, y, z); g.add(m); });
+    const box = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w, h, d)), new THREE.LineBasicMaterial({ color: 0x5ee7ff }));
+    box.position.y = h / 2; g.add(box);
+    const cota = (text, x, y, z, ry = 0, rx = 0) => { const l = label((c, W, H) => { c.textAlign = 'center'; c.fillStyle = 'rgba(4,14,26,.8)'; c.beginPath(); c.roundRect(0, 0, W, H, 18); c.fill();
+      c.fillStyle = '#ffd36b'; c.font = '800 58px Archivo'; c.fillText(text, W / 2, 70); }, 420, 100, 2.4); l.position.set(x, y, z); l.rotation.set(rx, ry, 0); l.material.side = THREE.DoubleSide; g.add(l); };
+    cota(`Ancho ${m1(w)} m`, 0, .02, d / 2 + .9, 0, -Math.PI / 2);
+    cota(`Fondo ${m1(d)} m`, w / 2 + .9, .02, 0, Math.PI / 2, -Math.PI / 2);
+    cota(`Alto ${m1(h)} m`, -w / 2, h + .5, -d / 2);
+    const hm = new THREE.MeshBasicMaterial({ color: 0xffd36b });
+    [['w', w / 2 + .15, 1.2, 0], ['d', 0, 1.2, -d / 2 - .15], ['h', 0, h + .15, -d / 2]].forEach(([k, x, y, z]) => {
+      const s = new THREE.Mesh(new THREE.SphereGeometry(.28, 24, 16), hm); s.position.set(x, y, z); s.userData.handle = k; g.add(s); handles.push(s); });
+    $('tW').value = w; $('tH').value = h; $('tD').value = d;
+  }
+
+  // ---------- piezas ----------
+  const mat = (c, e = 0, ei = 1) => new THREE.MeshStandardMaterial({ color: c, roughness: .45, metalness: .2, emissive: e, emissiveIntensity: ei });
+  // ---------- arte de mamparas: el frente muestra la medida visible y el rebase da la vuelta por los cantos ----------
+  const artImgs = new Map(); // id -> HTMLImageElement
+  const artKey = id => 'mpp-art-' + id;
+  const getArt = it => { if (!it.art) return null; let im = artImgs.get(it.id); if (im) return im.complete ? im : null;
+    let src = null; try { src = localStorage.getItem(artKey(it.id)); } catch {} if (!src) return null;
+    im = new Image(); im.onload = () => { place(it); if (sel === it.id) artInfo(it); }; im.src = src; artImgs.set(it.id, im); return null; };
+  const fitInfo = (it, im) => { const b = (it.bleed ?? 5) / 100, W = it.w + 2 * b, H = it.h + 2 * b, a = im.naturalWidth / im.naturalHeight, t = W / H;
+    return { b, W, H, a, t, off: Math.abs(a / t - 1) }; };
+  function artMats(it) { const im = getArt(it), back = mat(0x9aa3ad), plain = mat(0xf2f4f7);
+    if (!im) return [plain, plain, plain, plain, plain, back];
+    const { b, W, H, a, t } = fitInfo(it, im), e = Math.min(b, it.d);
+    // si la proporción no cuadra, se recorta al centro (no se estira)
+    const kx = a > t ? t / a : 1, ky = a < t ? a / t : 1;
+    const tex = (u0, ur, v0, vr) => { const x = new THREE.Texture(im); x.colorSpace = THREE.SRGBColorSpace; x.needsUpdate = true;
+      x.repeat.set(ur * kx, vr * ky); x.offset.set(.5 + (u0 - .5) * kx, .5 + (v0 - .5) * ky); return new THREE.MeshStandardMaterial({ map: x, roughness: .6 }); };
+    return [tex((b + it.w) / W, e / W, b / H, it.h / H), tex((b - e) / W, e / W, b / H, it.h / H),
+      tex(b / W, it.w / W, (b + it.h) / H, e / H), tex(b / W, it.w / W, (b - e) / H, e / H), tex(b / W, it.w / W, b / H, it.h / H), back]; }
+  function artInfo(it) { const box = $('tArt'); box.hidden = it.type !== 'mampara'; if (box.hidden) return;
+    const sug = Math.max(it.w, it.h) > 3 ? 10 : 5; $('aB').value = it.bleed ?? ''; $('aB').placeholder = sug;
+    const im = it.art ? getArt(it) : null; $('aX').hidden = !it.art;
+    if (!it.art) { $('aMsg').textContent = `Descarga el JPG de Drive y elígelo aquí. Rebase sugerido: ${sug} cm por lado.`; return; }
+    if (!im) { $('aMsg').textContent = 'Cargando arte…'; return; }
+    const f = fitInfo(it, im), cm = v => Math.round(v * 100);
+    $('aMsg').textContent = f.off > .03
+      ? `Ojo: el arte es ${im.naturalWidth}×${im.naturalHeight} px y la mampara con rebase pide ${cm(f.W)}×${cm(f.H)} cm. No lo estiro: se recorta al centro.`
+      : `Cuadra: ${cm(f.W)}×${cm(f.H)} cm con ${cm(f.b)} cm de rebase; el rebase da la vuelta por los cantos de ${cm(it.d)} cm.`; }
+  function loadArt(it, file) { const r = new FileReader(); r.onload = () => { const im = new Image(); im.onload = () => {
+      const k = Math.min(1, 2048 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); const url = c.toDataURL('image/jpeg', .85);
+      try { localStorage.setItem(artKey(it.id), url); } catch { $('aMsg').textContent = 'No cupo en la memoria de este equipo. Prueba con un JPG más ligero o quita otro arte.'; return; }
+      it.art = true; if (it.bleed == null) it.bleed = Math.max(it.w, it.h) > 3 ? 10 : 5; artImgs.delete(it.id); save(); place(it); artInfo(it); };
+    im.src = r.result; }; r.readAsDataURL(file); }
+
+  function makeMesh(it) {
+    const g = new THREE.Group(), { w, h, d } = it, add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; };
+    if (it.type === 'pantalla') add(new THREE.BoxGeometry(w, h, Math.min(d, .05)), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: .35, roughness: .9 }), 0, h / 2, 0); // retroproyección: lienzo blanco, sin marco ni patas
+    else if (it.type === 'tarima') { add(new THREE.BoxGeometry(w, h, d), mat(0x1b1f27), 0, h / 2, 0);
+      add(new THREE.BoxGeometry(w + .02, .05, d + .02), mat(0x5ee7ff, 0x1a6f86, .8), 0, h - .02, 0); }
+    else if (it.type === 'mesa') { add(new THREE.BoxGeometry(w, .05, d), mat(0xeeeeee), 0, h - .025, 0);
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => add(new THREE.BoxGeometry(.05, h - .05, .05), mat(0x888888), a * (w / 2 - .06), (h - .05) / 2, b * (d / 2 - .06))); }
+    else if (it.type === 'redonda') { add(new THREE.CylinderGeometry(w / 2, w / 2, .05, 40), mat(0xeeeeee), 0, h - .025, 0);
+      add(new THREE.CylinderGeometry(.06, .06, h - .05, 10), mat(0x888888), 0, (h - .05) / 2, 0); add(new THREE.CylinderGeometry(.35, .35, .03, 20), mat(0x888888), 0, .015, 0); }
+    else if (it.type === 'silla') { const sh = h * .5; add(new THREE.BoxGeometry(w, .06, d), mat(0x2b3c55), 0, sh, 0);
+      add(new THREE.BoxGeometry(w, h - sh, .06), mat(0x2b3c55), 0, sh + (h - sh) / 2, -d / 2 + .03);
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => add(new THREE.BoxGeometry(.04, sh, .04), mat(0x777777), a * (w / 2 - .04), sh / 2, b * (d / 2 - .04))); }
+    else if (it.type === 'muro') add(new THREE.BoxGeometry(w, h, d), mat(0xf2f4f7), 0, h / 2, 0);
+    else if (it.type === 'led') { add(new THREE.BoxGeometry(w, h, d), mat(0x0b0d10), 0, h / 2, 0);
+      const t = ledTex.clone(); t.needsUpdate = true; t.repeat.set(w / .5, h / .5);
+      add(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, color: it.color || 0xffffff }), 0, h / 2, d / 2 + .003); }
+    else if (it.type === 'mampara') add(new THREE.BoxGeometry(w, h, d), artMats(it), 0, h / 2, 0);
+    else if (it.type === 'luz') { add(new THREE.CylinderGeometry(w / 2, w / 2.6, h, 20), mat(0x222222), 0, h / 2, 0);
+      add(new THREE.CircleGeometry(w / 2.2, 20), new THREE.MeshBasicMaterial({ color: 0xfff2c8 }), 0, .001, 0).rotation.x = Math.PI / 2;
+      const cone = add(new THREE.ConeGeometry(1.4, it.y, 24, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff2c8, transparent: true, opacity: .07, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }), 0, -it.y / 2, 0); cone.raycast = () => {}; }
+    if (it.color && it.type !== 'mampara' && it.type !== 'led') { const m0 = g.children.find(o => o.isMesh && o.material.isMeshStandardMaterial); if (m0) m0.material.color.set(it.color); }
+    g.traverse(o => { if (o.isMesh) o.userData.piece = it.id; });
+    return g;
+  }
+  function place(it) { const old = pieces.get(it.id); if (old) { world.remove(old); old.traverse(o => { o.geometry?.dispose(); [].concat(o.material || []).forEach(m => { m.map?.dispose(); m.dispose(); }); }); }
+    const g = makeMesh(it); g.position.set(it.x, it.y, it.z); g.rotation.y = it.ang ?? it.rot * Math.PI / 2; world.add(g); pieces.set(it.id, g); if (sel === it.id) outline(); }
+  const footprint = it => it.rot % 2 ? [it.d, it.w] : [it.w, it.d];
+  function restY(it) { const c = CATALOG[it.type];
+    if (c.ceiling) return room.h - it.h; if (c.lift) return c.lift;
+    if (it.type === 'tarima') return 0;
+    const tar = st.items.find(o => o.type === 'tarima' && o.id !== it.id && (() => { const [fw, fd] = footprint(o); return Math.abs(it.x - o.x) <= fw / 2 && Math.abs(it.z - o.z) <= fd / 2; })());
+    return tar ? tar.h : 0; }
+  function clampIn(it) { const [fw, fd] = footprint(it); const R2 = it.free ? (v => v) : RS; it.x = R2(Math.max(-room.w / 2 + fw / 2, Math.min(room.w / 2 - fw / 2, it.x))); it.z = R2(Math.max(-room.d / 2 + fd / 2, Math.min(room.d / 2 - fd / 2, it.z))); it.y = restY(it); if (it.type === 'led') mountLed(it); }
+  function followLeds(m, dx = 0, dz = 0) { if (m.type !== 'mampara') return;
+    st.items.forEach(o => { if (o.type === 'led' && o.on === m.id) { o.x += dx; o.z += dz; mountLed(o); if (o.on !== m.id) { o.x = m.x; o.z = m.z; mountLed(o); } place(o); } }); }
+  // la pantalla LED que cae sobre una mampara se monta en su frente, centrada en alto
+  function mountLed(it) { delete it.on;
+    const m = st.items.find(o => o.type === 'mampara' && (() => { const [fw, fd] = footprint(o); return Math.abs(it.x - o.x) <= fw / 2 + .3 && Math.abs(it.z - o.z) <= fd / 2 + .3; })());
+    if (!m) return; const th = m.rot * Math.PI / 2, nx = Math.sin(th), nz = Math.cos(th), tx = Math.cos(th), tz = -Math.sin(th);
+    let u = (it.x - m.x) * tx + (it.z - m.z) * tz; const lim = Math.max(0, (m.w - it.w) / 2); u = Math.max(-lim, Math.min(lim, RS(u)));
+    const off = m.d / 2 + it.d / 2; it.rot = m.rot; delete it.ang; it.x = m.x + tx * u + nx * off; it.z = m.z + tz * u + nz * off;
+    it.y = m.y + Math.max(0, (m.h - it.h) / 2); it.on = m.id; }
+
+  // selección y cota de la pieza
+  let selBox = null, selTag = null;
+  function outline() { if (selBox) { world.remove(selBox); selBox.geometry.dispose(); } if (selTag) { world.remove(selTag); selTag.material.map.dispose(); selTag = null; }
+    selBox = null; const it = st.items.find(o => o.id === sel); if (!it) { $('tSel').hidden = true; return; }
+    selBox = new THREE.BoxHelper(pieces.get(it.id), 0xffd36b); world.add(selBox);
+    selTag = label((c, W, H) => { c.textAlign = 'center'; c.fillStyle = 'rgba(4,14,26,.85)'; c.beginPath(); c.roundRect(0, 0, W, H, 16); c.fill();
+      c.fillStyle = '#ffd36b'; c.font = '800 50px Archivo'; c.fillText(`${m1(it.w)} × ${m1(it.h)} × ${m1(it.d)} m`, W / 2, 64); }, 600, 92, 2.2);
+    selTag.position.set(it.x, it.y + it.h + .6, it.z); world.add(selTag);
+    $('tSel').hidden = false; $('tSelN').textContent = CATALOG[it.type].n; artInfo(it); $('sW').value = it.w; $('sH').value = it.h; $('sD').value = it.d; $('sC').value = it.color || '#' + (pieces.get(it.id).children.find(o => o.isMesh && o.material.isMeshStandardMaterial)?.material.color.getHexString() || 'ffffff'); }
+  function select(id) { sel = id; outline(); }
+
+  // ---------- acciones ----------
+  const uid = () => Math.random().toString(36).slice(2, 9);
+  function addPiece(type, from) { const c = CATALOG[type];
+    const it = from ? { ...from, id: uid(), free: undefined } : { id: uid(), type, w: c.w, h: c.h, d: c.d, rot: 0, x: 0, z: RS(room.d / 2 - 2.5), y: 0 };
+    if (from) it.x += footprint(from)[0] + .25;
+    const hits = () => st.items.some(o => o.type !== 'silla' && !(it.type === 'led' && o.type === 'mampara') && o.type !== 'luz' && it.type !== 'luz'
+      && Math.abs(o.x - it.x) < (footprint(o)[0] + footprint(it)[0]) / 2 && Math.abs(o.z - it.z) < (footprint(o)[1] + footprint(it)[1]) / 2);
+    for (let k = 0; k < 12 && hits(); k++) { it.x = (k % 2 ? -1 : 1) * (Math.floor(k / 2) + 1) * (footprint(it)[0] + .5); if (Math.abs(it.x) > room.w / 2) { it.x = 0; it.z -= 2; } }
+    if (from && from.art) { try { localStorage.setItem(artKey(it.id), localStorage.getItem(artKey(from.id))); } catch { delete it.art; } }
+    clampIn(it); st.items.push(it); place(it); select(it.id); save(); }
+  P.addEventListener('click', e => { const a = e.target.closest('[data-add]'); if (a) addPiece(a.dataset.add); });
+  const cur = () => st.items.find(o => o.id === sel);
+  $('sRot').onclick = () => { const it = cur(); if (!it) return; delete it.ang; delete it.free; it.rot = (it.rot + 1) % 4; clampIn(it); place(it); followLeds(it); save(); };
+  $('sDup').onclick = () => { const it = cur(); if (it) addPiece(it.type, it); };
+  const del = () => { const it = cur(); if (!it) return; try { localStorage.removeItem(artKey(it.id)); } catch {} st.items = st.items.filter(o => o !== it); const g = pieces.get(it.id); world.remove(g); pieces.delete(it.id); sel = null; outline(); save(); };
+  $('sDel').onclick = del;
+  $('tStart').onclick = () => { $('tClear').onclick(); st.items = starter(room); st.items.forEach(it => { it.y = restY(it); place(it); }); save(); };
+  $('tClear').onclick = () => { st.items.forEach(it => { world.remove(pieces.get(it.id)); if (it.art) try { localStorage.removeItem(artKey(it.id)); } catch {} }); pieces.clear(); st.items = []; sel = null; outline(); save(); };
+  const num = (el, min, max) => { const v = parseFloat(String(el.value).replace(',', '.')); return isFinite(v) ? Math.max(min, Math.min(max, v)) : null; };
+  ['tW', 'tH', 'tD'].forEach(id => $(id).addEventListener('change', () => {
+    const v = num($(id), 2, id === 'tH' ? 20 : 80); if (v == null) return; room[{ tW: 'w', tH: 'h', tD: 'd' }[id]] = v; resize(); }));
+  $('aF').addEventListener('change', e => { const it = cur(), f = e.target.files[0]; if (it && f) loadArt(it, f); e.target.value = ''; });
+  P.addEventListener('click', e => { const b = e.target.closest('[data-bl]'), it = cur(); if (b && it) { it.bleed = +b.dataset.bl; save(); place(it); artInfo(it); } });
+  $('aB').addEventListener('change', () => { const it = cur(), v = num($('aB'), 0, 50); if (it && v != null) { it.bleed = v; save(); place(it); artInfo(it); } });
+  $('aX').onclick = () => { const it = cur(); if (!it) return; try { localStorage.removeItem(artKey(it.id)); } catch {} delete it.art; artImgs.delete(it.id); save(); place(it); artInfo(it); };
+  $('sC').addEventListener('input', () => { const it = cur(); if (!it) return; it.color = $('sC').value; place(it); save(); });
+  ['sW', 'sH', 'sD'].forEach(id => $(id).addEventListener('change', () => { const it = cur(); if (!it) return;
+    let v = num($(id), .05, 40); if (v == null) return; if (it.type === 'led' && id !== 'sD') { v = Math.max(.5, Math.round(v / .5) * .5); $(id).value = v; } it[{ sW: 'w', sH: 'h', sD: 'd' }[id]] = v; clampIn(it); place(it); followLeds(it); save(); }));
+  function resize() { drawRoom(); st.items.forEach(it => { clampIn(it); place(it); }); $('tpEj').textContent = ''; st.touched = true; save(); }
+
+  // ---------- puntero ----------
+  const setPtr = e => { if (e.xr) { ray.ray.copy(e.xr.ray); return; } const r = canvas.getBoundingClientRect(); ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(ptr, C); };
+  function down(e) { if (!active) return; setPtr(e);
+    const hh = ray.intersectObjects(handles, false)[0];
+    if (hh) { drag = { handle: hh.object.userData.handle }; if (drag.handle === 'h') { const n = new THREE.Vector3(); C.getWorldDirection(n); n.y = 0; n.normalize(); drag.plane = new THREE.Plane().setFromNormalAndCoplanarPoint(n.negate(), hh.point); } }
+    else { const ph = ray.intersectObjects([...pieces.values()], true)[0];
+      if (ph) { const id = ph.object.userData.piece; select(id); const it = cur(); ray.ray.intersectPlane(floorPl, hit); drag = { it, dx: it.x - hit.x, dz: it.z - hit.z }; }
+      else return false; }
+    O.enabled = false; if (!e.xr) { e.stopImmediatePropagation(); canvas.setPointerCapture?.(e.pointerId); } return true; }
+  function move(e) { if (!active || !drag) return; setPtr(e);
+    if (drag.it) { if (!ray.ray.intersectPlane(floorPl, hit)) return; const it = drag.it, px = it.x, pz = it.z; it.x = hit.x + drag.dx; it.z = hit.z + drag.dz; delete it.free; clampIn(it); followLeds(it, it.x - px, it.z - pz);
+      const g = pieces.get(it.id); g.position.set(it.x, it.y, it.z); outline(); }
+    else if (drag.handle === 'h') { if (!ray.ray.intersectPlane(drag.plane, hit)) return; room.h = Math.max(2, Math.min(20, Math.round(hit.y * 2) / 2)); if (room.h !== drag.last) { drag.last = room.h; resize(); } }
+    else { if (!ray.ray.intersectPlane(floorPl, hit)) return; const k = drag.handle; const v = k === 'w' ? Math.abs(hit.x) * 2 : Math.abs(hit.z) * 2;
+      room[k] = Math.max(2, Math.min(80, Math.round(v * 2) / 2)); if (room[k] !== drag.last) { drag.last = room[k]; resize(); } } }
+  function up() { if (!drag) return; drag = null; O.enabled = true; save(); }
+  canvas.addEventListener('pointerdown', down, true); canvas.addEventListener('pointermove', move); addEventListener('pointerup', up);
+  addEventListener('keydown', e => { if (!active || /INPUT/.test(document.activeElement?.tagName)) return;
+    if (e.key === 'Delete' || e.key === 'Backspace') del(); else if (e.key === 'r' || e.key === 'R') $('sRot').onclick(); });
+
+  // ---------- entrar y salir ----------
+  return {
+    xrDown: rc => down({ xr: rc }), xrMove: rc => move({ xr: rc }), xrUp: up, get room() { return room; }, get selected() { return st ? cur() : null; },
+    enter(k, def) { key = 'mpp-taller-' + k; active = true; pieces.clear(); sel = null; selBox = selTag = null;
+      st = load(key); if (!st) { const r = { ...(def || DEFAULT_ROOM) }; st = { room: r, items: def ? [] : starter(r) }; } room = st.room;
+      $('tpEj').textContent = st.touched ? '' : '· '+(room.name||'')+''; drawRoom(); st.items.forEach(place); outline(); P.hidden = false; const h3 = document.getElementById('hint3'); if (h3) { h3.dataset.t = h3.dataset.t || h3.textContent; h3.textContent = 'Arrastra el fondo para girar, la rueda o dos dedos para acercar. Arrastra una pieza para moverla.'; }
+      O.maxDistance = 70; O.minDistance = 2; O.maxPolarAngle = 1.5; O.minPolarAngle = .2;
+      const far = Math.max(room.w, room.d); return { cam: [room.w * .15, far * .55 + 3, room.d / 2 + far * .55], tgt: [0, .8, 0] }; },
+    leave() { const h3 = document.getElementById('hint3'); if (h3 && h3.dataset.t) h3.textContent = h3.dataset.t; active = false; drag = null; P.hidden = true; roomGroup = null; O.enabled = true; },
+  };
+}
