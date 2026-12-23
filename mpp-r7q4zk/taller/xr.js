@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
 import { XRHandModelFactory } from 'three/addons/webxr/XRHandModelFactory.js';
-import { createTaller } from './taller.js?v=1798069902';
+import { createTaller } from './taller.js?v=1798070037';
 
 const $ = id => document.getElementById(id);
 const V3 = $('v3'), canvas = $('c3');
@@ -72,7 +72,7 @@ const openPad = (target, k) => { const it = taller.selected; if (target === 'pie
 function layout() { const r = taller.room, it = taller.selected, L = [];
   const row = (y, items, h = 84) => { const n = items.length, bw = (PW - 64 - (n - 1) * 10) / n; items.forEach(([txt, fn, on, sw], k) => L.push({ x: 32 + k * (bw + 10), y, w: bw, h, txt, fn, on, sw })); };
   if (mode === 'main') {
-    L.push({ head: 'Salón', y: 52 }, { head: 'v 7:45 pm', y: 52, small: true, x0: 170 }, { x: 330, y: 14, w: 190, h: 62, txt: 'Ventana ›', fn: () => { mode = 'menu'; }, on: false }, { x: 530, y: 14, w: 230, h: 62, txt: 'Moverte ›', fn: () => { mode = 'mover'; }, on: false });
+    L.push({ head: 'Salón', y: 52 }, { head: 'v 7:50 pm', y: 52, small: true, x0: 170 }, { x: 330, y: 14, w: 190, h: 62, txt: 'Ventana ›', fn: () => { mode = 'menu'; }, on: false }, { x: 530, y: 14, w: 230, h: 62, txt: 'Moverte ›', fn: () => { mode = 'mover'; }, on: false });
     L.push({ x: PW - 32 - 430, y: 14, w: 200, h: 62, txt: '↶ Deshacer', fn: () => { taller.undo(); carrier = null; }, on: false },
       { x: PW - 32 - 210, y: 14, w: 100, h: 62, txt: 'm', fn: () => taller.setUnit(1), on: taller.unit === 1 },
       { x: PW - 32 - 100, y: 14, w: 100, h: 62, txt: 'cm', fn: () => taller.setUnit(100), on: taller.unit === 100 });
@@ -176,8 +176,8 @@ function layout() { const r = taller.room, it = taller.selected, L = [];
     row(772, [['‹ Volver', () => { mode = 'main'; }], ['↶ Deshacer', () => taller.undo()]], 70);
   } else if (mode === 'mover') { L.push({ head: 'Cómo moverte', y: 52 });
     [['Caminar', 'palanca IZQUIERDA (hacia donde la empujes)'], ['Girar 30°', 'palanca DERECHA a los lados'], ['Saltar lejos', 'palanca DERECHA adelante, apunta al piso y suelta'],
-     ['Jalarte', 'aprieta el GRIP (botón del costado) en el aire'], ['', 'y jala la mano hacia ti, como una cuerda'], ['Menú', 'X o A lo trae enfrente; otra vez lo cierra'], ['Agarrar pieza', 'apunta y jala el GATILLO'], ['Sin controles', 'apunta al piso y pellizca: te pasas ahí'], ['Sentarte', 'apunta a una silla y pellizca o jala el gatillo'], ['', 'con manos: botón ☰ Menú en tu muñeca izquierda']].forEach(([a, b], k) => {
-      if (a) L.push({ head: a, y: 110 + k * 64, x0: 34 }); L.push({ head: b, y: 110 + k * 64, small: true, x0: 300 }); });
+     ['Jalarte', 'aprieta el GRIP (botón del costado) en el aire'], ['', 'y jala la mano hacia ti, como una cuerda'], ['Menú', 'X o A lo trae enfrente; otra vez lo cierra'], ['Agarrar pieza', 'apunta y jala el GATILLO'], ['Con la mano', 'acércala a la pieza y pellizca (o GRIP)'], ['Sin controles', 'apunta al piso y pellizca: te pasas ahí'], ['Sentarte', 'apunta a una silla y pellizca o jala el gatillo'], ['', 'con manos: botón ☰ Menú en tu muñeca izquierda']].forEach(([a, b], k) => {
+      if (a) L.push({ head: a, y: 104 + k * 56, x0: 34 }); L.push({ head: b, y: 104 + k * 56, small: true, x0: 300 }); });
     row(720, [['‹ Volver', () => { mode = 'main'; }], ['Volver a la entrada', () => { const r = taller.room; rig.position.set(0, 0, r.d / 2 - 1.5); rig.rotation.set(0, 0, 0); win.yaw = 0; setTimeout(winOpen, 50); }]], 90);
   } else if (mode === 'menu') { L.push({ head: 'Acomodar esta ventana', y: 52 });
     row(76, [['Más chica', adjWin('k', -.1)], [`Tamaño ${Math.round(win.k * 100)}%`, null], ['Más grande', adjWin('k', .1)]], 100);
@@ -247,6 +247,11 @@ const factory = new XRControllerModelFactory(), handFactory = new XRHandModelFac
 const menuBtn = label(g => { g.fillStyle = 'rgba(14,22,32,.92)'; g.beginPath(); g.roundRect(0, 0, 256, 96, 40); g.fill(); g.strokeStyle = '#5ee7ff'; g.lineWidth = 5; g.stroke(); g.fillStyle = '#fff'; g.font = '800 46px Archivo'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('☰ Menú', 128, 50); }, 256, 96, .09);
 menuBtn.material.depthTest = false; menuBtn.renderOrder = 32; menuBtn.visible = false;
 const dotGeo = new THREE.SphereGeometry(.012, 12, 8);
+// punto de agarre: entre la punta del índice y la del pulgar (manos) o el centro del control
+const gpA = new THREE.Vector3(), gpB = new THREE.Vector3();
+function grabPoint(st, out) { const j = st.isHand && st.hnd.joints, a = j && j['index-finger-tip'], b = j && j['thumb-tip'];
+  if (a && b) { a.getWorldPosition(gpA); b.getWorldPosition(gpB); return out.copy(gpA).add(gpB).multiplyScalar(.5); } return st.grip.getWorldPosition(out); }
+function handGrab(st) { const r = taller.xrGrabAt?.(grabPoint(st, new THREE.Vector3())); if (!r) return false; if (r === 'locked') { buzz(st, .9, 80); return true; } st.handGrab = true; buzz(st, .6, 40); return true; }
 for (let i = 0; i < 2; i++) {
   const c = R.xr.getController(i), grip = R.xr.getControllerGrip(i);
   grip.add(factory.createControllerModel(grip)); rig.add(c, grip);
@@ -254,7 +259,7 @@ for (let i = 0; i < 2; i++) {
   const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -1)]), new THREE.LineBasicMaterial({ color: 0x5ee7ff, transparent: true, opacity: .8 }));
   line.scale.z = 6; c.add(line);
   const dot = new THREE.Mesh(dotGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false })); dot.renderOrder = 20; dot.visible = false; S.add(dot);
-  const st = { c, grip, line, dot, rc: new THREE.Raycaster(), hand: '', dragging: false, gp: null, prevX: false };
+  const st = { c, grip, hnd, line, dot, rc: new THREE.Raycaster(), hand: '', dragging: false, gp: null, prevX: false };
   c.addEventListener('connected', e => { st.hand = e.data.handedness; st.gp = e.data.gamepad; st.isHand = !!e.data.hand;
     if (st.isHand && st.hand === 'left') { grip.add(menuBtn); menuBtn.position.set(0, .05, .02); menuBtn.rotation.set(-Math.PI / 2, 0, 0); } });
   c.addEventListener('disconnected', () => { st.gp = null; });
@@ -271,14 +276,16 @@ for (let i = 0; i < 2; i++) {
   c.addEventListener('selectstart', () => { aim(st);
     if (menuBtn.visible && menuBtn.parent && st.rc.intersectObject(menuBtn, false)[0]) { win.yaw = 0; winOpen(); return; }
     const onUi = panel.visible && (st.rc.intersectObject(bar, false)[0] || st.rc.intersectObject(panel, false)[0]);
+    if (!carrier && !onUi && st.isHand && handGrab(st)) return; // pellizco junto a una pieza: la agarras como si fuera física
     if (!carrier && !onUi) { const seat = taller.xrSeat(st.rc); if (seat) { sitAt(seat); buzz(st, .6, 40); return; } // apuntar a una silla y pellizcar o jalar el gatillo: te sientas
       if (st.isHand && st.tpTarget) { st.pendTp = st.tpTarget.clone(); return; } } // con manos: pellizco en el piso = te pasas ahí al soltar
     press(); });
-  c.addEventListener('selectend', () => { if (st.pendTp) { teleportTo(st.pendTp.x, st.pendTp.z, null, null); st.pendTp = null; buzz(st, .6, 40); taller.xrDown(st.rc); taller.xrUp(); return; } release(); });
+  c.addEventListener('selectend', () => { if (st.handGrab) { st.handGrab = false; taller.xrUp(); buzz(st, .4, 30); drawPanel(); return; } if (st.pendTp) { teleportTo(st.pendTp.x, st.pendTp.z, null, null); st.pendTp = null; buzz(st, .6, 40); taller.xrDown(st.rc); taller.xrUp(); return; } release(); });
   // grip en el vacío: agarras el salón y te jalas con la mano para avanzar (como trepar por el aire)
   c.addEventListener('squeezestart', () => { aim(st); const onUi = panel.visible && (st.rc.intersectObject(bar, false)[0] || st.rc.intersectObject(panel, false)[0]);
+    if (!carrier && !onUi && handGrab(st)) return; // grip junto a una pieza: la agarras con la mano
     if (!carrier && !onUi && !taller.xrHit?.(st.rc)) { st.wgrab = st.c.position.clone(); buzz(st, .3, 20); return; } press(); });
-  c.addEventListener('squeezeend', () => { if (st.wgrab) { st.wgrab = null; return; } release(); });
+  c.addEventListener('squeezeend', () => { if (st.handGrab) { st.handGrab = false; taller.xrUp(); buzz(st, .4, 30); drawPanel(); return; } if (st.wgrab) { st.wgrab = null; return; } release(); });
   ctrls.push(st);
 }
 function aim(st) { tmpM.identity().extractRotation(st.c.matrixWorld); st.rc.ray.origin.setFromMatrixPosition(st.c.matrixWorld); st.rc.ray.direction.set(0, 0, -1).applyMatrix4(tmpM); }
@@ -340,7 +347,7 @@ function size() { const w = V3.clientWidth, h = V3.clientHeight; R.setSize(w, h,
 addEventListener('resize', size); size();
 const clock = new THREE.Clock(); let acc = 0;
 R.setAnimationLoop(() => { const dt = Math.min(clock.getDelta(), .05);
-  if (R.xr.isPresenting) { locomotion(dt); handMove(); winFrame(dt); pointers(); ctrls.forEach(st => { if (st.dragging || st === carrier) { aim(st); taller.xrMove(st.rc); } });
+  if (R.xr.isPresenting) { locomotion(dt); handMove(); winFrame(dt); pointers(); ctrls.forEach(st => { if (st.handGrab) taller.xrHandMove(grabPoint(st, new THREE.Vector3())); else if (st.dragging || st === carrier) { aim(st); taller.xrMove(st.rc); } });
     acc += dt; if (acc > .5) { acc = 0; drawPanel(); } }
   else O.update();
   R.render(S, C); });
