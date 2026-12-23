@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
-import { createTaller } from './taller.js?v=1798068509';
+import { createTaller } from './taller.js?v=1798068676';
 
 const $ = id => document.getElementById(id);
 const V3 = $('v3'), canvas = $('c3');
@@ -33,8 +33,8 @@ document.fonts.ready.then(() => { view = taller.enter('publico'); C.position.set
 // ---------- panel de mano (Quest): traslúcido, con botón señalado iluminado y teclado para medidas ----------
 const PW = 1024, PH = 860; let multiZ = false, recent = [], BTN = [], hoverIdx = -1, mode = 'main', pad = null, msg = '', bk = 'img', lastLuz = '#7fd8ff'; const thumbs = new Map();
 // ventana flotante: te sigue a donde volteas, la mueves jalando la barra de arriba, la fijas en un lugar o la cierras (A o X la vuelve a abrir)
-let win = (() => { try { return JSON.parse(localStorage.getItem('mpp_taller_win')) || null; } catch { return null; } })() || { dist: .85, h: -.18, yaw: 0, k: 1, follow: true };
-const saveWin = () => localStorage.setItem('mpp_taller_win', JSON.stringify(win));
+let win = (() => { try { return JSON.parse(localStorage.getItem('mpp_taller_win2')) || null; } catch { return null; } })() || { dist: .55, h: -.2, yaw: 0, k: .8, follow: true };
+const saveWin = () => localStorage.setItem('mpp_taller_win2', JSON.stringify(win));
 const panel = label(() => {}, PW, PH, .6); panel.material.opacity = .95; panel.material.depthWrite = false; panel.renderOrder = 30; panel.material.depthTest = false; panel.visible = false; rig.add(panel);
 // barra de arriba: jalar para mover, botón de fijar o seguir, y cerrar
 const BW = 1024, BH = 96, bar = label(() => {}, BW, BH, .6); bar.position.set(0, .6 * PH / PW / 2 + .6 * BH / BW / 2 + .008, 0); bar.renderOrder = 31; bar.material.depthTest = false; panel.add(bar);
@@ -68,7 +68,7 @@ const openPad = (target, k) => { const it = taller.selected; if (target === 'pie
 function layout() { const r = taller.room, it = taller.selected, L = [];
   const row = (y, items, h = 84) => { const n = items.length, bw = (PW - 64 - (n - 1) * 10) / n; items.forEach(([txt, fn, on, sw], k) => L.push({ x: 32 + k * (bw + 10), y, w: bw, h, txt, fn, on, sw })); };
   if (mode === 'main') {
-    L.push({ head: 'Salón', y: 52 }, { head: 'v 6:55 pm', y: 52, small: true, x0: 170 }, { x: 330, y: 14, w: 190, h: 62, txt: 'Ventana ›', fn: () => { mode = 'menu'; }, on: false });
+    L.push({ head: 'Salón', y: 52 }, { head: 'v 7:00 pm', y: 52, small: true, x0: 170 }, { x: 330, y: 14, w: 190, h: 62, txt: 'Ventana ›', fn: () => { mode = 'menu'; }, on: false });
     L.push({ x: PW - 32 - 430, y: 14, w: 200, h: 62, txt: '↶ Deshacer', fn: () => { taller.undo(); carrier = null; }, on: false },
       { x: PW - 32 - 210, y: 14, w: 100, h: 62, txt: 'm', fn: () => taller.setUnit(1), on: taller.unit === 1 },
       { x: PW - 32 - 100, y: 14, w: 100, h: 62, txt: 'cm', fn: () => taller.setUnit(100), on: taller.unit === 100 });
@@ -175,7 +175,7 @@ function layout() { const r = taller.room, it = taller.selected, L = [];
     row(190, [['Más cerca', adjWin('dist', -.1)], [`${Math.round(win.dist * 100)} cm`, null], ['Más lejos', adjWin('dist', .1)]], 100);
     row(304, [['Más abajo', adjWin('h', -.06)], ['Más arriba', adjWin('h', .06)]], 100);
     row(418, [[win.follow ? 'Me sigue · fijarla aquí' : 'Fija · que me siga', () => { win.follow = !win.follow; saveWin(); if (win.follow) winOpen(); }, !win.follow], ['Traer al frente', () => { win.yaw = 0; saveWin(); winOpen(); }]], 100);
-    row(532, [['Restablecer', () => { win = { dist: .85, h: -.18, yaw: 0, k: 1, follow: true }; saveWin(); winOpen(); }]], 100);
+    row(532, [['Restablecer', () => { win = { dist: .55, h: -.2, yaw: 0, k: .8, follow: true }; saveWin(); winOpen(); }]], 100);
     L.push({ head: 'Jala la barra de arriba con el gatillo para moverla;', y: 650, small: true }, { head: 'mientras la jalas, la palanca derecha la acerca o aleja.', y: 690, small: true });
     L.push({ head: 'Se cierra con ✕ y se abre con A o X. Se guarda en este Quest.', y: 730, small: true });
     row(760, [['‹ Volver', () => { mode = 'main'; }]], 70);
