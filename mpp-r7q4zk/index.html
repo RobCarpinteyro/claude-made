@@ -2098,7 +2098,8 @@ function fire(st){
 function storeAll(){ floating.splice(0).forEach(o => { const hm = o.userData.home; hm.parent.attach(o); returning.push({ o, home:hm, p0:o.position.clone(), q0:o.quaternion.clone(), s0:o.scale.clone(), t:0 }); }); }
 let turnLock = false;
 function xrInput(dt){
-  if (menuFijo){ wristSala(); } else if (wristSt){ const cam = camera, cp = new THREE.Vector3(), ap = new THREE.Vector3(), fw = new THREE.Vector3(0,0,-1); cam.getWorldPosition(cp); fw.applyQuaternion(cam.getWorldQuaternion(new THREE.Quaternion()));
+  // con controles el menú ya no aparece solo al voltear la muñeca (parpadeaba): se abre y se cierra con A o X y se queda fijo frente a ti.
+  if (menuFijo){ wristSala(); } else if (wristSt && !wristSt.hand){ wrist.visible = false; } else if (wristSt){ const cam = camera, cp = new THREE.Vector3(), ap = new THREE.Vector3(), fw = new THREE.Vector3(0,0,-1); cam.getWorldPosition(cp); fw.applyQuaternion(cam.getWorldQuaternion(new THREE.Quaternion()));
     const i = ctls.indexOf(wristSt), wj = hands[i]?.joints?.['wrist'];
     if (wristSt.hand && wj && wj.visible !== false) wj.getWorldPosition(ap); else wristSt.grip.getWorldPosition(ap);
     const up = new THREE.Vector3(0, .28, 0), toCam = cp.clone().sub(ap); const d = toCam.length(); toCam.normalize();
