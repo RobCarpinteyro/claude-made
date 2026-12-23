@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
-import { createTaller } from './taller.js?v=1798068690';
+import { createTaller } from './taller.js?v=1798068745';
 
 const $ = id => document.getElementById(id);
 const V3 = $('v3'), canvas = $('c3');
@@ -68,7 +68,7 @@ const openPad = (target, k) => { const it = taller.selected; if (target === 'pie
 function layout() { const r = taller.room, it = taller.selected, L = [];
   const row = (y, items, h = 84) => { const n = items.length, bw = (PW - 64 - (n - 1) * 10) / n; items.forEach(([txt, fn, on, sw], k) => L.push({ x: 32 + k * (bw + 10), y, w: bw, h, txt, fn, on, sw })); };
   if (mode === 'main') {
-    L.push({ head: 'Salón', y: 52 }, { head: 'v 7:05 pm', y: 52, small: true, x0: 170 }, { x: 330, y: 14, w: 190, h: 62, txt: 'Ventana ›', fn: () => { mode = 'menu'; }, on: false });
+    L.push({ head: 'Salón', y: 52 }, { head: 'v 7:10 pm', y: 52, small: true, x0: 170 }, { x: 330, y: 14, w: 190, h: 62, txt: 'Ventana ›', fn: () => { mode = 'menu'; }, on: false });
     L.push({ x: PW - 32 - 430, y: 14, w: 200, h: 62, txt: '↶ Deshacer', fn: () => { taller.undo(); carrier = null; }, on: false },
       { x: PW - 32 - 210, y: 14, w: 100, h: 62, txt: 'm', fn: () => taller.setUnit(1), on: taller.unit === 1 },
       { x: PW - 32 - 100, y: 14, w: 100, h: 62, txt: 'cm', fn: () => taller.setUnit(100), on: taller.unit === 100 });
@@ -255,7 +255,10 @@ for (let i = 0; i < 2; i++) {
     if (taller.xrDown(st.rc)) { st.dragging = true; buzz(st, .5, 30); drawPanel(); } };
   const release = () => { if (grab && grab.st === st) { grab = null; winDrop(); drawPanel(); return; } if (st.dragging) { st.dragging = false; taller.xrUp(); drawPanel(); } };
   c.addEventListener('selectstart', press); c.addEventListener('selectend', release);
-  c.addEventListener('squeezestart', press); c.addEventListener('squeezeend', release);
+  // grip en el vacío: agarras el salón y te jalas con la mano para avanzar (como trepar por el aire)
+  c.addEventListener('squeezestart', () => { aim(st); const onUi = panel.visible && (st.rc.intersectObject(bar, false)[0] || st.rc.intersectObject(panel, false)[0]);
+    if (!carrier && !onUi && !taller.xrHit?.(st.rc)) { st.wgrab = st.c.position.clone(); buzz(st, .3, 20); return; } press(); });
+  c.addEventListener('squeezeend', () => { if (st.wgrab) { st.wgrab = null; return; } release(); });
   ctrls.push(st);
 }
 function aim(st) { tmpM.identity().extractRotation(st.c.matrixWorld); st.rc.ray.origin.setFromMatrixPosition(st.c.matrixWorld); st.rc.ray.direction.set(0, 0, -1).applyMatrix4(tmpM); }
@@ -273,7 +276,15 @@ function pointers() { let hov = -1;
   if (hov !== hoverIdx) { hoverIdx = hov; drawPanel(); } }
 
 // caminar con la palanca izquierda, girar de a 30° con la derecha
-let barHov = null, turnReady = true; const fwd = new THREE.Vector3(), side = new THREE.Vector3();
+let barHov = null, turnReady = true;
+// teletransporte: empuja la palanca derecha hacia adelante, apunta al piso y suelta la palanca
+const tpRing = new THREE.Mesh(new THREE.RingGeometry(.22, .3, 40), new THREE.MeshBasicMaterial({ color: 0x5ee7ff, transparent: true, opacity: .85, depthTest: false })); tpRing.rotation.x = -Math.PI / 2; tpRing.renderOrder = 25; tpRing.visible = false; S.add(tpRing);
+const floorPl = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), tpHit = new THREE.Vector3(), pullD = new THREE.Vector3();
+function handMove() { ctrls.forEach(st => { if (!st.wgrab) return; pullD.copy(st.c.position).sub(st.wgrab); pullD.y = 0; pullD.applyAxisAngle(THREE.Object3D.DEFAULT_UP, rig.rotation.y).multiplyScalar(1.6); rig.position.sub(pullD); rig.updateMatrixWorld(); st.wgrab.copy(st.c.position); });
+  const st = ctrls.find(c => c.hand === 'right'); const gp = st?.gp; if (!gp || gp.axes.length < 4) return; const ay = gp.axes[3];
+  const busy = carrier || grab || ctrls.some(c => c.dragging);
+  if (!busy && ay < -.6) { aim(st); if (st.rc.ray.intersectPlane(floorPl, tpHit) && tpHit.distanceTo(st.rc.ray.origin) < 25) { const r = taller.room; tpHit.x = Math.max(-r.w / 2 + .3, Math.min(r.w / 2 - .3, tpHit.x)); tpHit.z = Math.max(-r.d / 2 + .3, Math.min(r.d / 2 - .3, tpHit.z)); tpRing.position.set(tpHit.x, .02, tpHit.z); tpRing.visible = true; } else tpRing.visible = false; st.tp = true; }
+  else if (st.tp && ay > -.3) { st.tp = false; if (tpRing.visible) { const cam = R.xr.getCamera(), hw = new THREE.Vector3(); cam.getWorldPosition(hw); rig.position.x += tpRing.position.x - hw.x; rig.position.z += tpRing.position.z - hw.z; buzz(st, .6, 40); } tpRing.visible = false; } } const fwd = new THREE.Vector3(), side = new THREE.Vector3();
 function locomotion(dt) {
   ctrls.forEach(st => { const gp = st.gp; if (!gp || gp.axes.length < 4) return; const ax = gp.axes[2], ay = gp.axes[3];
     if (st.hand === 'left' && Math.hypot(ax, ay) > .15) { R.xr.getCamera().getWorldDirection(fwd); fwd.y = 0; fwd.normalize(); side.crossVectors(fwd, THREE.Object3D.DEFAULT_UP);
@@ -296,7 +307,7 @@ function size() { const w = V3.clientWidth, h = V3.clientHeight; R.setSize(w, h,
 addEventListener('resize', size); size();
 const clock = new THREE.Clock(); let acc = 0;
 R.setAnimationLoop(() => { const dt = Math.min(clock.getDelta(), .05);
-  if (R.xr.isPresenting) { locomotion(dt); winFrame(dt); pointers(); ctrls.forEach(st => { if (st.dragging || st === carrier) { aim(st); taller.xrMove(st.rc); } });
+  if (R.xr.isPresenting) { locomotion(dt); handMove(); winFrame(dt); pointers(); ctrls.forEach(st => { if (st.dragging || st === carrier) { aim(st); taller.xrMove(st.rc); } });
     acc += dt; if (acc > .5) { acc = 0; drawPanel(); } }
   else O.update();
   R.render(S, C); });
