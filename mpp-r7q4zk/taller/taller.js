@@ -17,11 +17,11 @@ const CATALOG = {
   led: { n: 'Pantalla LED', w: 3, h: 2, d: .1, mod: .5 },
   modulo: { n: 'Módulo de tela', w: 2.4, h: 3, d: .5 },
   vacio: { n: 'Espacio vacío', w: 2, h: 2.4, d: 2 },
-  luz: { n: 'Wash cenital', w: .4, h: .4, d: .4, ceiling: true, luzK: 1 },
+  luz: { n: 'Wash', w: .4, h: .4, d: .4, luzK: 1 },
   barra: { n: 'Barra LED (baña pared)', w: 1, h: .08, d: .1, luzK: 1 },
-  direccional: { n: 'Luz direccional', w: .3, h: .45, d: .3, ceiling: true, luzK: 1 },
-  seguidor: { n: 'Seguidor', w: .35, h: .6, d: .35, ceiling: true, luzK: 1 },
-  cabeza: { n: 'Cabeza móvil', w: .4, h: .5, d: .4, ceiling: true, luzK: 1 },
+  direccional: { n: 'Luz direccional', w: .3, h: .45, d: .3, luzK: 1 },
+  seguidor: { n: 'Seguidor', w: .35, h: .6, d: .35, luzK: 1 },
+  cabeza: { n: 'Cabeza móvil', w: .4, h: .5, d: .4, luzK: 1 },
 };
 // módulo LED apagado: oscuro y translúcido, con los pixeles y la junta del gabinete
 const ledTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
@@ -387,7 +387,7 @@ export function createTaller(ctx) {
     if (k === 'vinil') { const im = it.art ? getArt(it) : null; if (im) { const t = new THREE.Texture(im); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return new THREE.MeshStandardMaterial({ map: t, roughness: .6 }); } return new THREE.MeshStandardMaterial({ color: FALDAS.vinil[1], roughness: .6 }); }
     const t = procTex('tela', FALDAS[k][1]).clone(); t.needsUpdate = true; t.repeat.set(w / .8, 1); return new THREE.MeshStandardMaterial({ map: t, roughness: 1 }); }
   // ---------- luces: wash, barras LED que bañan la pared, direccionales, seguidor y cabezas móviles; color fijo o que cambia ----------
-  const LDEF = { luz: { ang: 40, tilt: 0, col: '#fff2c8' }, barra: { ang: 0, tilt: 0, col: '#4f7bff' }, direccional: { ang: 22, tilt: 35, col: '#ffffff' }, seguidor: { ang: 9, tilt: 45, col: '#ffffff' }, cabeza: { ang: 6, tilt: 30, col: '#5ee7ff' } };
+  const LDEF = { luz: { ang: 30, tilt: 0, col: '#fff2c8' }, barra: { ang: 0, tilt: 0, col: '#4f7bff' }, direccional: { ang: 22, tilt: 20, col: '#ffffff' }, seguidor: { ang: 9, tilt: 30, col: '#ffffff' }, cabeza: { ang: 6, tilt: 15, col: '#5ee7ff' } };
   const LPAL = ['#ffffff', '#fff2c8', '#ffb347', '#ff3b3b', '#ff4fd8', '#9b5cff', '#4f7bff', '#2bd4ff', '#2bff88', '#ffe14f'];
   const lv = (it, k) => it[k] ?? LDEF[it.type][k];
   const vivas = new Set(); let lucesReales = 0;
@@ -400,17 +400,17 @@ export function createTaller(ctx) {
       const wash = new THREE.Mesh(new THREE.PlaneGeometry(w * 1.8, H), wm); wash.position.set(0, H / 2, -d / 2 - .03); wash.raycast = () => {}; g.add(wash);
       if (lucesReales < 8) { lucesReales++; const sp = new THREE.SpotLight(col, 30 * k, H * 2.2, 1.05, .6, 1.3); sp.position.set(0, h + .02, .05); const tg = new THREE.Object3D(); tg.position.set(0, H * .75, -1.1); g.add(sp, tg); sp.target = tg; mats.push(sp); } }
     else { const body = it.type === 'cabeza' ? 0x111318 : 0x1d1f24, tilt = THREE.MathUtils.degToRad(lv(it, 'tilt')), ang = THREE.MathUtils.degToRad(lv(it, 'ang'));
-      if (it.type === 'cabeza') { add(new THREE.BoxGeometry(w, h * .3, d), mat(body), 0, h * .85, 0); add(new THREE.BoxGeometry(w * .15, h * .5, d * .2), mat(body), -w * .4, h * .45, 0); add(new THREE.BoxGeometry(w * .15, h * .5, d * .2), mat(body), w * .4, h * .45, 0); }
-      else add(new THREE.BoxGeometry(w * .3, .06, w * .3), mat(body), 0, h - .03, 0);
-      const head = new THREE.Group(); head.position.set(0, h * .45, 0); head.rotation.x = tilt; g.add(head);
+      if (it.type === 'cabeza') { add(new THREE.BoxGeometry(w, h * .3, d), mat(body), 0, h * .15, 0); add(new THREE.BoxGeometry(w * .15, h * .5, d * .2), mat(body), -w * .4, h * .45, 0); add(new THREE.BoxGeometry(w * .15, h * .5, d * .2), mat(body), w * .4, h * .45, 0); }
+      else { add(new THREE.BoxGeometry(w * .8, .04, w * .8), mat(body), 0, .02, 0); add(new THREE.BoxGeometry(w * .08, h * .45, w * .08), mat(body), -w * .46, h * .25, 0); add(new THREE.BoxGeometry(w * .08, h * .45, w * .08), mat(body), w * .46, h * .25, 0); } // de piso: base y horquilla
+      const head = new THREE.Group(); head.position.set(0, h * .5, 0); head.rotation.x = Math.PI + tilt; g.add(head); // de piso hacia arriba; la inclinación lo ladea
       const can = new THREE.Mesh(new THREE.CylinderGeometry(w * .42, w * .5, h * .7, 18), mat(body)); can.userData.piece = it.id; head.add(can);
       const lensM = new THREE.MeshBasicMaterial({ color: col }); mats.push(lensM); const lens = new THREE.Mesh(new THREE.CircleGeometry(w * .4, 18), lensM); lens.rotation.x = Math.PI / 2; lens.position.y = -h * .351; head.add(lens);
-      const L = Math.max(1, (it.y + h * .45) / Math.max(.2, Math.cos(tilt))) * 1.05, R = Math.tan(ang) * L;
+      const L = Math.min(14, Math.max(1, (room.h - it.y - h * .5) / Math.max(.2, Math.cos(tilt))) * 1.02), R = Math.tan(ang) * L;
       const cm = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: (it.type === 'cabeza' ? .2 : it.type === 'seguidor' ? .12 : .07) * Math.min(1.5, k), blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }); mats.push(cm);
       const cone = new THREE.Mesh(new THREE.ConeGeometry(Math.max(.05, R), L, 28, 1, true), cm); cone.position.y = -L / 2 - h * .35; cone.raycast = () => {}; head.add(cone);
       if (lucesReales < 8) { lucesReales++; const sp = new THREE.SpotLight(col, 40 * k, L * 1.6, Math.min(1.2, ang * 1.15), .45, 1.2); sp.position.set(0, -h * .35, 0); const tg = new THREE.Object3D(); tg.position.set(0, -L, 0); head.add(sp, tg); sp.target = tg; mats.push(sp); }
       const pool = new THREE.Mesh(new THREE.CircleGeometry(Math.max(.15, R), 28), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .16 * Math.min(1.5, k), blending: THREE.AdditiveBlending, depthWrite: false })); mats.push(pool.material);
-      pool.raycast = () => {}; pool.rotation.x = -Math.PI / 2; const pp = new THREE.Vector3(0, -L, 0); head.updateMatrix(); pp.applyMatrix4(head.matrix); pool.position.set(pp.x, -it.y + .012, pp.z); g.add(pool); }
+      pool.raycast = () => {}; pool.rotation.x = Math.PI / 2; const pp = new THREE.Vector3(0, -L, 0); head.updateMatrix(); pp.applyMatrix4(head.matrix); pool.position.set(pp.x, Math.min(room.h - it.y - .012, pp.y), pp.z); g.add(pool); }
     g.userData.luz = { mats, it }; if (lv(it, 'modo') === 'cambio' || it.modo === 'cambio') vivas.add(g); }
   setInterval(() => { if (!active) return; const t = performance.now() / 1000; vivas.forEach(g => { if (!g.parent) { vivas.delete(g); return; } const { mats, it } = g.userData.luz, c = new THREE.Color().setHSL((t * .08 + (it.x + it.z) * .05) % 1, 1, .6);
     mats.forEach(m => m.color.copy(c)); if (it.type === 'cabeza') { const hd = g.children.find(o => o.isGroup); if (hd) hd.rotation.z = Math.sin(t * .9 + it.x) * .5; } }); }, 50);
@@ -459,7 +459,7 @@ export function createTaller(ctx) {
   function setLuz(patch) { const list = members().filter(o => CATALOG[o.type].luzK); if (!list.length) return; list.forEach(o => { Object.assign(o, patch); place(o); }); luzInfo(cur()); save(); }
   P.addEventListener('click', e => { const a = e.target.closest('[data-lm]'), c = e.target.closest('[data-lc]'); if (a) setLuz({ modo: a.dataset.lm }); if (c) setLuz({ col: c.dataset.lc, modo: 'fijo' }); });
   $('lCol').addEventListener('input', () => setLuz({ col: $('lCol').value, modo: 'fijo' }));
-  [['lTilt', 'tilt', 0, 80], ['lAng', 'ang', 3, 70], ['lInt', 'lint', 10, 200]].forEach(([i, k, a, b]) => $(i).addEventListener('change', () => { const v = parseFloat($(i).value); if (isFinite(v)) setLuz({ [k]: Math.max(a, Math.min(b, v)) }); }));
+  [['lTilt', 'tilt', -80, 80], ['lAng', 'ang', 3, 70], ['lInt', 'lint', 10, 200]].forEach(([i, k, a, b]) => $(i).addEventListener('change', () => { const v = parseFloat($(i).value); if (isFinite(v)) setLuz({ [k]: Math.max(a, Math.min(b, v)) }); }));
   // Escaleras del templete a escala real: peralte máx. 17 cm, huella 30 cm (2P + H ≈ 63 cm), narices marcadas para salones con poca luz (sin pasamanos, decisión de Roberto)
   function escalera(it) { if (it.type !== 'tarima' || it.esc === 'no' || it.h < .18) return null; const n = Math.ceil(it.h / .17 - 1e-6), r = it.h / n, t = Math.max(.30, Math.min(.34, .63 - 2 * r)), ancho = Math.min(1.2, Math.max(.9, it.d * .35));
     const pos = it.escPos || 'atras', z = pos === 'centro' ? 0 : pos === 'frente' ? it.d / 2 - ancho / 2 - .15 : -it.d / 2 + ancho / 2 + .15;
@@ -660,13 +660,19 @@ export function createTaller(ctx) {
       const grab = mk(new THREE.SphereGeometry(.22, 12, 8), col, .12); grab.position.y = L + .1; // zona amplia para atinarle con el láser
       [sh, shHit, tip, grab].forEach(o => { o.userData.gz = k; gHandles.push(o); arm.add(o); }); g.add(arm); }));
     const ring = mk(new THREE.TorusGeometry(Math.max(sz.x, sz.z) / 2 + .45, .022, 8, 72), 0xffd36b), ringHit = mk(new THREE.TorusGeometry(Math.max(sz.x, sz.z) / 2 + .45, .09, 6, 48), 0xffd36b, 0);
-    [ring, ringHit].forEach(o => { o.rotation.x = Math.PI / 2; o.position.y = b.min.y - g.position.y + .04; o.userData.gz = 'r'; gHandles.push(o); g.add(o); }); world.add(g); }
+    [ring, ringHit].forEach(o => { o.rotation.x = Math.PI / 2; o.position.y = b.min.y - g.position.y + .04; o.userData.gz = 'r'; gHandles.push(o); g.add(o); });
+    // luces: aro morado para inclinar (sube o baja hacia dónde apunta)
+    if (list.length === 1 && CATALOG[list[0].type].luzK && list[0].type !== 'barra') { const it0 = list[0], yaw = it0.ang ?? it0.rot * Math.PI / 2, rr = Math.max(.45, it0.h * .9);
+      const tr = mk(new THREE.TorusGeometry(rr, .018, 8, 64), 0xc07bff), trHit = mk(new THREE.TorusGeometry(rr, .08, 6, 40), 0xc07bff, 0);
+      [tr, trHit].forEach(o => { o.rotation.y = yaw + Math.PI / 2; o.position.y = (b.min.y + b.max.y) / 2 - g.position.y; o.userData.gz = 't'; gHandles.push(o); g.add(o); }); } world.add(g); }
   function gzStart(gh) { const k = gh.object.userData.gz, list = members(), c = boxOf(list).getCenter(new THREE.Vector3());
     const d = { gz: k, c, start: list.map(o => ({ o, x: o.x, z: o.z, y: o.y, a: o.ang ?? o.rot * Math.PI / 2 })) };
     if (k === 'r') { d.plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -gh.point.y); d.a0 = Math.atan2(gh.point.z - c.z, gh.point.x - c.x); return d; }
+    if (k === 't') { const o = list[0], yaw = o.ang ?? o.rot * Math.PI / 2; d.tax = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)); d.tf = new THREE.Vector3(0, 1, 0).cross(d.tax); d.plane = new THREE.Plane().setFromNormalAndCoplanarPoint(d.tax, c); d.tc = c.clone(); d.t0 = lv(o, 'tilt'); const v = gh.point.clone().sub(c); d.a0 = Math.atan2(v.dot(d.tf), v.y); d.sg = -1; return d; }
     d.axis = new THREE.Vector3(...{ x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] }[k]); const n = d.axis.clone().cross(ray.ray.direction).cross(d.axis);
     if (n.lengthSq() < 1e-6) return null; d.plane = new THREE.Plane().setFromNormalAndCoplanarPoint(n.normalize(), gh.point); d.p0 = gh.point.clone(); return d; }
   function gzMove() { if (!ray.ray.intersectPlane(drag.plane, hit)) return;
+    if (drag.gz === 't') { const v = hit.clone().sub(drag.tc), a = Math.atan2(v.dot(drag.tf), v.y); let t = drag.t0 + Math.round((a - drag.a0) * 180 / Math.PI / 5) * 5 * drag.sg; t = Math.max(-80, Math.min(80, t)); if (t !== drag.last) { drag.last = t; const o = drag.start[0].o; o.tilt = t; place(o); drag.txt = `Inclinación ${t}°`; } outline(); return; }
     if (drag.gz === 'r') { let da = Math.atan2(hit.z - drag.c.z, hit.x - drag.c.x) - drag.a0; da = Math.round(da / (Math.PI / 12)) * (Math.PI / 12); if (da === drag.last) return; drag.last = da; turn(drag.start, drag.c, da); drag.txt = `Giro ${da > 0 ? '−' : '+'}${Math.abs(Math.round(da * 180 / Math.PI))}°`; }
     else { const t = Math.round(hit.clone().sub(drag.p0).dot(drag.axis) * 100) / 100; if (t === drag.last) return; drag.last = t;
       drag.start.forEach(s => { const o = s.o; delete o.top; if (drag.gz === 'y') o.el = Math.max(0, s.y + t); else { o[drag.gz] = s[drag.gz] + t; o.free = true; } clampIn(o); place(o); followLeds(o); });

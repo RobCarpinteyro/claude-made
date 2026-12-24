@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
 import { XRHandModelFactory } from 'three/addons/webxr/XRHandModelFactory.js';
-import { createTaller } from './taller.js?v=1798071952';
+import { createTaller } from './taller.js?v=1798072204';
 
 const $ = id => document.getElementById(id);
 const V3 = $('v3'), canvas = $('c3');
@@ -92,7 +92,7 @@ function layout() { const r = taller.room, it = taller.selected, L = [];
         ...(n > 1 ? [['Agrupar', () => { taller.group(); taller.multiMode = false; }]] : taller.grouped ? [['Desagrupar', () => taller.ungroup()]] : [])]);
       const lc = taller.lockedCount; row(668, [[n > 1 ? `🔒 Bloquear las ${n}` : '🔒 Bloquear (ya no se elige)', () => { const k = taller.lockSel(); msg = k ? `Bloqueé ${k} ${k === 1 ? 'pieza' : 'piezas'}` : ''; }], ...(lc ? [[`🔓 Desbloquear todo (${lc})`, () => { taller.unlockAll(); msg = ''; }]] : [])], 54); }
     else { const lc = taller.lockedCount; row(394, [['Elegir varias', () => { taller.multiMode = !taller.multiMode; }, taller.multiMode], ...(lc ? [[`🔓 Desbloquear todo (${lc})`, () => { taller.unlockAll(); msg = ''; }]] : [])]); }
-    L.push({ head: carrier ? 'Apunta al piso o a una mampara y jala el gatillo para soltarla' : 'Salón: toca sus medidas arriba para cambiarlas · X oculta el menú · v 8:35 pm', y: it ? 846 - 94 + 60 : 830 - 94 + 60, small: true });
+    L.push({ head: carrier ? 'Apunta al piso o a una mampara y jala el gatillo para soltarla' : 'Salón: toca sus medidas arriba para cambiarlas · X oculta el menú · v 8:45 pm', y: it ? 846 - 94 + 60 : 830 - 94 + 60, small: true });
   } else if (mode === 'biblio') { const vid = it && (it.type === 'led' || it.type === 'pantalla' || (it.type === 'modulo' && bk === 'vid')), items = taller.biblio.filter(b => b.kind === (vid ? 'vid' : 'img')).slice(0, 8);
     L.push({ head: vid ? (it.type === 'modulo' ? 'Video para las zonas de proyección' : 'Videos para la pantalla') : (it && it.type === 'modulo' ? 'Impresión de la tela' : 'Impresiones para la mampara'), y: 52 });
     if (!items.length) L.push({ head: 'Aún no hay archivos. Usa «Subir archivo» o la Biblioteca de la página.', y: 130, small: true });
@@ -130,15 +130,15 @@ function layout() { const r = taller.room, it = taller.selected, L = [];
     row(520, [['Alta: brillo y sombras', () => taller.setCalidad('alta'), q !== 'ligera'], ['Ligera (más fluida)', () => taller.setCalidad('ligera'), q === 'ligera']], 90);
     L.push({ head: 'La barra LED va en el piso junto a la pared; gírala para que bañe la pared.', y: 650, small: true });
     row(716, [['‹ Volver', () => { mode = 'main'; }], ['↶ Deshacer', () => taller.undo()]]);
-  } else if (mode === 'luzp') { if (!it) { mode = 'main'; return layout(); } const P2 = taller.LPAL, col = it.col, cam = it.modo === 'cambio', S2 = p => () => taller.setLuz(p), D = { luz: [40, 0], barra: [0, 0], direccional: [22, 35], seguidor: [9, 45], cabeza: [6, 30] }[it.type] || [20, 0];
+  } else if (mode === 'luzp') { if (!it) { mode = 'main'; return layout(); } const P2 = taller.LPAL, col = it.col, cam = it.modo === 'cambio', S2 = p => () => taller.setLuz(p), D = { luz: [30, 0], barra: [0, 0], direccional: [22, 20], seguidor: [9, 30], cabeza: [6, 15] }[it.type] || [20, 0];
     const ang = it.ang ?? D[0], tilt = it.tilt ?? D[1], li = it.lint ?? 100;
     L.push({ head: 'Luz · color', y: 52 });
     row(70, P2.map(c => ['', S2({ col: c, modo: 'fijo' }), !cam && col === c, c]), 76);
     row(160, [['Color fijo', S2({ modo: 'fijo' }), !cam], ['Cambia de color', S2({ modo: 'cambio' }), cam]]);
-    if (it.type !== 'barra') { row(268, [['− inclinar', S2({ tilt: Math.max(0, tilt - 10) })], [`Inclinación ${tilt}°`, null], ['+ inclinar', S2({ tilt: Math.min(80, tilt + 10) })]]);
+    if (it.type !== 'barra') { row(268, [['− inclinar', S2({ tilt: Math.max(-80, tilt - 10) })], [`Inclinación ${tilt}°`, null], ['+ inclinar', S2({ tilt: Math.min(80, tilt + 10) })]]);
       row(362, [['− abrir', S2({ ang: Math.max(3, ang - 4) })], [`Apertura ${ang}°`, null], ['+ abrir', S2({ ang: Math.min(70, ang + 4) })]]); }
     row(456, [['− intensidad', S2({ lint: Math.max(10, li - 20) })], [`Intensidad ${li}%`, null], ['+ intensidad', S2({ lint: Math.min(200, li + 20) })]]);
-    L.push({ head: 'Apunta la luz girándola con el aro amarillo.', y: 590, small: true });
+    L.push({ head: 'Aro amarillo: la gira de lado. Aro morado: la inclina.', y: 590, small: true });
     row(716, [['‹ Volver', () => { mode = 'main'; }], ['↶ Deshacer', () => taller.undo()]]);
   } else if (mode === 'forro') { if (!it) { mode = 'main'; return layout(); } const cub = it.cubierta || 'alfombra', fal = it.falda || 'telaN', F = taller.forros, S3 = (k, v) => () => taller.setEsc(k, v);
     const ALF = ['#1d2a44', '#141518', '#5a5e66', '#7a1520', '#2f6fd6', '#6a3fd0', '#2e8b57', '#c9a14a', '#b3262e', '#e9e9ec'];
