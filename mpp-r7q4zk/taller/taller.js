@@ -74,6 +74,7 @@ export function createTaller(ctx) {
     <label class="file">Cargar impresiones y videos<input id="bF" type="file" accept="image/jpeg,image/png,image/webp,video/*" multiple></label>
     <p class="tip">Lo que cargues aquí lo puedes poner en mamparas y pantallas LED desde dentro del Quest.</p><div class="cat" id="bList"></div>
     <h5>Agregar</h5><div class="cat">${Object.entries(CATALOG).filter(([k, c]) => k !== 'mesa' && !c.luzK).map(([k, c]) => `<button data-add="${k}">${c.n.replace(' retroproyección', '')}</button>`).join('')}</div>
+    <div class="cat"><span class="tip" style="margin:0 6px 0 0">Escenografía lista</span><button id="escAg">Agentes secretos</button></div><p class="tip" id="escMsg"></p>
     <h5>Luces</h5><div class="cat">${Object.entries(CATALOG).filter(([, c]) => c.luzK).map(([k, c]) => `<button data-add="${k}">${c.n}</button>`).join('')}</div>
     <div class="cat"><span class="tip" style="margin:0 6px 0 0">Ambiente</span><button data-amb="trabajo">Trabajo</button><button data-amb="evento">Evento</button><button data-amb="show">Show</button></div>
     <label class="tip" style="margin:6px 0 2px">Luz de sala por zonas · el frente es el lado del escenario (Shift para elegir varias)</label>
@@ -281,7 +282,34 @@ export function createTaller(ctx) {
     const frame = () => { const now = performance.now(), dt = Math.min(.1, (now - last) / 1000); last = now; if (video.paused) return; t = (t + dt) % 12;
       if (t < 2.5) bars(); else if (t < 7.5) leader(t - 2.5); else if (t < 7.75) { g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); } else intro(t - 7.75); tex.needsUpdate = true; clones.forEach(k => { k.needsUpdate = true; }); };
     frame(); setInterval(frame, 33); return { video, tex }; }
-  function vidFor(it) { if (it.vid === DEMO) { if (!vids.has(DEMO)) vids.set(DEMO, demoVideo()); return vids.get(DEMO); }
+  const DEMO2 = 'demo:mando', DEMO2_ITEM = { k: DEMO2, name: 'Centro de mando (animación)', kind: 'vid', thumb: '' };
+  // animación genérica de «centro de mando»: radar, mapa de puntos, huella y datos que corren (sin marcas)
+  function mandoVideo() { const W = 960, H = 540, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    const clones = new Set(); tex.clone = function () { const k = THREE.CanvasTexture.prototype.clone.call(this); clones.add(k); k.addEventListener('dispose', () => clones.delete(k)); return k; };
+    const video = { videoWidth: W, videoHeight: H, duration: 20, paused: false, muted: true, play() { this.paused = false; return Promise.resolve(); }, pause() { this.paused = true; } };
+    let sd = 7; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647, blobs = Array.from({ length: 9 }, () => [rnd() * .8 + .1, rnd() * .6 + .2, rnd() * .12 + .05]);
+    const dots = []; for (let y = 0; y < 30; y++) for (let x = 0; x < 64; x++) { const u = x / 64, v = y / 30; if (blobs.some(([bx, by, r]) => (u - bx) ** 2 / 1.6 + (v - by) ** 2 < r * r)) dots.push([u, v]); }
+    const pins = [3, 41, 77, 120, 160, 199].map(i => dots[i % dots.length]), hex = Array.from({ length: 40 }, () => Array.from({ length: 6 }, () => Math.floor(rnd() * 65536).toString(16).padStart(4, '0').toUpperCase()).join(' '));
+    let t = 0, last = performance.now();
+    const frame = () => { const now = performance.now(), dt = Math.min(.1, (now - last) / 1000); last = now; if (video.paused) return; t += dt;
+      g.fillStyle = '#03070d'; g.fillRect(0, 0, W, H); g.strokeStyle = 'rgba(94,231,255,.07)'; g.lineWidth = 1; for (let x = 0; x < W; x += 40) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); } for (let y = 0; y < H; y += 40) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+      const mx = 250, my = 70, mw = 460, mh = 300; g.fillStyle = 'rgba(94,231,255,.55)'; dots.forEach(([u, v]) => g.fillRect(mx + u * mw, my + v * mh, 3, 3));
+      pins.forEach(([u, v], i) => { const k = (t * .8 + i * .37) % 1, px = mx + u * mw, py = my + v * mh; g.strokeStyle = `rgba(255,60,70,${1 - k})`; g.lineWidth = 2; g.beginPath(); g.arc(px, py, 4 + k * 22, 0, 7); g.stroke(); g.fillStyle = '#ff3c46'; g.fillRect(px - 2, py - 2, 5, 5); });
+      const [tu, tv] = pins[Math.floor(t / 2.5) % pins.length], tx = mx + tu * mw, ty = my + tv * mh; g.strokeStyle = '#ffd36b'; g.lineWidth = 2; g.strokeRect(tx - 18, ty - 18, 36, 36); g.beginPath(); g.moveTo(mx, ty); g.lineTo(mx + mw, ty); g.moveTo(tx, my); g.lineTo(tx, my + mh); g.globalAlpha = .35; g.stroke(); g.globalAlpha = 1;
+      const rx = 125, ry = 200, rr = 95; g.strokeStyle = 'rgba(125,255,154,.5)'; [1, .66, .33].forEach(f => { g.beginPath(); g.arc(rx, ry, rr * f, 0, 7); g.stroke(); }); g.beginPath(); g.moveTo(rx - rr, ry); g.lineTo(rx + rr, ry); g.moveTo(rx, ry - rr); g.lineTo(rx, ry + rr); g.stroke();
+      const a = t * 1.6; g.save(); g.beginPath(); g.moveTo(rx, ry); g.arc(rx, ry, rr, a - .6, a); g.closePath(); g.fillStyle = 'rgba(125,255,154,.25)'; g.fill(); g.restore(); g.strokeStyle = '#7dff9a'; g.beginPath(); g.moveTo(rx, ry); g.lineTo(rx + Math.cos(a) * rr, ry + Math.sin(a) * rr); g.stroke();
+      [[.4, 1.1], [.7, 3.6], [.55, 5.2]].forEach(([d, b]) => { const f = ((a - b) % 6.283 + 6.283) % 6.283; if (f < 2.5) { g.fillStyle = `rgba(125,255,154,${1 - f / 2.5})`; g.beginPath(); g.arc(rx + Math.cos(b) * rr * d, ry + Math.sin(b) * rr * d, 4, 0, 7); g.fill(); } });
+      const fx = 835, fy = 200; g.lineWidth = 2; for (let i = 0; i < 9; i++) { const sc = (Math.sin(t * 2 - i * .5) + 1) / 2; g.strokeStyle = `rgba(94,231,255,${.25 + .6 * sc})`; g.beginPath(); g.ellipse(fx, fy + i * 3, 12 + i * 8, 18 + i * 9, 0, Math.PI * (1.05 + i * .02), Math.PI * (1.95 - i * .02)); g.stroke(); }
+      const scan = fy - 90 + ((t * 60) % 180); g.fillStyle = 'rgba(94,231,255,.35)'; g.fillRect(fx - 85, scan, 170, 3);
+      g.font = '600 13px ui-monospace, monospace'; g.fillStyle = 'rgba(94,231,255,.7)'; g.textAlign = 'left'; const off = Math.floor(t * 4); for (let i = 0; i < 9; i++) g.fillText(hex[(i + off) % hex.length], 30, 420 + i * 13);
+      g.textAlign = 'right'; for (let i = 0; i < 9; i++) g.fillText(hex[(i * 3 + off) % hex.length], W - 30, 420 + i * 13);
+      g.textAlign = 'center'; g.font = '800 30px Archivo, sans-serif'; g.fillStyle = Math.floor(t * 1.5) % 2 ? '#ff3c46' : 'rgba(255,60,70,.55)'; g.fillText('ACCESO CLASIFICADO', W / 2, 44);
+      g.font = '700 16px Archivo, sans-serif'; g.fillStyle = '#b9d6ea'; g.fillText(`MISIÓN EN CURSO · ${String(Math.floor(t / 60)).padStart(2, '0')}:${String(Math.floor(t) % 60).padStart(2, '0')}`, W / 2, 400); g.fillText('ANÁLISIS DE HUELLA', fx, 330); g.fillText('RADAR', rx, 330);
+      g.fillStyle = 'rgba(0,0,0,.18)'; for (let y = (t * 30) % 4; y < H; y += 4) g.fillRect(0, y, W, 1);
+      tex.needsUpdate = true; clones.forEach(k => { k.needsUpdate = true; }); };
+    frame(); setInterval(frame, 40); return { video, tex }; }
+  function vidFor(it) { if (it.vid === DEMO2) { if (!vids.has(DEMO2)) vids.set(DEMO2, mandoVideo()); return vids.get(DEMO2); }
+    if (it.vid === DEMO) { if (!vids.has(DEMO)) vids.set(DEMO, demoVideo()); return vids.get(DEMO); }
     const v = vids.get(it.vid); if (v) return v.tex ? v : null; const k = it.vid; vids.set(k, { loading: true });
     idb.get(k).then(blob => { if (!blob) { vids.delete(k); return; } const video = document.createElement('video'); video.src = URL.createObjectURL(blob); video.loop = true; video.muted = true; video.playsInline = true;
       const tex = new THREE.VideoTexture(video); vids.set(k, { video, tex });
@@ -289,7 +317,7 @@ export function createTaller(ctx) {
     return null; }
   // apagar / encender pantallas sin perder su video; si ninguna pantalla encendida usa un video, se pausa y se calla
   const apagMat = new THREE.MeshStandardMaterial({ color: 0x050607, roughness: .35, metalness: .1 }), esPant = o => o.type === 'led' || o.type === 'pantalla';
-  function syncVids() { vids.forEach((o, k) => { const on = st.items.some(x => esPant(x) && x.vid === k && !x.apag); if (!on) { o.video.pause(); o.video.muted = true; } else if (o.video.paused && !o.userPaused) o.video.play().catch(() => {}); }); }
+  function syncVids() { vids.forEach((o, k) => { const on = st.items.some(x => (esPant(x) || x.type === 'modulo') && x.vid === k && !x.apag); if (!on) { o.video.pause(); o.video.muted = true; } else if (o.video.paused && !o.userPaused) o.video.play().catch(() => {}); }); }
   function pwr(on) { const sel = members().filter(esPant); if (!sel.length) return; const v = on ?? sel.some(o => o.apag); sel.forEach(o => { if (v) delete o.apag; else o.apag = 1; place(o); }); syncVids(); save(); const c = cur(); if (c) vidInfo(c); }
   function pwrAll(on) { st.items.filter(esPant).forEach(o => { if (on) delete o.apag; else o.apag = 1; place(o); }); syncVids(); save(); const c = cur(); if (c) vidInfo(c); }
   // ajusta la pantalla a la proporción de su video (sirve para videos verticales 9:16): conserva el ancho y cambia el alto
@@ -297,7 +325,7 @@ export function createTaller(ctx) {
     if (h > room.h - .2) { h = room.h - .2; it.w = h * v.videoWidth / v.videoHeight; } if (it.type === 'led') { it.w = Math.max(.5, Math.round(it.w / .5) * .5); h = Math.max(.5, Math.round(h / .5) * .5); }
     it.h = h; clampIn(it); place(it); outline(); save(); vidInfo(it); return ''; }
   const curVid = () => { const it = cur(); return it && it.vid ? vids.get(it.vid)?.video : null; };
-  function vidInfo(it) { const box = $('tVid'); box.hidden = it.type !== 'led' && it.type !== 'pantalla'; if (box.hidden) return; const v = it.vid ? vids.get(it.vid)?.video : null;
+  function vidInfo(it) { const box = $('tVid'); box.hidden = it.type !== 'led' && it.type !== 'pantalla' && it.type !== 'modulo'; if (box.hidden) return; const v = it.vid ? vids.get(it.vid)?.video : null;
     $('vOn').textContent = it.apag ? '⏻ Encender pantalla' : '⏻ Apagar pantalla'; $('vOn').classList.toggle('on', !it.apag);
     $('vX').hidden = !it.vid; $('vP').hidden = $('vS').hidden = !v;
     if (v) { $('vP').textContent = v.paused ? 'Reproducir' : 'Pausa'; $('vS').textContent = v.muted ? 'Activar sonido' : 'Silenciar'; }
@@ -311,8 +339,8 @@ export function createTaller(ctx) {
   $('vP').onclick = vidPlay; $('vS').onclick = vidSound; $('vX').onclick = () => { const it = cur(); if (!it) return; delete it.vid; delete it.vname; save(); place(it); vidInfo(it); };
   // ---------- biblioteca: impresiones y videos cargados antes, para usarlos dentro del Quest ----------
   const BKEY = 'mpp-taller-biblio';
-  const biblio = () => { let l; try { l = JSON.parse(localStorage.getItem(BKEY) || '[]'); } catch { l = []; } return l.filter(b => b.k !== DEMO).concat(DEMO_ITEM); };
-  const setBiblio = l => { try { localStorage.setItem(BKEY, JSON.stringify(l.filter(b => b.k !== DEMO))); } catch {} drawBiblio(); };
+  const biblio = () => { let l; try { l = JSON.parse(localStorage.getItem(BKEY) || '[]'); } catch { l = []; } return l.filter(b => b.k !== DEMO && b.k !== DEMO2).concat(DEMO_ITEM, DEMO2_ITEM); };
+  const setBiblio = l => { try { localStorage.setItem(BKEY, JSON.stringify(l.filter(b => b.k !== DEMO && b.k !== DEMO2))); } catch {} drawBiblio(); };
   function thumbOf(f, kind) { return new Promise(res => { const url = URL.createObjectURL(f), c = document.createElement('canvas'), done = el => { const w = el.videoWidth || el.width, h = el.videoHeight || el.height, k = 220 / Math.max(w, h);
       c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k)); try { c.getContext('2d').drawImage(el, 0, 0, c.width, c.height); res(c.toDataURL('image/jpeg', .7)); } catch { res(''); } URL.revokeObjectURL(url); };
     if (kind === 'img') { const im = new Image(); im.onload = () => done(im); im.onerror = () => res(''); im.src = url; }
@@ -766,6 +794,9 @@ export function createTaller(ctx) {
       const z0 = -d / 2 + .025, tela = telaMat(it); add(new THREE.BoxGeometry(w, h, .05), tela, 0, h / 2, z0);
       const telaV = new THREE.MeshStandardMaterial({ color: it.color || 0xf4f1ea, emissive: it.luz && !it.offLuz ? it.luz : 0x302820, emissiveIntensity: it.luz && !it.offLuz ? .35 : 1, roughness: .95 });
       if (!it.offPro) (it.zonas || []).forEach((zn, i) => { const zm = zonaMat(it, zn); const o = add(new THREE.PlaneGeometry(zn.w, zn.h), zm, -w / 2 + zn.x + zn.w / 2, zn.y + zn.h / 2, z0 + .03); o.userData.zona = i; });
+      if (llevaProy(it) && it.vid) { const v = vidFor(it); if (v && v.video.videoWidth) ventanas(it).forEach(q => { const t = v.tex.clone(), ww = q.x1 - q.x0, wh = q.y1 - q.y0, va = v.video.videoWidth / v.video.videoHeight, pa = ww / wh; t.colorSpace = THREE.SRGBColorSpace; // la imagen proyectada, recortada a la ventana
+        if (va > pa) { t.repeat.set(pa / va, 1); t.offset.set((1 - pa / va) / 2, 0); } else { t.repeat.set(1, va / pa); t.offset.set(0, (1 - va / pa) / 2); }
+        add(new THREE.PlaneGeometry(ww, wh), new THREE.MeshBasicMaterial({ map: t, toneMapped: false, transparent: true, opacity: .92 }), (q.x0 + q.x1) / 2, (q.y0 + q.y1) / 2, z0 + .028); }); }
       if (it.luz && !it.offLuz) { const halo = add(new THREE.PlaneGeometry(w + .5, h + .2), new THREE.MeshBasicMaterial({ color: it.luz, transparent: true, opacity: .22, blending: THREE.AdditiveBlending, depthWrite: false }), 0, h / 2, z0 - .06); halo.raycast = () => {}; }
       if (it.forma === 'caja') add(new THREE.BoxGeometry(w * .4, h, d - .05), telaV, 0, h / 2, z0 + d / 2);
       if (it.forma === 'dos') { add(new THREE.BoxGeometry(w * .24, h, d - .05), telaV, -w * .3, h / 2, z0 + d / 2); add(new THREE.BoxGeometry(w * .24, h, d - .05), telaV, w * .3, h / 2, z0 + d / 2); }
@@ -963,6 +994,21 @@ export function createTaller(ctx) {
 
   // ---------- acciones ----------
   const uid = () => Math.random().toString(36).slice(2, 9);
+  // escenografía lista «Agentes secretos»: se suma al montaje sin borrar nada; cada pieza queda editable y se deshace de un golpe
+  function escenografia(k) { if (k !== 'agentes') return ''; const zf = -room.d / 2, hi = room.h >= 4.2, ledY = hi ? .6 : 0, top = ledY + 3, negro = '#0b0c0f', nu = [];
+    const mk = o => { const it = { id: uid(), rot: 0, y: 0, free: true, ...o }; if (it.el == null) it.el = 0; clampIn(it); st.items.push(it); place(it); nu.push(it); return it; };
+    const zl = zf + .45, mx = Math.min(4.55, room.w / 2 - .85), tw = Math.max(3, Math.min(7, 2 * (mx - .85) - .2));
+    const led = mk({ type: 'led', w: 5, h: 3, d: .1, x: 0, z: zl, el: ledY, vid: DEMO2, vname: DEMO2_ITEM.name });
+    [-1, 1].forEach(sx => mk({ type: 'mampara', w: .6, h: top + .45, d: .1, x: sx * 2.8, z: zl, color: negro }));
+    mk({ type: 'mampara', w: 5, h: .45, d: .1, x: 0, z: zl, el: top, color: negro });
+    if (hi) mk({ type: 'mampara', w: 5, h: ledY, d: .1, x: 0, z: zl, color: negro });
+    mk({ type: 'tarima', w: tw, h: .6, d: 2.5, x: 0, z: zl + .1 + 1.25, cubierta: 'charolNB' });
+    mk({ type: 'barra', w: 5.6, h: .08, d: .1, x: 0, z: zl + .16, el: hi ? 0 : .6, col: '#ff2a3d' });
+    [-1, 1].forEach(sx => mk({ type: 'cabeza', w: .4, h: .5, d: .4, x: sx * (tw / 2 - .4), z: zl + .1 + 2.5 - .35, el: .6, col: '#5ee7ff' }));
+    [-1, 1].forEach(sx => mk({ type: 'modulo', w: 1.5, h: Math.min(2.4, room.h), d: .5, x: sx * mx, z: zf + 3.05, vert: true, vid: DEMO2, vname: DEMO2_ITEM.name, color: '#15171c' }));
+    sel = led.id; multi = []; outline(); save();
+    const choca = nu.some(a => st.items.some(o => !nu.includes(o) && o.type !== 'silla' && !CATALOG[o.type].luzK && cruza(caja(a), caja(o))));
+    return `Agregué la escenografía «Agentes secretos»: LED de 5 × 3 m con marco negro y orilla roja, tarima de charol negro y dos módulos verticales con su reserva de 2.60 m.${choca ? ' Ojo: choca con piezas que ya tenías; muévelas o usa Deshacer.' : ''}${room.w < 10.8 ? ' El salón es angosto: acerqué los módulos.' : ''}`; }
   function addPiece(type, from) { const c = CATALOG[type];
     const it = from ? { ...from, id: uid(), free: undefined } : { id: uid(), type, w: c.w, h: c.h, d: c.d, rot: 0, x: 0, z: RS(room.d / 2 - 2.5), y: 0 };
     if (from) it.x += footprint(from)[0] + .25;
@@ -973,7 +1019,7 @@ export function createTaller(ctx) {
     for (let k = 0; k < 12 && hits(); k++) { it.x = (k % 2 ? -1 : 1) * (Math.floor(k / 2) + 1) * (footprint(it)[0] + .5); if (Math.abs(it.x) > room.w / 2) { it.x = 0; it.z -= 2; } }
     if (from && from.art) { try { localStorage.setItem(artKey(it.id), localStorage.getItem(artKey(from.id))); } catch { delete it.art; } }
     clampIn(it); st.items.push(it); place(it); select(it.id); save(); }
-  P.addEventListener('click', e => { const a = e.target.closest('[data-add]'); if (a) addPiece(a.dataset.add); });
+  P.addEventListener('click', e => { const a = e.target.closest('[data-add]'); if (a) addPiece(a.dataset.add); if (e.target.id === 'escAg') $('escMsg').textContent = escenografia('agentes'); });
   const cur = () => st.items.find(o => o.id === sel);
   $('sRot').onclick = () => { const it = cur(); if (!it || isLocked(members())) return; const list = members(); if (list.length > 1) { turn(list.map(o => ({ o, x: o.x, z: o.z, a: o.ang ?? o.rot * Math.PI / 2 })), boxOf(list).getCenter(new THREE.Vector3()), Math.PI / 2); outline(); save(); return; } delete it.ang; delete it.free; it.rot = (it.rot + 1) % 4; clampIn(it); place(it); followLeds(it); save(); };
   $('eTira').onclick = () => { const m = unirTira(); if (m) $('eMsg').textContent = m; else modInfo(cur()); };
@@ -1133,7 +1179,7 @@ export function createTaller(ctx) {
     luzColor: c => { const it = cur(); if (!it) return; tiraOf(it).forEach(o => { o.luz = c; delete o.offLuz; place(o); }); modInfo(it); save(); },
     get locked() { return locked(); }, setLock, get mesas() { return st ? { ...montCfg(), lugares: st.items.filter(o => o.type === 'silla').length } : null; }, setMesas, get capas() { return Object.entries(CAPAS).map(([k, [n]]) => ({ k, n, on: !hidden(k) })); }, setCapa,
     rescue, get biblio() { return biblio(); }, useMedia, pickFiles: () => $('bF').click(), get artBleed() { const it = st && cur(); return it ? it.bleed : null; }, setBleed(v) { const it = cur(); if (it) { it.bleed = v; save(); place(it); artInfo(it); } },
-    vidPlay, vidSound, pwr, pwrAll, fitVid, setVent, setNProy, setVert, setDesde, moverMesas, get apagada() { const it = st && cur(); return it && esPant(it) ? !!it.apag : null; }, get pantallas() { return st.items.filter(esPant).length; }, pickVideo: () => $('vF').click(), get video() { const v = curVid(); return v ? { paused: v.paused, muted: v.muted } : null; },
+    vidPlay, vidSound, pwr, pwrAll, fitVid, setVent, setNProy, setVert, setDesde, moverMesas, escenografia, get apagada() { const it = st && cur(); return it && esPant(it) ? !!it.apag : null; }, get pantallas() { return st.items.filter(esPant).length; }, pickVideo: () => $('vF').click(), get video() { const v = curVid(); return v ? { paused: v.paused, muted: v.muted } : null; },
     undo, get canUndo() { return hist.length > 0; }, drop: dropSel, group: groupSel, ungroup: ungroupSel, get multiCount() { return multi.length; }, get grouped() { const it = st && cur(); return !!it?.g && multi.length < 2; },
     get multiMode() { return multiMode; }, set multiMode(v) { multiMode = !!v; },
     xrPush(d) { if (drag && drag.xrDist) drag.xrDist = Math.max(.6, Math.min(25, drag.xrDist + d)); },
