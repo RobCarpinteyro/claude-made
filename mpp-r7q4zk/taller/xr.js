@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
 import { XRHandModelFactory } from 'three/addons/webxr/XRHandModelFactory.js';
-import { createTaller } from './taller.js?v=1798126254';
+import { createTaller } from './taller.js?v=1798126643';
 
 const $ = id => document.getElementById(id);
 const V3 = $('v3'), canvas = $('c3');
@@ -15,7 +15,7 @@ R.xr.enabled = true; R.xr.setReferenceSpaceType('local-floor');
 const S = new THREE.Scene(); S.background = new THREE.Color(0x04070d);
 const C = new THREE.PerspectiveCamera(58, 1, .05, 300);
 const rig = new THREE.Group(); rig.add(C); S.add(rig);
-const VER = '24 dic 10:35 am'; { const e = document.getElementById('ver'); if (e) e.textContent = 'versión ' + VER; }
+const VER = '24 dic 10:45 am'; { const e = document.getElementById('ver'); if (e) e.textContent = 'versión ' + VER; }
 const O = new OrbitControls(C, canvas); O.enableDamping = true; O.dampingFactor = .08; O.enablePan = false;
 S.add(new THREE.HemisphereLight(0xcfe8ff, 0x0a1020, 1.1));
 const sun = new THREE.DirectionalLight(0xffffff, 1.2); sun.position.set(6, 12, 8); S.add(sun);
@@ -91,7 +91,7 @@ function layout() { const r = taller.room, it = taller.selected, L = [];
         ...(['mampara', 'muro', 'telon', 'modulo', 'pantalla', 'redonda', 'mesa'].includes(it.type) ? [['Color ›', () => { mode = 'color'; }]] : []),
         ...(it.type === 'modulo' ? [['Escenario ›', () => { mode = 'esc'; }]] : it.type === 'mampara' ? [['Impresión ›', () => { mode = 'biblio'; }]] : it.type === 'led' || it.type === 'pantalla' ? [['Video ›', () => { mode = 'biblio'; }], [it.apag ? '⏻ Encender' : '⏻ Apagar', () => taller.pwr(), !it.apag]] : []),
         ...(n > 1 ? [['Agrupar', () => { taller.group(); taller.multiMode = false; }]] : taller.grouped ? [['Desagrupar', () => taller.ungroup()]] : [])]);
-      const lc = taller.lockedCount; row(668, [[n > 1 ? `🔒 Bloquear las ${n}` : '🔒 Bloquear (ya no se elige)', () => { const k = taller.lockSel(); msg = k ? `Bloqueé ${k} ${k === 1 ? 'pieza' : 'piezas'}` : ''; }], ...(lc ? [[`🔓 Desbloquear todo (${lc})`, () => { taller.unlockAll(); msg = ''; }]] : [])], 54); }
+      const lc = taller.lockedCount; row(668, [[n > 1 ? `🔒 Bloquear las ${n}` : '🔒 Bloquear esta pieza', () => { const k = taller.lockSel(); msg = k ? `Bloqueé ${k} ${k === 1 ? 'pieza' : 'piezas'}` : ''; }], ...(lc ? [[`🔓 Desbloquear todo (${lc})`, () => { taller.unlockAll(); msg = ''; }]] : [])], 54); }
     else { const lc = taller.lockedCount; row(394, [['Elegir varias', () => { taller.multiMode = !taller.multiMode; }, taller.multiMode], ...(lc ? [[`🔓 Desbloquear todo (${lc})`, () => { taller.unlockAll(); msg = ''; }]] : [])]); }
     L.push({ head: carrier ? 'Apunta al piso o a una mampara y jala el gatillo para soltarla' : msg && it ? msg : 'Salón: toca sus medidas arriba para cambiarlas · X oculta el menú · v ' + VER, y: it ? 846 - 94 + 60 : 830 - 94 + 60, small: true });
   } else if (mode === 'biblio') { const vid = it && (it.type === 'led' || it.type === 'pantalla' || (it.type === 'modulo' && bk === 'vid')), items = taller.biblio.filter(b => b.kind === (vid ? 'vid' : 'img')).slice(0, 8);
