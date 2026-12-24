@@ -18,10 +18,10 @@ const CATALOG = {
   mampara: { n: 'Mampara', w: 3, h: 2.4, d: .1 },
   led: { n: 'Pantalla LED', w: 3, h: 2, d: .1, mod: .5 },
   modulo: { n: 'Módulo de tela', w: 2.4, h: 3, d: .5 },
-  hombre: { n: 'Persona hombre 1.75', w: .5, h: 1.75, d: .3 },
-  polar: { n: 'Hombre 3D (dummy)', w: .57, h: 1.75, d: .31 },
-  polarM: { n: 'Mujer 3D (dummy)', w: .48, h: 1.65, d: .27 },
-  mujer: { n: 'Persona mujer 1.65', w: .46, h: 1.65, d: .3 },
+  hombre: { n: 'Persona hombre 1.75', w: .5, h: 1.75, d: .3, oculto: true },
+  polar: { n: 'Hombre 1.75 (dummy)', w: .57, h: 1.75, d: .31 },
+  polarM: { n: 'Mujer 1.65 (dummy)', w: .48, h: 1.65, d: .27 },
+  mujer: { n: 'Persona mujer 1.65', w: .46, h: 1.65, d: .3, oculto: true },
   truss: { n: 'Truss 20 × 20', w: 3, h: .2, d: .2 },
   corcho: { n: 'Corcho de investigación', w: 2, h: 1.4, d: .05 },
   equipo: { n: 'Pared de equipo (agentes)', w: 2, h: 1.6, d: .3 },
@@ -109,7 +109,7 @@ export function createTaller(ctx) {
     <h5>Biblioteca <small id="bCnt"></small></h5>
     <label class="file">Cargar impresiones y videos<input id="bF" type="file" accept="image/jpeg,image/png,image/webp,video/*" multiple></label>
     <p class="tip">Lo que cargues aquí lo puedes poner en mamparas y pantallas LED desde dentro del Quest.</p><div class="cat" id="bList"></div>
-    <h5>Agregar</h5><div class="cat">${Object.entries(CATALOG).filter(([k, c]) => k !== 'mesa' && !c.luzK).map(([k, c]) => `<button data-add="${k}">${c.n.replace(' retroproyección', '')}</button>`).join('')}</div>
+    <h5>Agregar</h5><div class="cat">${Object.entries(CATALOG).filter(([k, c]) => k !== 'mesa' && !c.luzK && !c.oculto).map(([k, c]) => `<button data-add="${k}">${c.n.replace(' retroproyección', '')}</button>`).join('')}</div>
     <div class="cat"><span class="tip" style="margin:0 6px 0 0">Agentes secretos</span>${Object.entries({ agentes: 'Sobre tu escenario (corcho y equipo)', boveda: 'La bóveda', laser: 'Túnel láser', expediente: 'Expediente', flotante: 'Pantalla flotante' }).map(([k, n]) => `<button data-escn="${k}">${n}</button>`).join('')}</div><p class="tip" id="escMsg"></p>
     <h5>Luces</h5><div class="cat">${Object.entries(CATALOG).filter(([, c]) => c.luzK).map(([k, c]) => `<button data-add="${k}">${c.n}</button>`).join('')}</div>
     <div class="cat"><span class="tip" style="margin:0 6px 0 0">Ambiente</span><button data-amb="trabajo">Trabajo</button><button data-amb="evento">Evento</button><button data-amb="show">Show</button></div>
@@ -219,7 +219,8 @@ export function createTaller(ctx) {
   function undo() { if (!hist.length || !active) return false; const prev = hist.pop(); drag = null;
     pieces.forEach(g => world.remove(g)); pieces.clear(); lucesReales = 0; st = JSON.parse(prev); room = st.room; snap = prev; sel = null; multi = [];
     drawRoom(); st.items.forEach(place); outline(); setUnit(U); drawMesas(); drawCapas(); try { localStorage.setItem(key, prev); } catch {} return true; }
-  const load = k => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); if (v && v.room && Array.isArray(v.items)) return v; } catch {} return null; };
+  const aDummy = o => { if (o.type === 'hombre' || o.type === 'mujer') { const c = o.type === 'hombre' ? { type: 'polar', w: .57, d: .31 } : { type: 'polarM', w: .48, d: .27 }; Object.assign(o, c); delete o.pose; } return o; };
+  const load = k => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); if (v && v.room && Array.isArray(v.items)) { v.items.forEach(aDummy); return v; } } catch {} return null; };
 
   // ---------- salón ----------
   const wallM = new THREE.MeshStandardMaterial({ color: 0xbfe6ff, transparent: true, opacity: .16, roughness: .3, metalness: .1, side: THREE.DoubleSide, depthWrite: false });
@@ -1047,7 +1048,7 @@ export function createTaller(ctx) {
     outline(); save(); }
   // ---------- mesas como grupo (cuántas, sillas, tipo, manteles) y capas que se prenden y apagan ----------
   const CAPAS = { mesas: ['Mesas', ['mesa', 'redonda']], sillas: ['Sillas', ['silla']], manteles: ['Manteles', []], pantallas: ['Pantallas y LED', ['pantalla', 'led']],
-    estructuras: ['Mamparas y estructuras', ['mampara', 'modulo', 'muro', 'truss', 'vacio']], personas: ['Personas', ['hombre', 'mujer', 'polar', 'polarM']], tarimas: ['Tarimas', ['tarima']], luces: ['Luces', ['luz', 'barra', 'direccional', 'seguidor', 'cabeza']] };
+    estructuras: ['Mamparas y estructuras', ['mampara', 'modulo', 'muro', 'truss', 'vacio']], personas: ['Personas', ['polar', 'polarM']], tarimas: ['Tarimas', ['tarima']], luces: ['Luces', ['luz', 'barra', 'direccional', 'seguidor', 'cabeza']] };
   const capaDe = t => Object.keys(CAPAS).find(k => CAPAS[k][1].includes(t));
   const hidden = k => !!(st && st.hide && st.hide[k]);
   function applyVis(it) { const g = pieces.get(it.id); if (!g) return; g.visible = !hidden(capaDe(it.type)); g.traverse(o => { if (o.userData.mantel) o.visible = !hidden('manteles'); }); }
@@ -1126,7 +1127,7 @@ export function createTaller(ctx) {
     const mk = o => { if (T0 && o.type === 'tarima') return T0;
       if (L0 && o.type === 'led' && o.w === 5) { L0.vid = DEMO2; L0.vname = DEMO2_ITEM.name; delete L0.off; place(L0); nu.push(L0); return L0; }
       if (frame.length && o.type === 'muro') return null;
-      o = { ...o, x: (o.x || 0) + dx }; if (T0 && ['hombre', 'mujer', 'cabeza'].includes(o.type) && (o.el === .4 || o.el === .6)) o.el = T0.h;
+      o = aDummy({ ...o, x: (o.x || 0) + dx }); if (T0 && ['polar', 'polarM', 'cabeza'].includes(o.type) && (o.el === .4 || o.el === .6)) o.el = T0.h;
       if (SB) { const rx = o.x - dx, sg = Math.sign(rx) || 1, out = half + .35; /* lo de los lados se abre para no encimarse con el templete ni el marco */
         if ((o.type === 'modulo' || (o.type === 'led' && o.w < 5) || (o.type === 'truss' && o.eje === 'y')) && Math.abs(rx) < out + (o.type === 'truss' ? 0 : .6)) o.x = dx + sg * (out + (o.type === 'truss' ? 0 : .6 + (o.w || 0) / 2));
         if (o.type === 'truss' && o.eje === 'y') o.h = Math.min(room.h - .3, Math.max(o.h, topSB + .4));
