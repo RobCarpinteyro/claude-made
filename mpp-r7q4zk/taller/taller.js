@@ -80,7 +80,8 @@ export function createTaller(ctx) {
     <div class="cat"><span class="tip" style="margin:0 6px 0 0">Calidad</span><button data-cal="alta">Alta: brillo y sombras</button><button data-cal="ligera">Ligera</button></div>
     <h5>Mesas <small id="mTot"></small></h5>
     <div class="dims"><label>Mesas<input id="mN" type="number" min="1" max="80" step="1" inputmode="numeric"></label><label>Sillas c/u<input id="mS" type="number" min="1" max="14" step="1" inputmode="numeric"></label>
-      <label style="display:none">Tipo<select id="mT"><option value="redonda">Redonda</option></select></label></div>
+      <label>Acomodo<select id="mT"><option value="redonda">Redondas (banquete)</option><option value="escuela">Escuela (medios tablones)</option></select></label>
+      <label>Servicio<select id="mSv"><option value="ninguno">Sin servicio</option><option value="banquete">Banquete: platos, cubiertos y copas</option><option value="trabajo">Trabajo: libreta, pluma y vaso</option></select></label></div>
     <div class="cat"><label class="chk"><input id="mM" type="checkbox">Media luna</label><label class="chk"><input id="mC" type="checkbox">Mantel</label><label class="chk"><input id="mL" type="checkbox">Bloqueadas</label><input id="mCol" type="color" title="Color del mantel"></div>
     <label class="tip" style="margin:6px 0 2px">Sillas</label><div class="cat"><select id="mSi"><option value="tapizada">Tapizada (banquete)</option><option value="tiffany">Tiffany dorada</option><option value="ghost">Acrílico transparente</option><option value="crossback">Madera cross-back</option><option value="plegable">Plegable blanca</option></select>
       <label class="chk"><input id="mF" type="checkbox">Funda</label><input id="mFc" type="color" title="Color de la funda"><label class="chk"><input id="mFm" type="checkbox">Igual al mantel</label></div>
@@ -542,9 +543,31 @@ export function createTaller(ctx) {
     else if (it.type === 'mampara') add(new THREE.BoxGeometry(w, h, d), artMats(it), 0, h / 2, 0);
     else if (CATALOG[it.type].luzK) luzMesh(it, g, add);
     if (it.color && !['mampara', 'led', 'modulo', 'tarima'].includes(it.type) && !CATALOG[it.type].luzK) { const m0 = g.children.find(o => o.isMesh && o.material.isMeshStandardMaterial); if (m0) m0.material.color.set(it.color); }
+    if (isMesa(it) && st?.mont?.serv && st.mont.serv !== 'ninguno') servicio(g, it, st.mont.serv);
     g.traverse(o => { if (o.isMesh) o.userData.piece = it.id; });
     return g;
   }
+  // ---------- servicio de mesa a escala: banquete (bajo plato, plato, servilleta, cubiertos, copa, vaso y pan) o trabajo (libreta, pluma y vaso) ----------
+  let SV = null;
+  function svKit() { if (SV) return SV; const S = (c, r = .35, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
+    SV = { g: { bajo: new THREE.CylinderGeometry(.155, .155, .008, 40), plato: new THREE.CylinderGeometry(.135, .12, .014, 40), pan: new THREE.CylinderGeometry(.075, .065, .01, 28), serv: new THREE.BoxGeometry(.13, .02, .06),
+        cub: new THREE.BoxGeometry(.016, .004, .2), cuch: new THREE.BoxGeometry(.02, .004, .21), tallo: new THREE.CylinderGeometry(.004, .004, .1, 8), base: new THREE.CylinderGeometry(.03, .03, .004, 16), copa: new THREE.CylinderGeometry(.04, .03, .08, 20, 1, true), vaso: new THREE.CylinderGeometry(.034, .029, .11, 20, 1, true), fondo: new THREE.CylinderGeometry(.029, .029, .01, 16),
+        lib: new THREE.BoxGeometry(.15, .012, .21), hojas: new THREE.BoxGeometry(.142, .008, .2), pluma: new THREE.CylinderGeometry(.005, .005, .145, 10) },
+      m: { bajo: S(0xc9a14a, .25, .9), plato: S(0xffffff, .18), pan: S(0xffffff, .2), serv: S(0xf4f1ea, .9), metal: S(0xdfe3e8, .15, 1), vidrio: new THREE.MeshStandardMaterial({ color: 0xdff1ff, roughness: .05, metalness: .1, transparent: true, opacity: .35, side: THREE.DoubleSide, depthWrite: false }),
+        agua: new THREE.MeshStandardMaterial({ color: 0xbfe4ff, roughness: .05, transparent: true, opacity: .5, depthWrite: false }), lib: S(0x1d2a44, .7), hojas: S(0xf7f5ee, .95), pluma: S(0x15171b, .3, .5) } }; return SV; }
+  function servicio(g, it, tipo) { const K = svKit(), ang = it.ang ?? it.rot * Math.PI / 2, ca = Math.cos(ang), sa = Math.sin(ang), top = it.h + (it.mantel ? (it.type === 'redonda' ? .014 : .006) : 0);
+    const put = (grp, geo, m, x, y, z, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(K.g[geo], K.m[m]); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.userData.noShadow = true; o.raycast = () => {}; grp.add(o); return o; };
+    chairsOf(it).forEach(c => { const dx = c.x - it.x, dz = c.z - it.z, lx = dx * ca - dz * sa, lz = dx * sa + dz * ca; let px, pz, yaw;
+      if (it.type === 'redonda') { const r = Math.hypot(lx, lz) || 1; px = lx / r * (it.w / 2 - .2); pz = lz / r * (it.w / 2 - .2); yaw = Math.atan2(lx, lz); }
+      else { const sd = Math.sign(lz) || 1, e = it.d < .6 ? .17 : .2; px = Math.max(-it.w / 2 + .25, Math.min(it.w / 2 - .25, lx)); pz = sd * (it.d / 2 - e); yaw = sd > 0 ? 0 : Math.PI; }
+      const s = new THREE.Group(); s.position.set(px, top, pz); s.rotation.y = yaw; g.add(s);
+      // +z mira hacia la silla; a la izquierda del comensal es -x
+      if (tipo === 'banquete') { put(s, 'bajo', 'bajo', 0, .004, 0); put(s, 'plato', 'plato', 0, .015, 0); put(s, 'serv', 'serv', 0, .03, .02, 0, .3);
+        put(s, 'cub', 'metal', -.18, .002, 0); put(s, 'cub', 'metal', -.205, .002, 0); put(s, 'cuch', 'metal', .18, .002, 0); put(s, 'cub', 'metal', .205, .002, 0);
+        put(s, 'base', 'vidrio', .16, .002, -.17); put(s, 'tallo', 'vidrio', .16, .054, -.17); put(s, 'copa', 'vidrio', .16, .144, -.17); put(s, 'vaso', 'vidrio', .23, .055, -.11); put(s, 'fondo', 'agua', .23, .035, -.11);
+        put(s, 'pan', 'pan', -.17, .005, -.17); }
+      else if (tipo === 'trabajo') { put(s, 'lib', 'lib', -.02, .006, -.02, 0, .06); put(s, 'hojas', 'hojas', -.02, .014, -.02, 0, .06); put(s, 'pluma', 'pluma', .1, .006, -.02, Math.PI / 2, 0, 0).rotation.z = .12;
+        put(s, 'vaso', 'vidrio', .17, .055, -.13); put(s, 'fondo', 'agua', .17, .03, -.13); } }); }
   function place(it) { if (CATALOG[it.type].luzK) { const old0 = pieces.get(it.id); old0?.traverse(o => { if (o.isSpotLight) lucesReales--; }); } const old = pieces.get(it.id); if (old) { world.remove(old); old.traverse(o => { o.geometry?.dispose(); [].concat(o.material || []).forEach(m => { m.map?.dispose(); m.dispose(); }); }); }
     const g = makeMesh(it); g.position.set(it.x, it.y, it.z); g.rotation.y = it.ang ?? it.rot * Math.PI / 2; world.add(g); pieces.set(it.id, g); sombras(g); applyVis(it); if (sel === it.id) outline(); }
   const footprint = it => it.rot % 2 ? [it.d, it.w] : [it.w, it.d];
@@ -637,32 +660,34 @@ export function createTaller(ctx) {
   function drawCapas() { $('tCapas').innerHTML = Object.entries(CAPAS).map(([k, [n]]) => `<button data-capa="${k}" class="${hidden(k) ? 'off' : ''}">${n}</button>`).join(''); }
   P.addEventListener('click', e => { const b = e.target.closest('[data-capa]'); if (b) setCapa(b.dataset.capa, hidden(b.dataset.capa)); });
   const isMesa = o => o.type === 'mesa' || o.type === 'redonda';
-  function montCfg() { if (st.mont) { st.mont.tipo = 'redonda'; return st.mont; } const t = st.items.filter(isMesa), s = st.items.filter(o => o.type === 'silla').length;
-    return st.mont = { n: t.length || 9, s: t.length ? Math.round(s / t.length) : 8, tipo: 'redonda', media: true, mantel: !!t[0]?.mantel, color: t[0]?.mantel || '#f4f1ea' }; }
+  function montCfg() { if (st.mont) { if (st.mont.tipo !== 'escuela') st.mont.tipo = 'redonda'; if (!st.mont.serv) st.mont.serv = 'ninguno'; return st.mont; } const t = st.items.filter(isMesa), s = st.items.filter(o => o.type === 'silla').length;
+    return st.mont = { n: t.length || 9, s: t.length ? Math.round(s / t.length) : 8, tipo: 'redonda', serv: 'ninguno', media: true, mantel: !!t[0]?.mantel, color: t[0]?.mantel || '#f4f1ea' }; }
   function chairsFor(t, m) { const out = [], n = m.s, ch = (x, z, ang) => out.push({ id: uid(), t: t.id, type: 'silla', w: .5, h: .9, d: .5, rot: 0, ang, free: true, x, z });
     if (t.type === 'redonda') { const R = t.w / 2 + .35; for (let c = 0; c < n; c++) { const a = m.media ? (n === 1 ? 0 : -1.4 + 2.8 * c / (n - 1)) : 2 * Math.PI * c / n; ch(t.x + Math.sin(a) * R, t.z + Math.cos(a) * R, a + Math.PI); } }
-    else { const back = m.media ? n : Math.ceil(n / 2), front = n - back;
+    else { const back = m.media || t.esc ? n : Math.ceil(n / 2), front = n - back;
       [[back, 1], [front, -1]].forEach(([k, sd]) => { for (let c = 0; c < k; c++) ch(t.x + (c - (k - 1) / 2) * Math.min(.6, t.w / k), t.z + sd * (t.d / 2 + .35), sd > 0 ? Math.PI : 0); }); }
     return out; }
   function acomodar() { const m = montCfg(), old = st.items.filter(o => isMesa(o) || o.type === 'silla');
     old.forEach(o => { world.remove(pieces.get(o.id)); pieces.delete(o.id); }); st.items = st.items.filter(o => !old.includes(o));
     const tar = st.items.filter(o => o.type === 'tarima'), front = tar.length ? Math.max(...tar.map(o => o.z + footprint(o)[1] / 2)) : -room.d / 2 + 1;
-    const T = m.tipo === 'mesa' ? { w: 2.4, d: .9 } : { w: 1.8, d: 1.8 }, px = T.w + (m.tipo === 'mesa' ? 1 : 1.6), pz = T.d + 1.4;
+    // escuela: medios tablones de 2.44 × 0.45 m, sillas de un solo lado viendo al escenario
+    const esc = m.tipo === 'escuela', T = esc ? { w: 2.44, d: .45 } : { w: 1.8, d: 1.8 }, px = T.w + (esc ? .6 : 1.6), pz = T.d + (esc ? 1.05 : 1.4);
     const z0 = front + .7 + pz / 2, z1 = room.d / 2 - .5 - pz / 2, x1 = room.w / 2 - .6 - px / 2, cols = Math.max(1, Math.floor(2 * x1 / px) + 1), rows = Math.ceil(m.n / cols);
     let k = 0; for (let r = 0; r < rows; r++) { const inRow = Math.min(cols, m.n - k), z = Math.min(z1, z0 + r * pz);
-      for (let c = 0; c < inRow; c++, k++) { const t = { id: uid(), type: m.tipo, w: T.w, h: .75, d: T.d, rot: 0, x: (c - (inRow - 1) / 2) * px, z, free: true }; if (m.mantel) t.mantel = m.color;
+      for (let c = 0; c < inRow; c++, k++) { const t = { id: uid(), type: esc ? 'mesa' : 'redonda', w: T.w, h: .75, d: T.d, rot: 0, x: (c - (inRow - 1) / 2) * px, z, free: true }; if (esc) t.esc = true; if (m.mantel) t.mantel = m.color;
         clampIn(t); st.items.push(t); chairsFor(t, m).forEach(o => { clampIn(o); st.items.push(o); }); } }
     st.items.forEach(o => { if (isMesa(o) || o.type === 'silla') place(o); }); sel = null; multi = []; outline();
     $('mMsg').textContent = z0 + (rows - 1) * pz > z1 + .01 ? `Ojo: ${m.n} mesas no caben con holgura; las últimas filas quedan encimadas.` : `${rows} ${rows === 1 ? 'fila' : 'filas'} de hasta ${cols} mesas.`; drawMesas(); save(); }
-  function setMesas(patch) { const m = montCfg(); Object.assign(m, patch); m.n = Math.max(1, Math.min(80, Math.round(m.n))); m.s = Math.max(1, Math.min(14, Math.round(m.s)));
+  function setMesas(patch) { const m = montCfg(); if (patch.tipo && patch.tipo !== m.tipo && !('s' in patch)) patch.s = patch.tipo === 'escuela' ? 4 : 10; Object.assign(m, patch); m.n = Math.max(1, Math.min(80, Math.round(m.n))); m.s = Math.max(1, Math.min(14, Math.round(m.s)));
     const SILLA = ['silla', 'funda', 'fcol', 'banda', 'tcol'];
+    if (Object.keys(patch).every(k => k === 'serv')) { st.items.filter(isMesa).forEach(place); drawMesas(); save(); return; }
     if (Object.keys(patch).every(k => SILLA.includes(k))) { st.items.filter(o => o.type === 'silla').forEach(place); drawMesas(); save(); }
     else if (Object.keys(patch).every(k => k === 'mantel' || k === 'color')) { st.items.filter(isMesa).forEach(t => { if (m.mantel) t.mantel = m.color; else delete t.mantel; place(t); }); if (m.funda && !m.fcol) st.items.filter(o => o.type === 'silla').forEach(place); drawMesas(); save(); } else acomodar(); }
   function drawMesas() { const m = montCfg(), lug = st.items.filter(o => o.type === 'silla').length, mes = st.items.filter(isMesa).length;
-    $('mL').checked = locked(); $('mN').value = m.n; $('mS').value = m.s; $('mT').value = m.tipo; $('mM').checked = m.media; $('mC').checked = m.mantel; $('mCol').value = m.color; $('mSi').value = m.silla || 'tapizada'; $('mF').checked = !!m.funda; $('mFm').checked = !m.fcol; $('mFc').value = m.fcol || m.color;
+    $('mL').checked = locked(); $('mSv').value = m.serv || 'ninguno'; $('mN').value = m.n; $('mS').value = m.s; $('mT').value = m.tipo; $('mM').checked = m.media; $('mC').checked = m.mantel; $('mCol').value = m.color; $('mSi').value = m.silla || 'tapizada'; $('mF').checked = !!m.funda; $('mFm').checked = !m.fcol; $('mFc').value = m.fcol || m.color;
     $('mFt').textContent = m.funda && (m.silla === 'tiffany' || m.silla === 'ghost') ? 'La Tiffany y la de acrílico van sin funda; cambia el estilo para verla.' : ''; $('mTot').textContent = `· ${mes} mesas, ${lug} lugares`; }
   $('mN').addEventListener('change', () => setMesas({ n: +$('mN').value || 1 })); $('mS').addEventListener('change', () => setMesas({ s: +$('mS').value || 1 }));
-  $('mT').addEventListener('change', () => setMesas({ tipo: $('mT').value })); $('mM').addEventListener('change', () => setMesas({ media: $('mM').checked }));
+  $('mT').addEventListener('change', () => setMesas({ tipo: $('mT').value })); $('mSv').addEventListener('change', () => setMesas({ serv: $('mSv').value })); $('mM').addEventListener('change', () => setMesas({ media: $('mM').checked }));
   $('mC').addEventListener('change', () => setMesas({ mantel: $('mC').checked })); $('mL').addEventListener('change', () => setLock($('mL').checked));
   $('mSi').addEventListener('change', () => setMesas({ silla: $('mSi').value })); $('mF').addEventListener('change', () => setMesas({ funda: $('mF').checked }));
   $('mFc').addEventListener('input', () => setMesas({ fcol: $('mFc').value, funda: true })); $('mFm').addEventListener('change', () => setMesas({ fcol: $('mFm').checked ? null : (montCfg().color) }));

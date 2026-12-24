@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
 import { XRHandModelFactory } from 'three/addons/webxr/XRHandModelFactory.js';
-import { createTaller } from './taller.js?v=1798070394';
+import { createTaller } from './taller.js?v=1798070561';
 
 const $ = id => document.getElementById(id);
 const V3 = $('v3'), canvas = $('c3');
@@ -72,7 +72,7 @@ const openPad = (target, k) => { const it = taller.selected; if (target === 'pie
 function layout() { const r = taller.room, it = taller.selected, L = [];
   const row = (y, items, h = 84) => { const n = items.length, bw = (PW - 64 - (n - 1) * 10) / n; items.forEach(([txt, fn, on, sw], k) => L.push({ x: 32 + k * (bw + 10), y, w: bw, h, txt, fn, on, sw })); };
   if (mode === 'main') {
-    L.push({ head: 'Salón', y: 52 }, { head: 'v 8:00 pm', y: 52, small: true, x0: 170 }, { x: 232, y: 176, w: 210, h: 56, txt: 'Ventana ›', fn: () => { mode = 'menu'; }, on: false }, { x: 452, y: 176, w: 222, h: 56, txt: 'Moverte ›', fn: () => { mode = 'mover'; }, on: false });
+    L.push({ head: 'Salón', y: 52 }, { head: 'v 8:10 pm', y: 52, small: true, x0: 170 }, { x: 232, y: 176, w: 210, h: 56, txt: 'Ventana ›', fn: () => { mode = 'menu'; }, on: false }, { x: 452, y: 176, w: 222, h: 56, txt: 'Moverte ›', fn: () => { mode = 'mover'; }, on: false });
     L.push({ x: PW - 32 - 430, y: 14, w: 200, h: 62, txt: '↶ Deshacer', fn: () => { taller.undo(); carrier = null; }, on: false },
       { x: PW - 32 - 210, y: 14, w: 100, h: 62, txt: 'm', fn: () => taller.setUnit(1), on: taller.unit === 1 },
       { x: PW - 32 - 100, y: 14, w: 100, h: 62, txt: 'cm', fn: () => taller.setUnit(100), on: taller.unit === 100 });
@@ -153,15 +153,38 @@ function layout() { const r = taller.room, it = taller.selected, L = [];
     row(554, F.fal.slice(0, 3).map(f => [f.n.replace('Faldón de ', ''), S3('falda', f.k), fal === f.k]), 70);
     row(632, F.fal.slice(3).map(f => [f.n.replace(' (arte)', ''), S3('falda', f.k), fal === f.k]), 70);
     row(716, [['‹ Volver', () => { mode = 'main'; }], ['↶ Deshacer', () => taller.undo()]]);
-  } else if (mode === 'mesas') { const m = taller.mesas, M = p => () => taller.setMesas(p), PAL = ['#ffffff', '#f4f1ea', '#c9c3b6', '#1b1b1f', '#1d2a44', '#2f6fd6', '#6a3fd0', '#b3262e', '#c9a14a', '#2e8b57'];
-    L.push({ head: `Mesas · ${m.lugares} lugares`, y: 52 });
-    row(76, [['− mesa', M({ n: m.n - 1 })], [`${m.n} mesas`, null], ['+ mesa', M({ n: m.n + 1 })]]);
-    row(170, [['− silla', M({ s: m.s - 1 })], [`${m.s} sillas c/u`, null], ['+ silla', M({ s: m.s + 1 })]]);
-    row(264, [['Media luna', M({ media: !m.media }), m.media], ['Mantel', M({ mantel: !m.mantel }), m.mantel], [taller.locked ? '🔒 Bloqueadas' : 'Desbloqueadas', () => taller.setLock(!taller.locked), taller.locked]]);
-    L.push({ head: 'Color del mantel', y: 386, small: true }); row(398, PAL.map(c => ['', M({ color: c, mantel: true }), m.mantel && m.color === c, c]), 70);
-    L.push({ head: 'Capas (apagar solo oculta)', y: 506 }); const cp = taller.capas.map(c => [c.n.replace('Mamparas y estructuras', 'Estructuras').replace('Pantallas y LED', 'Pantallas'), () => taller.setCapa(c.k, !c.on), c.on]);
-    row(516, cp.slice(0, 4), 80); row(606, cp.slice(4), 80);
-    row(716, [['‹ Volver', () => { mode = 'main'; }], ['Sillas ›', () => { mode = 'sillas'; }], ['Rescatar', () => taller.rescue()], ['↶ Deshacer', () => taller.undo()]]);
+  } else if (mode === 'mesas') { const m = taller.mesas, SV = { ninguno: 'Sin servicio', banquete: 'Banquete', trabajo: 'Trabajo' };
+    // sección Mesas: cada botón lleva a su subsección
+    L.push({ head: `Mesas · ${m.n} mesas · ${m.lugares} lugares`, y: 52 });
+    row(76, [[`Acomodo ›  ${m.tipo === 'escuela' ? 'Escuela' : 'Redondas'}`, () => { mode = 'mAco'; }], [`Servicio ›  ${SV[m.serv || 'ninguno']}`, () => { mode = 'mServ'; }]], 100);
+    row(196, [[`Mantel ›  ${m.mantel ? 'sí' : 'no'}`, () => { mode = 'mMan'; }], ['Sillas ›', () => { mode = 'sillas'; }]], 100);
+    row(316, [['Capas ›', () => { mode = 'mCap'; }], [taller.locked ? '🔒 Bloqueadas' : 'Desbloqueadas', () => taller.setLock(!taller.locked), taller.locked]], 100);
+    L.push({ head: 'Con la mano: pellizca una silla o un aro para moverlo', y: 470, small: true });
+    row(716, [['‹ Volver', () => { mode = 'main'; }], ['Rescatar', () => taller.rescue()], ['↶ Deshacer', () => taller.undo()]]);
+  } else if (mode === 'mAco') { const m = taller.mesas, M = p => () => taller.setMesas(p), esc = m.tipo === 'escuela';
+    L.push({ head: 'Mesas › Acomodo', y: 52 });
+    row(76, [['Redondas (banquete)', M({ tipo: 'redonda' }), !esc], ['Escuela (medios tablones)', M({ tipo: 'escuela' }), esc]], 90);
+    row(196, [['− mesa', M({ n: m.n - 1 })], [`${m.n} mesas`, null], ['+ mesa', M({ n: m.n + 1 })]]);
+    row(290, [['− silla', M({ s: m.s - 1 })], [`${m.s} sillas c/u`, null], ['+ silla', M({ s: m.s + 1 })]]);
+    if (!esc) row(384, [['Media luna (todas viendo al frente)', M({ media: !m.media }), m.media]]);
+    L.push({ head: esc ? 'Tablones de 2.44 × 0.45 m, sillas de un lado viendo al escenario' : 'Redondas de 1.80 m', y: 500, small: true });
+    row(716, [['‹ Mesas', () => { mode = 'mesas'; }], ['↶ Deshacer', () => taller.undo()]]);
+  } else if (mode === 'mServ') { const m = taller.mesas, M = p => () => taller.setMesas(p), v = m.serv || 'ninguno';
+    L.push({ head: 'Mesas › Servicio', y: 52 });
+    row(76, [['Sin servicio', M({ serv: 'ninguno' }), v === 'ninguno']], 90);
+    row(180, [['Banquete: bajo plato, plato, cubiertos, copa, vaso y pan', M({ serv: 'banquete' }), v === 'banquete']], 90);
+    row(284, [['Trabajo: libreta, pluma y vaso de agua', M({ serv: 'trabajo' }), v === 'trabajo']], 90);
+    L.push({ head: 'Todo va a escala, un lugar por silla, para ver el espacio real', y: 420, small: true });
+    row(716, [['‹ Mesas', () => { mode = 'mesas'; }], ['↶ Deshacer', () => taller.undo()]]);
+  } else if (mode === 'mMan') { const m = taller.mesas, M = p => () => taller.setMesas(p), PAL = ['#ffffff', '#f4f1ea', '#c9c3b6', '#1b1b1f', '#1d2a44', '#2f6fd6', '#6a3fd0', '#b3262e', '#c9a14a', '#2e8b57'];
+    L.push({ head: 'Mesas › Mantel', y: 52 });
+    row(76, [['Con mantel', M({ mantel: true }), m.mantel], ['Sin mantel', M({ mantel: false }), !m.mantel]], 90);
+    L.push({ head: 'Color', y: 210, small: true }); row(222, PAL.map(c => ['', M({ color: c, mantel: true }), m.mantel && m.color === c, c]), 80);
+    row(716, [['‹ Mesas', () => { mode = 'mesas'; }], ['↶ Deshacer', () => taller.undo()]]);
+  } else if (mode === 'mCap') { L.push({ head: 'Mesas › Capas (apagar solo oculta)', y: 52 });
+    const cp = taller.capas.map(c => [c.n.replace('Mamparas y estructuras', 'Estructuras').replace('Pantallas y LED', 'Pantallas'), () => taller.setCapa(c.k, !c.on), c.on]);
+    row(76, cp.slice(0, 4), 90); row(186, cp.slice(4), 90);
+    row(716, [['‹ Mesas', () => { mode = 'mesas'; }], ['↶ Deshacer', () => taller.undo()]]);
   } else if (mode === 'color') { const cur = taller.color || '#f4f1ea', pick = c => () => { taller.setColor(c); recent = [c, ...recent.filter(x => x !== c)].slice(0, 12); };
     const hsl = (h, s, l) => { const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l), f = n => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)); return '#' + [f(0), f(8), f(4)].map(x => Math.round(x * 255).toString(16).padStart(2, '0')).join(''); };
     const toHsl = hex => { const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn; let h = 0, s2 = 0;
