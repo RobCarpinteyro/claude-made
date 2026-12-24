@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
 import { XRHandModelFactory } from 'three/addons/webxr/XRHandModelFactory.js';
-import { createTaller } from './taller.js?v=1798073163';
+import { createTaller } from './taller.js?v=1798073263';
 
 const $ = id => document.getElementById(id);
 const V3 = $('v3'), canvas = $('c3');
@@ -79,20 +79,20 @@ function layout() { const r = taller.room, it = taller.selected, L = [];
     // datos del salón: chiquitos arriba; se editan tocándolos
     if (r) [['w', '↔'], ['d', '↕'], ['h', '⇡']].forEach(([k, s], i) => L.push({ x: 32 + i * 176, y: 14, w: 168, h: 62, txt: `${s} ${fmt(r[k])}`, sm: true, fn: () => openPad('room', k), on: false }));
     L.push({ head: 'Agregar', y: 128 }, { x: PW - 32 - 300, y: 82, w: 300, h: 56, txt: 'Mesas y capas ›', fn: () => { mode = 'mesas'; } });
-    row(146, [['Pantalla', () => add('pantalla')], ['LED', () => add('led')], ['Mampara', () => add('mampara')], ['Módulo', () => add('modulo')], ['Truss', () => add('truss')]]);
+    row(146, [['Pantalla', () => add('pantalla')], ['LED', () => add('led')], ['Mampara', () => add('mampara')], ['Módulo', () => add('modulo')], ['Truss', () => add('truss')], ['Personas ›', () => { mode = 'pers'; }]]);
     row(240, [['Tarima', () => add('tarima')], ['Mesa red.', () => add('redonda')], ['Silla', () => add('silla')], ['Vacío', () => add('vacio')], ['Luces ›', () => { mode = 'luces'; }]]);
     const n = taller.multiCount; L.push({ head: n > 1 ? `${n} piezas elegidas` : it ? `Pieza: ${it.type === 'vacio' ? 'espacio vacío (acceso)' : it.type}${taller.grouped ? ' (en grupo)' : ''}` : taller.multiMode ? 'Toca las piezas que quieras juntar' : 'Pieza: apunta a una y jala el gatillo', y: 376 });
-    if (it) { if (it.type === 'truss') { const k = it.eje === 'y' ? 'h' : 'w'; row(394, [[`Largo ${fmt(it[k])} · sección 20 × 20 cm`, () => openPad('piece', k)]]); } else row(394, ['w', 'h', 'd'].map(k => [`${T[k]} ${fmt(it[k])}`, () => openPad('piece', k)]));
+    if (it) { if (['hombre', 'mujer'].includes(it.type)) row(394, [[`Estatura ${fmt(it.h)}`, () => openPad('piece', 'h')]]); else if (it.type === 'truss') { const k = it.eje === 'y' ? 'h' : 'w'; row(394, [[`Largo ${fmt(it[k])} · sección 20 × 20 cm`, () => openPad('piece', k)]]); } else row(394, ['w', 'h', 'd'].map(k => [`${T[k]} ${fmt(it[k])}`, () => openPad('piece', k)]));
       row(488, [['Traer aquí', carry], ['Girar', () => $('sRot').click()], ['Duplicar', () => $('sDup').click()], ['Alinear ›', () => { mode = 'al'; msg = ''; }], ...(it.type === 'modulo' ? [['Forma', () => $('sForm').click()]] : []), ['Borrar', () => $('sDel').click()]]);
       row(582, [['Dejar caer', () => taller.drop()], ['Elegir varias', () => { taller.multiMode = !taller.multiMode; }, taller.multiMode],
         ...(['luz', 'barra', 'direccional', 'seguidor', 'cabeza'].includes(it.type) ? [['🎨 Color ›', () => { mode = 'color'; }], ['Luz ›', () => { mode = 'luzp'; }]] : []),
-        ...(it.type === 'tarima' ? [['Tarima ›', () => { mode = 'forro'; }]] : []), ...(it.type === 'truss' ? [[it.eje === 'y' ? 'Acostar' : 'Parar', () => taller.trussFlip()]] : []),
+        ...(it.type === 'tarima' ? [['Tarima ›', () => { mode = 'forro'; }]] : []), ...(it.type === 'truss' ? [[it.eje === 'y' ? 'Acostar' : 'Parar', () => taller.trussFlip()]] : []), ...(['hombre', 'mujer'].includes(it.type) ? [[it.pose === 'sentada' ? 'Pararla' : 'Sentarla', () => taller.personaPose()]] : []),
         ...(['mampara', 'muro', 'modulo', 'pantalla', 'redonda', 'mesa'].includes(it.type) ? [['Color ›', () => { mode = 'color'; }]] : []),
         ...(it.type === 'modulo' ? [['Escenario ›', () => { mode = 'esc'; }]] : it.type === 'mampara' ? [['Impresión ›', () => { mode = 'biblio'; }]] : it.type === 'led' || it.type === 'pantalla' ? [['Video ›', () => { mode = 'biblio'; }]] : []),
         ...(n > 1 ? [['Agrupar', () => { taller.group(); taller.multiMode = false; }]] : taller.grouped ? [['Desagrupar', () => taller.ungroup()]] : [])]);
       const lc = taller.lockedCount; row(668, [[n > 1 ? `🔒 Bloquear las ${n}` : '🔒 Bloquear (ya no se elige)', () => { const k = taller.lockSel(); msg = k ? `Bloqueé ${k} ${k === 1 ? 'pieza' : 'piezas'}` : ''; }], ...(lc ? [[`🔓 Desbloquear todo (${lc})`, () => { taller.unlockAll(); msg = ''; }]] : [])], 54); }
     else { const lc = taller.lockedCount; row(394, [['Elegir varias', () => { taller.multiMode = !taller.multiMode; }, taller.multiMode], ...(lc ? [[`🔓 Desbloquear todo (${lc})`, () => { taller.unlockAll(); msg = ''; }]] : [])]); }
-    L.push({ head: carrier ? 'Apunta al piso o a una mampara y jala el gatillo para soltarla' : 'Salón: toca sus medidas arriba para cambiarlas · X oculta el menú · v 9:05 pm', y: it ? 846 - 94 + 60 : 830 - 94 + 60, small: true });
+    L.push({ head: carrier ? 'Apunta al piso o a una mampara y jala el gatillo para soltarla' : 'Salón: toca sus medidas arriba para cambiarlas · X oculta el menú · v 9:15 pm', y: it ? 846 - 94 + 60 : 830 - 94 + 60, small: true });
   } else if (mode === 'biblio') { const vid = it && (it.type === 'led' || it.type === 'pantalla' || (it.type === 'modulo' && bk === 'vid')), items = taller.biblio.filter(b => b.kind === (vid ? 'vid' : 'img')).slice(0, 8);
     L.push({ head: vid ? (it.type === 'modulo' ? 'Video para las zonas de proyección' : 'Videos para la pantalla') : (it && it.type === 'modulo' ? 'Impresión de la tela' : 'Impresiones para la mampara'), y: 52 });
     if (!items.length) L.push({ head: 'Aún no hay archivos. Usa «Subir archivo» o la Biblioteca de la página.', y: 130, small: true });
@@ -183,6 +183,10 @@ function layout() { const r = taller.room, it = taller.selected, L = [];
     row(76, [['Con mantel', M({ mantel: true }), m.mantel], ['Sin mantel', M({ mantel: false }), !m.mantel]], 90);
     L.push({ head: 'Color', y: 210, small: true }); row(222, PAL.map(c => ['', M({ color: c, mantel: true }), m.mantel && m.color === c, c]), 80);
     row(716, [['‹ Mesas', () => { mode = 'mesas'; }], ['↶ Deshacer', () => taller.undo()]]);
+  } else if (mode === 'pers') { L.push({ head: 'Personas a escala (holograma)', y: 52 });
+    row(80, [['Hombre 1.75 m', () => { add('hombre'); mode = 'main'; }], ['Mujer 1.65 m', () => { add('mujer'); mode = 'main'; }]], 120);
+    L.push({ head: 'Elige una y cambia su estatura, o siéntala.', y: 250, small: true });
+    row(716, [['‹ Volver', () => { mode = 'main'; }], ['↶ Deshacer', () => taller.undo()]]);
   } else if (mode === 'mCap') { L.push({ head: 'Mesas › Capas (apagar solo oculta)', y: 52 });
     const cp = taller.capas.map(c => [c.n.replace('Mamparas y estructuras', 'Estructuras').replace('Pantallas y LED', 'Pantallas'), () => taller.setCapa(c.k, !c.on), c.on]);
     row(76, cp.slice(0, 4), 90); row(186, cp.slice(4), 90);

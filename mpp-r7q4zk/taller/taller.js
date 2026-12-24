@@ -16,6 +16,8 @@ const CATALOG = {
   mampara: { n: 'Mampara', w: 3, h: 2.4, d: .1 },
   led: { n: 'Pantalla LED', w: 3, h: 2, d: .1, mod: .5 },
   modulo: { n: 'Módulo de tela', w: 2.4, h: 3, d: .5 },
+  hombre: { n: 'Persona hombre 1.75', w: .5, h: 1.75, d: .3 },
+  mujer: { n: 'Persona mujer 1.65', w: .46, h: 1.65, d: .3 },
   truss: { n: 'Truss 20 × 20', w: 3, h: .2, d: .2 },
   vacio: { n: 'Espacio vacío', w: 2, h: 2.4, d: 2 },
   luz: { n: 'Wash', w: .4, h: .4, d: .4, luzK: 1 },
@@ -122,7 +124,7 @@ export function createTaller(ctx) {
         <div class="cat"><button id="eZA">＋ Zona</button><button id="eZX" class="ghost">Quitar zona</button></div>
         <label class="file">Video para las zonas (MP4 o MOV)<input id="eV" type="file" accept="video/*"></label>
         <p class="tip" id="eMsg"></p></div>
-      <div class="cat"><button id="sRot">Girar 90°</button><button id="sDup">Duplicar</button><button id="sDel">Borrar</button><button id="sTr" hidden>Parar / acostar</button><button id="sLk" title="La pieza ya no se puede elegir ni mover">Bloquear</button></div>
+      <div class="cat"><button id="sRot">Girar 90°</button><button id="sDup">Duplicar</button><button id="sDel">Borrar</button><button id="sTr" hidden>Parar / acostar</button><button id="sPose" hidden>Sentar / parar</button><button id="sLk" title="La pieza ya no se puede elegir ni mover">Bloquear</button></div>
       <div class="cat"><button data-al="sala">Centrar en la pared</button><button data-al="pegar">Pegar a la pared</button><button data-al="x">Alinear centros ↔</button><button data-al="z">Alinear centros ↕</button><button data-al="rep">Repartir parejo</button></div>
       <div class="cat"><button id="sDrop">Dejar caer</button><button id="sUndo">Deshacer</button><button id="sGrp" hidden>Agrupar</button><button id="sUng" hidden>Desagrupar</button></div></div>
     <p class="tip">Arrastra una pieza para moverla; se acomoda cada 25 cm y se sube sola a una tarima. Flechas: roja de lado, azul al fondo, verde para subir o bajar; el aro amarillo la gira. Shift + clic suma piezas para agruparlas. Se guarda en este equipo.</p>
@@ -496,6 +498,26 @@ export function createTaller(ctx) {
       tubo(new THREE.Vector3(x, -L / 2 + .02, z), new THREE.Vector3(x2, -L / 2 + .02, z2), rD); tubo(new THREE.Vector3(x, L / 2 - .02, z), new THREE.Vector3(x2, L / 2 - .02, z2), rD); });
     const hitBox = new THREE.Mesh(new THREE.BoxGeometry(.2, L, .2), new THREE.MeshBasicMaterial({ visible: false })); tr.add(hitBox); // para atinarle fácil
     if (it.eje === 'y') tr.position.y = L / 2; else { tr.rotation.z = Math.PI / 2; tr.position.y = .1; } g.add(tr); }
+  // persona de referencia a escala real, estilo holograma (malla de alambre translúcida)
+  const holoFill = new THREE.MeshBasicMaterial({ color: 0x5ee7ff, transparent: true, opacity: .16, depthWrite: false, blending: THREE.AdditiveBlending }),
+    holoWire = new THREE.MeshBasicMaterial({ color: 0x8ff3ff, wireframe: true, transparent: true, opacity: .55, depthWrite: false });
+  function personaMesh(it, g) { const H = it.h, m = it.type === 'mujer', sit = it.pose === 'sentada', P = new THREE.Group(), V = (x, y, z) => new THREE.Vector3(x, y, z);
+    const part = (geo, a, b) => { [holoFill, holoWire].forEach(mt => { const o = new THREE.Mesh(geo, mt); if (b) { const dv = b.clone().sub(a); o.position.copy(a).add(b).multiplyScalar(.5); o.quaternion.setFromUnitVectors(UPV, dv.normalize()); } else o.position.copy(a); o.raycast = mt === holoFill ? o.raycast : () => {}; P.add(o); }); };
+    const cap = (r, a, b) => part(new THREE.CapsuleGeometry(r, Math.max(.01, a.distanceTo(b)), 3, 8), a, b);
+    const hip = sit ? .46 : .5 * H, sh = sit ? hip + .3 * H : .815 * H, hx = (m ? .058 : .052) * H, sx = (m ? .11 : .125) * H;
+    part(new THREE.SphereGeometry(.062 * H, 10, 8), V(0, sh + .1 * H, 0)); // cabeza
+    cap(.025 * H, V(0, sh + .01, 0), V(0, sh + .04 * H, 0)); // cuello
+    cap((m ? .075 : .085) * H, V(0, hip + .06 * H, 0), V(0, sh - .05 * H, 0)); // torso
+    if (m) cap(.07 * H, V(0, hip + .01, 0), V(0, hip + .08 * H, 0)); // cadera
+    [-1, 1].forEach(sd => { const x = sd * hx;
+      if (sit) { cap(.05 * H, V(x, hip, 0), V(x, hip, .24 * H)); cap(.038 * H, V(x, hip, .24 * H), V(x, .05, .26 * H)); }
+      else { cap(.05 * H, V(x, hip, 0), V(x, .27 * H, 0)); cap(.038 * H, V(x, .27 * H, 0), V(x, .045 * H, 0)); }
+      part(new THREE.BoxGeometry(.05 * H, .03 * H, .13 * H), sit ? V(x, .015 * H, .29 * H) : V(x, .015 * H, .04 * H)); // pie
+      const el = sit ? V(sd * (sx + .01), sh - .17 * H, .05 * H) : V(sd * (sx + .015), sh - .19 * H, 0);
+      cap(.03 * H, V(sd * sx, sh - .02 * H, 0), el); cap(.025 * H, el, sit ? V(sd * (sx - .03), hip + .03, .2 * H) : V(sd * (sx + .02), hip - .02 * H, .02)); });
+    const tag = label((c, W, Hh) => { c.textAlign = 'center'; c.fillStyle = 'rgba(4,14,26,.7)'; c.beginPath(); c.roundRect(0, 0, W, Hh, 14); c.fill(); c.fillStyle = '#8ff3ff'; c.font = '700 44px Archivo'; c.fillText(`${m ? 'Mujer' : 'Hombre'} ${fu(H)}`, W / 2, 58); }, 360, 80, .55);
+    tag.position.set(0, (sit ? sh + .2 * H : H) + .14, 0); tag.raycast = () => {}; P.add(tag); g.add(P); }
+  function personaPose() { const it = cur(); if (!it || !['hombre', 'mujer'].includes(it.type)) return; it.pose = it.pose === 'sentada' ? 'pie' : 'sentada'; place(it); outline(); save(); }
   function trussFlip() { const it = cur(); if (!it || it.type !== 'truss' || isLocked(members())) return; it.eje = it.eje === 'y' ? 'x' : 'y'; delete it.el; trussFix(it); clampIn(it); place(it); outline(); save(); }
   // caja de una pieza en el piso (x0,x1,z0,z1,y0,y1)
   const caja = o => { const [fw, fd] = footprint(o), y0 = o.y ?? 0; return [o.x - fw / 2, o.x + fw / 2, o.z - fd / 2, o.z + fd / 2, y0, y0 + o.h]; };
@@ -589,6 +611,7 @@ export function createTaller(ctx) {
     else if (it.type === 'mampara') add(new THREE.BoxGeometry(w, h, d), artMats(it), 0, h / 2, 0);
     else if (it.type === 'vacio') vacioMesh(it, g, add);
     else if (it.type === 'truss') trussMesh(it, g);
+    else if (it.type === 'hombre' || it.type === 'mujer') personaMesh(it, g);
     else if (CATALOG[it.type].luzK) luzMesh(it, g, add);
     if (it.color && !['mampara', 'led', 'modulo', 'tarima'].includes(it.type) && !CATALOG[it.type].luzK) { const m0 = g.children.find(o => o.isMesh && o.material.isMeshStandardMaterial); if (m0) m0.material.color.set(it.color); }
     if (isMesa(it) && st?.mont?.serv && st.mont.serv !== 'ninguno') servicio(g, it, st.mont.serv);
@@ -647,7 +670,7 @@ export function createTaller(ctx) {
     selTag = label((c, W, H) => { c.textAlign = 'center'; c.fillStyle = 'rgba(4,14,26,.85)'; c.beginPath(); c.roundRect(0, 0, W, H, 16); c.fill();
       const mv = drag?.gz && drag.txt; c.fillStyle = mv ? '#6fe7ff' : '#ffd36b'; c.font = '800 50px Archivo'; c.fillText(mv ? drag.txt : list.length > 1 ? (isMesa(it) && !it.g && multi.length < 2 ? `Mesa con ${list.length - 1} sillas${locked() ? ' · bloqueada' : ''}` : `${list.length} piezas${multi.length > 1 ? ' elegidas' : ' agrupadas'}`) : U === 100 ? `${Math.round(it.w * 100)} × ${Math.round(it.h * 100)} × ${Math.round(it.d * 100)} cm` : `${m1(it.w)} × ${m1(it.h)} × ${m1(it.d)} m`, W / 2, 64); }, 600, 92, 2.2);
     { const bb = boxOf(list), cc = bb.getCenter(new THREE.Vector3()); selTag.position.set(cc.x, bb.max.y + .6, cc.z); } world.add(selTag);
-    $('tSel').hidden = false; $('tSelN').textContent = CATALOG[it.type].n; $('sFormB').hidden = it.type !== 'modulo'; $('sTr').hidden = it.type !== 'truss'; $('sForm').textContent = 'Forma: ' + ({ caja: 'con volumen', dos: 'dos volúmenes' }[it.forma] || 'plano'); artInfo(it); vidInfo(it); modInfo(it); tarInfo(it); luzInfo(it); $('sW').value = sh(it.w); $('sH').value = sh(it.h); $('sD').value = sh(it.d); $('sC').value = it.color || '#' + (pieces.get(it.id).children.find(o => o.isMesh && o.material.isMeshStandardMaterial)?.material.color.getHexString() || 'ffffff'); }
+    $('tSel').hidden = false; $('tSelN').textContent = CATALOG[it.type].n; $('sFormB').hidden = it.type !== 'modulo'; $('sTr').hidden = it.type !== 'truss'; $('sPose').hidden = !['hombre', 'mujer'].includes(it.type); $('sForm').textContent = 'Forma: ' + ({ caja: 'con volumen', dos: 'dos volúmenes' }[it.forma] || 'plano'); artInfo(it); vidInfo(it); modInfo(it); tarInfo(it); luzInfo(it); $('sW').value = sh(it.w); $('sH').value = sh(it.h); $('sD').value = sh(it.d); $('sC').value = it.color || '#' + (pieces.get(it.id).children.find(o => o.isMesh && o.material.isMeshStandardMaterial)?.material.color.getHexString() || 'ffffff'); }
   function select(id) { sel = id; multi = []; outline(); }
 
   // ---------- grupos, flechas por eje, aro para girar y «dejar caer» (con mouse o con el láser del Quest) ----------
@@ -706,7 +729,7 @@ export function createTaller(ctx) {
     outline(); save(); }
   // ---------- mesas como grupo (cuántas, sillas, tipo, manteles) y capas que se prenden y apagan ----------
   const CAPAS = { mesas: ['Mesas', ['mesa', 'redonda']], sillas: ['Sillas', ['silla']], manteles: ['Manteles', []], pantallas: ['Pantallas y LED', ['pantalla', 'led']],
-    estructuras: ['Mamparas y estructuras', ['mampara', 'modulo', 'muro']], tarimas: ['Tarimas', ['tarima']], luces: ['Luces', ['luz', 'barra', 'direccional', 'seguidor', 'cabeza']] };
+    estructuras: ['Mamparas y estructuras', ['mampara', 'modulo', 'muro', 'truss', 'vacio']], personas: ['Personas', ['hombre', 'mujer']], tarimas: ['Tarimas', ['tarima']], luces: ['Luces', ['luz', 'barra', 'direccional', 'seguidor', 'cabeza']] };
   const capaDe = t => Object.keys(CAPAS).find(k => CAPAS[k][1].includes(t));
   const hidden = k => !!(st && st.hide && st.hide[k]);
   function applyVis(it) { const g = pieces.get(it.id); if (!g) return; g.visible = !hidden(capaDe(it.type)); g.traverse(o => { if (o.userData.mantel) o.visible = !hidden('manteles'); }); }
@@ -812,7 +835,7 @@ export function createTaller(ctx) {
       clampIn(n); st.items.push(n); place(n); ids.push(n.id); }); multi = []; sel = ids[0]; outline(); save(); };
   $('sDrop').onclick = dropSel; $('sUndo').onclick = undo; $('tUndo').onclick = undo; $('tRes').onclick = () => { const n = rescue(); $('mMsg').textContent = n ? `Regresé ${n} ${n === 1 ? 'pieza' : 'piezas'} al salón.` : 'Todas las piezas ya estaban dentro del salón.'; }; $('sGrp').onclick = groupSel; $('sUng').onclick = ungroupSel;
   const del = () => { const list = members(); if (!list.length) return; list.forEach(it => { const g = pieces.get(it.id); world.remove(g); pieces.delete(it.id); }); st.items = st.items.filter(o => !list.includes(o)); sel = null; multi = []; outline(); save(); };
-  $('sDel').onclick = del; $('sTr').onclick = trussFlip; $('sLk').onclick = () => { const n = lockSel(); $('mMsg').textContent = n ? `Bloqueé ${n} ${n === 1 ? 'pieza' : 'piezas'}. «Desbloquear todo» las suelta.` : ''; }; $('tUnlk').onclick = () => { const n = unlockAll(); $('mMsg').textContent = n ? `Desbloqueé ${n} ${n === 1 ? 'pieza' : 'piezas'}.` : 'No había piezas bloqueadas.'; };
+  $('sDel').onclick = del; $('sTr').onclick = trussFlip; $('sPose').onclick = personaPose; $('sLk').onclick = () => { const n = lockSel(); $('mMsg').textContent = n ? `Bloqueé ${n} ${n === 1 ? 'pieza' : 'piezas'}. «Desbloquear todo» las suelta.` : ''; }; $('tUnlk').onclick = () => { const n = unlockAll(); $('mMsg').textContent = n ? `Desbloqueé ${n} ${n === 1 ? 'pieza' : 'piezas'}.` : 'No había piezas bloqueadas.'; };
   $('tStart').onclick = () => { $('tClear').onclick(); st.items = starter(room); delete st.mont; st.items.forEach(it => { it.y = restY(it); place(it); }); drawMesas(); save(); };
   $('tClear').onclick = () => { st.items.forEach(it => { world.remove(pieces.get(it.id)); if (it.art) try { localStorage.removeItem(artKey(it.id)); } catch {} }); pieces.clear(); st.items = []; sel = null; outline(); drawMesas(); save(); };
   const num = (el, min, max) => { const v = parseFloat(String(el.value).replace(',', '.')) / (el.id[1] && /^[ts][WHD]$/.test(el.id) ? U : 1); return isFinite(v) ? Math.max(min, Math.min(max, v)) : null; };
@@ -926,7 +949,7 @@ export function createTaller(ctx) {
     xrSeat: rc => { const ph = rc.intersectObjects([...pieces.values()].filter(g => g.visible), true).find(h => h.object.visible && !isVac(st.items.find(o => o.id === h.object.userData.piece))); if (!ph) return null; const it = st.items.find(o => o.id === ph.object.userData.piece); return it && it.type === 'silla' ? { x: it.x, z: it.z, ang: it.ang ?? 0, dist: ph.distance } : null; },
     xrFloor: rc => { const ph = rc.intersectObjects([...pieces.values()].filter(g => g.visible), true).find(h => h.object.visible && !isVac(st.items.find(o => o.id === h.object.userData.piece))); return ph ? ph.distance : Infinity; },
     xrHit: rc => { if (rc.intersectObjects(gHandles, false)[0]) return true; const ph = rc.intersectObjects([...pieces.values()].filter(g => g.visible), true).find(h => h.object.visible && !lkd(h.object.userData.piece)); if (!ph) return false; const it = st.items.find(o => o.id === ph.object.userData.piece); return !!it && it.type !== 'silla' && it.type !== 'redonda' && it.type !== 'mesa'; },
-    xrDown: rc => down({ xr: rc }), xrMove: rc => move({ xr: rc }), xrUp: up, xrGrabAt: (p, q) => grabAt(p, q), trussFlip, lockSel, unlockAll, get lockedCount() { return st ? st.items.filter(o => o.lk).length : 0; }, xrHandMove: (p, q) => move({ xr: true, p, q }), propsStep, resetProps() { if (!st) return; st.props = {}; props.forEach(pr => { pr.free = false; pr.rest = true; pr.held = false; }); save(); }, get room() { return room; }, get selected() { return st ? cur() : null; },
+    xrDown: rc => down({ xr: rc }), xrMove: rc => move({ xr: rc }), xrUp: up, xrGrabAt: (p, q) => grabAt(p, q), trussFlip, personaPose, lockSel, unlockAll, get lockedCount() { return st ? st.items.filter(o => o.lk).length : 0; }, xrHandMove: (p, q) => move({ xr: true, p, q }), propsStep, resetProps() { if (!st) return; st.props = {}; props.forEach(pr => { pr.free = false; pr.rest = true; pr.held = false; }); save(); }, get room() { return room; }, get selected() { return st ? cur() : null; },
     enter(k, def) { key = 'mpp-taller-' + k; active = true; pieces.clear(); sel = null; multi = []; selBox = selTag = null;
       st = load(key); if (!st) { const r = { ...(def || DEFAULT_ROOM) }; st = { room: r, items: def ? [] : starter(r) }; } room = st.room; hist = []; snap = JSON.stringify(st);
       $('tpEj').textContent = st.touched ? '' : '· '+(room.name||'')+''; setUnit(U); drawRoom(); lucesReales = 0; vivas.clear(); st.items.forEach(place); setAmb(st.amb || 'trabajo', true); setCalidad(st.cal || 'alta'); outline(); drawMesas(); drawCapas(); drawBiblio(); P.hidden = false; const h3 = document.getElementById('hint3'); if (h3) { h3.dataset.t = h3.dataset.t || h3.textContent; h3.textContent = 'Arrastra el fondo para girar, la rueda o dos dedos para acercar. Arrastra una pieza para moverla.'; }
