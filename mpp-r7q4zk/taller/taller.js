@@ -19,7 +19,8 @@ const CATALOG = {
   led: { n: 'Pantalla LED', w: 3, h: 2, d: .1, mod: .5 },
   modulo: { n: 'Módulo de tela', w: 2.4, h: 3, d: .5 },
   hombre: { n: 'Persona hombre 1.75', w: .5, h: 1.75, d: .3 },
-  polar: { n: 'Hombre Polar (3D)', w: .56, h: 1.75, d: .32 },
+  polar: { n: 'Hombre 3D (dummy)', w: .57, h: 1.75, d: .31 },
+  polarM: { n: 'Mujer 3D (dummy)', w: .48, h: 1.65, d: .27 },
   mujer: { n: 'Persona mujer 1.65', w: .46, h: 1.65, d: .3 },
   truss: { n: 'Truss 20 × 20', w: 3, h: .2, d: .2 },
   corcho: { n: 'Corcho de investigación', w: 2, h: 1.4, d: .05 },
@@ -343,7 +344,58 @@ export function createTaller(ctx) {
       g.fillStyle = 'rgba(0,0,0,.18)'; for (let y = (t * 30) % 4; y < H; y += 4) g.fillRect(0, y, W, 1);
       tex.needsUpdate = true; clones.forEach(k => { k.needsUpdate = true; }); };
     frame(); setInterval(frame, 40); return { video, tex }; }
-  function vidFor(it) { if (it.vid === DEMO2) { if (!vids.has(DEMO2)) vids.set(DEMO2, mandoVideo()); return vids.get(DEMO2); }
+  // pantallas de tres: la central con la portada de la misión (deja aire para la presentación) y las laterales con ambiente vertical que no compite
+  const DEMO3 = 'demo:mision', DEMO3_ITEM = { k: DEMO3, name: 'Portada de misión (animación)', kind: 'vid', thumb: '' };
+  const DEMOA = 'demo:ambA', DEMOA_ITEM = { k: DEMOA, name: 'Ambiente agentes, lateral izq. (animación)', kind: 'vid', thumb: '' };
+  const DEMOB = 'demo:ambB', DEMOB_ITEM = { k: DEMOB, name: 'Ambiente agentes, lateral der. (animación)', kind: 'vid', thumb: '' };
+  /* reloj común de las tres pantallas (no se desfasan); __reloj fija la hora para pruebas */
+  const EPOCA = performance.now(); let relojFijo = null; const reloj = () => relojFijo ?? (performance.now() - EPOCA) / 1000;
+  /* rayo: cada 12 s un emisor aparece en la lateral izquierda, dispara, el rayo cruza la principal e impacta en la derecha.
+     Coordenadas del frente en metros (centro de la principal = 0, piso de pantalla = 0): laterales de 1 m pegadas a la orilla de la principal, más adelante: izq. −3.5…−2.5, principal −2.5…2.5, der. 2.5…3.5, alto 3 */
+  const RAYO = { ciclo: 12, sale: 8.4, v: 11, x0: -3.05, y0: 2.35, x1: 3.0, y1: 2.05 };
+  function rayo(g, t, W, H, xa, xb) { const R = RAYO, p = t % R.ciclo, X = x => (x - xa) / (xb - xa) * W, Y = y => H - y / 3 * H, m = W / (xb - xa) / 100; /* px por cm */
+    const yAt = x => R.y0 + (R.y1 - R.y0) * (x - R.x0) / (R.x1 - R.x0), tLlega = R.sale + (R.x1 - R.x0) / R.v;
+    if (xa < R.x0 && R.x0 < xb && p > 6.8 && p < 10.6) { /* emisor que aparece y se va */
+      const ent = Math.min(1, (p - 6.8) / .8), sal = p > 9.8 ? Math.min(1, (p - 9.8) / .8) : 0, k = ent * (1 - sal), ex = X(R.x0) - (1 - k) * 60 * m, ey = Y(R.y0);
+      g.save(); g.globalAlpha = k; g.fillStyle = '#1d232c'; g.strokeStyle = '#7d8b9a'; g.lineWidth = 2 * m;
+      g.fillRect(ex - 34 * m, ey - 9 * m, 40 * m, 18 * m); g.strokeRect(ex - 34 * m, ey - 9 * m, 40 * m, 18 * m); g.fillRect(ex + 6 * m, ey - 4 * m, 14 * m, 8 * m); g.fillRect(ex - 26 * m, ey + 9 * m, 10 * m, 16 * m);
+      const carga = p < R.sale ? Math.max(0, (p - 7.6) / (R.sale - 7.6)) : Math.max(0, 1 - (p - R.sale) / .6), r = (4 + 16 * carga) * m;
+      const gl = g.createRadialGradient(ex + 20 * m, ey, 0, ex + 20 * m, ey, r * 2.2); gl.addColorStop(0, 'rgba(255,255,255,' + carga + ')'); gl.addColorStop(.3, 'rgba(255,40,60,' + carga + ')'); gl.addColorStop(1, 'rgba(255,40,60,0)'); g.fillStyle = gl; g.beginPath(); g.arc(ex + 20 * m, ey, r * 2.2, 0, 7); g.fill(); g.restore(); }
+    if (p >= R.sale && p < tLlega + .7) { const cab = Math.min(R.x1, R.x0 + (p - R.sale) * R.v), col = Math.max(R.x0, cab - 3.2), fade = p > tLlega + .25 ? 1 - (p - tLlega - .25) / .45 : 1;
+      const a = Math.max(col, xa - .05), b = Math.min(cab, xb + .05); if (b > a) { g.save(); g.globalAlpha = fade; g.lineCap = 'round';
+        [[14, 'rgba(255,30,50,.25)'], [7, 'rgba(255,40,60,.8)'], [2.5, '#fff']].forEach(([w, c]) => { g.strokeStyle = c; g.lineWidth = w * m; g.beginPath(); g.moveTo(X(a), Y(yAt(a))); g.lineTo(X(b), Y(yAt(b))); g.stroke(); }); g.restore(); } }
+    if (xa < R.x1 && R.x1 < xb && p >= tLlega - .02) { const q = p - tLlega, ix = X(R.x1), iy = Y(R.y1);
+      if (q < 3.4) { g.save(); g.globalAlpha = Math.max(0, 1 - q / 3.4) * .9; g.fillStyle = '#120806'; g.beginPath(); g.ellipse(ix, iy, 22 * m, 16 * m, .3, 0, 7); g.fill(); g.strokeStyle = 'rgba(255,120,40,.8)'; g.lineWidth = 2 * m; g.beginPath(); g.ellipse(ix, iy, 22 * m, 16 * m, .3, 0, 7); g.stroke();
+        for (let i = 0; i < 7; i++) { const an = i * .9 + .4; g.beginPath(); g.moveTo(ix + Math.cos(an) * 18 * m, iy + Math.sin(an) * 13 * m); g.lineTo(ix + Math.cos(an) * 34 * m, iy + Math.sin(an) * 26 * m); g.stroke(); } g.restore(); }
+      if (q < .5) { const r = (30 + 160 * q) * m, gl = g.createRadialGradient(ix, iy, 0, ix, iy, r); gl.addColorStop(0, 'rgba(255,255,255,' + (1 - q * 2) + ')'); gl.addColorStop(.35, 'rgba(255,90,60,' + (1 - q * 2) * .8 + ')'); gl.addColorStop(1, 'rgba(255,40,60,0)'); g.fillStyle = gl; g.beginPath(); g.arc(ix, iy, r, 0, 7); g.fill(); }
+      if (q < 1.1) { let sd = 5; const rn = () => (sd = (sd * 16807) % 2147483647) / 2147483647; g.fillStyle = '#ffd36b';
+        for (let i = 0; i < 26; i++) { const an = Math.PI * (.55 + rn() * .9), sp = (60 + rn() * 140) * m, sx = ix + Math.cos(an) * sp * q, sy = iy + Math.sin(an) * sp * q * -1 + 240 * m * q * q; g.globalAlpha = 1 - q / 1.1; g.fillRect(sx, sy, 3 * m, 3 * m); } g.globalAlpha = 1; } } }
+  function canvasVid(W, H, draw) { const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    const clones = new Set(); tex.clone = function () { const k = THREE.CanvasTexture.prototype.clone.call(this); clones.add(k); k.addEventListener('dispose', () => clones.delete(k)); return k; };
+    const video = { videoWidth: W, videoHeight: H, duration: 20, paused: false, muted: true, play() { this.paused = false; return Promise.resolve(); }, pause() { this.paused = true; } };
+    const frame = () => { if (video.paused) return; draw(g, reloj(), W, H); tex.needsUpdate = true; clones.forEach(k => { k.needsUpdate = true; }); };
+    frame(); setInterval(frame, 40); return { video, tex }; }
+  function misionVideo() { return canvasVid(960, 576, (g, t, W, H) => {
+    g.fillStyle = '#03070d'; g.fillRect(0, 0, W, H); g.strokeStyle = 'rgba(94,231,255,.06)'; g.lineWidth = 1; for (let x = 0; x < W; x += 48) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); } for (let y = 0; y < H; y += 48) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+    const m = 34, L = 46; g.strokeStyle = 'rgba(94,231,255,.85)'; g.lineWidth = 3; [[m, m, 1, 1], [W - m, m, -1, 1], [m, H - m, 1, -1], [W - m, H - m, -1, -1]].forEach(([x, y, sx, sy]) => { g.beginPath(); g.moveTo(x + sx * L, y); g.lineTo(x, y); g.lineTo(x, y + sy * L); g.stroke(); });
+    g.textAlign = 'left'; g.font = '700 15px ui-monospace, monospace'; g.fillStyle = 'rgba(94,231,255,.8)'; g.fillText('EXPEDIENTE 0027 · NIVEL 5', m + 14, m + 28); g.textAlign = 'right'; g.fillStyle = Math.floor(t * 1.5) % 2 ? '#ff3c46' : 'rgba(255,60,70,.5)'; g.fillText('● EN VIVO', W - m - 14, m + 28);
+    g.textAlign = 'center'; g.fillStyle = '#e8f4ff'; g.font = '800 64px Archivo, sans-serif'; g.fillText('OPERACIÓN', W / 2, H / 2 - 10); g.fillStyle = 'rgba(94,231,255,.9)'; g.font = '600 20px Archivo, sans-serif'; g.fillText('TU PRESENTACIÓN VA AQUÍ', W / 2, H / 2 + 34);
+    const sy = (t * 70) % H; const gr = g.createLinearGradient(0, sy - 40, 0, sy); gr.addColorStop(0, 'rgba(94,231,255,0)'); gr.addColorStop(1, 'rgba(94,231,255,.18)'); g.fillStyle = gr; g.fillRect(0, sy - 40, W, 40);
+    g.font = '600 13px ui-monospace, monospace'; g.fillStyle = 'rgba(185,214,234,.75)'; g.fillText(`T+ ${String(Math.floor(t / 60)).padStart(2, '0')}:${String(Math.floor(t) % 60).padStart(2, '0')} · CANAL SEGURO`, W / 2, H - m - 14);
+    rayo(g, t, W, H, -2.5, 2.5); g.fillStyle = 'rgba(0,0,0,.16)'; for (let y = (t * 30) % 4; y < H; y += 4) g.fillRect(0, y, W, 1); }); }
+  function ambVideo(der) { let sd = der ? 29 : 11; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    const cols = Array.from({ length: 9 }, () => ({ v: 30 + rnd() * 70, o: rnd() * 1000, s: Array.from({ length: 40 }, () => Math.floor(rnd() * 16).toString(16).toUpperCase()) }));
+    return canvasVid(320, 960, (g, t, W, H) => { g.fillStyle = '#02060b'; g.fillRect(0, 0, W, H);
+      g.font = '700 16px ui-monospace, monospace'; g.textAlign = 'center'; cols.forEach((c, i) => { const x = 18 + i * 35; for (let j = 0; j < 40; j++) { const y = ((c.o + t * c.v + j * 22) % (H + 60)) - 30, a = j / 40; g.fillStyle = `rgba(94,231,255,${.06 + .3 * a})`; g.fillText(c.s[(j + Math.floor(t * 3)) % 40], x, y); } });
+      const rx = W / 2, ry = der ? 720 : 560, rr = 105; g.strokeStyle = 'rgba(125,255,154,.55)'; g.lineWidth = 2; [1, .66, .33].forEach(f => { g.beginPath(); g.arc(rx, ry, rr * f, 0, 7); g.stroke(); });
+      const a = t * (der ? -1.3 : 1.3); g.beginPath(); g.moveTo(rx, ry); g.arc(rx, ry, rr, a - .6, a); g.closePath(); g.fillStyle = 'rgba(125,255,154,.22)'; g.fill(); g.strokeStyle = '#7dff9a'; g.beginPath(); g.moveTo(rx, ry); g.lineTo(rx + Math.cos(a) * rr, ry + Math.sin(a) * rr); g.stroke();
+      const fy = der ? 470 : 790; g.lineWidth = 2; for (let i = 0; i < 9; i++) { const sc = (Math.sin(t * 2 - i * .5) + 1) / 2; g.strokeStyle = `rgba(94,231,255,${.2 + .6 * sc})`; g.beginPath(); g.ellipse(W / 2, fy + i * 3, 10 + i * 9, 16 + i * 10, 0, Math.PI * 1.05, Math.PI * 1.95); g.stroke(); }
+      for (let k = 0; k < 3; k++) { const p = ((t * .35 + k / 3) % 1), y = p * H; g.strokeStyle = `rgba(255,40,60,${.75 - .5 * Math.abs(p - .5)})`; g.lineWidth = 2; g.beginPath(); g.moveTo(der ? W : 0, y); g.lineTo(der ? 0 : W, y + (der ? -1 : 1) * 120); g.stroke(); }
+      g.font = '800 22px Archivo, sans-serif'; g.fillStyle = 'rgba(232,244,255,.85)'; g.fillText(der ? 'RASTREO' : 'VIGILANCIA', W / 2, der ? 860 : 100); g.font = '600 13px ui-monospace, monospace'; g.fillStyle = Math.floor(t * 1.2) % 2 ? '#ff3c46' : 'rgba(255,60,70,.45)'; g.fillText('SEÑAL ' + (der ? 'B' : 'A') + ' · ACTIVA', W / 2, der ? 885 : 125);
+      rayo(g, t, W, H, der ? 2.5 : -3.5, der ? 3.5 : -2.5); g.fillStyle = 'rgba(0,0,0,.16)'; for (let y = (t * 30) % 4; y < H; y += 4) g.fillRect(0, y, W, 1); }); }
+  const DEMOF = { [DEMO3]: misionVideo, [DEMOA]: () => ambVideo(false), [DEMOB]: () => ambVideo(true) };
+  function vidFor(it) { if (DEMOF[it.vid]) { if (!vids.has(it.vid)) vids.set(it.vid, DEMOF[it.vid]()); return vids.get(it.vid); }
+    if (it.vid === DEMO2) { if (!vids.has(DEMO2)) vids.set(DEMO2, mandoVideo()); return vids.get(DEMO2); }
     if (it.vid === DEMO) { if (!vids.has(DEMO)) vids.set(DEMO, demoVideo()); return vids.get(DEMO); }
     const v = vids.get(it.vid); if (v) return v.tex ? v : null; const k = it.vid; vids.set(k, { loading: true });
     idb.get(k).then(blob => { if (!blob) { vids.delete(k); return; } const video = document.createElement('video'); video.src = URL.createObjectURL(blob); video.loop = true; video.muted = true; video.playsInline = true;
@@ -374,8 +426,8 @@ export function createTaller(ctx) {
   $('vP').onclick = vidPlay; $('vS').onclick = vidSound; $('vX').onclick = () => { const it = cur(); if (!it) return; delete it.vid; delete it.vname; save(); place(it); vidInfo(it); };
   // ---------- biblioteca: impresiones y videos cargados antes, para usarlos dentro del Quest ----------
   const BKEY = 'mpp-taller-biblio';
-  const biblio = () => { let l; try { l = JSON.parse(localStorage.getItem(BKEY) || '[]'); } catch { l = []; } return l.filter(b => b.k !== DEMO && b.k !== DEMO2).concat(DEMO_ITEM, DEMO2_ITEM); };
-  const setBiblio = l => { try { localStorage.setItem(BKEY, JSON.stringify(l.filter(b => b.k !== DEMO && b.k !== DEMO2))); } catch {} drawBiblio(); };
+  const biblio = () => { let l; try { l = JSON.parse(localStorage.getItem(BKEY) || '[]'); } catch { l = []; } return l.filter(b => b.k !== DEMO && b.k !== DEMO2 && !DEMOF[b.k]).concat(DEMO_ITEM, DEMO2_ITEM, DEMO3_ITEM, DEMOA_ITEM, DEMOB_ITEM); };
+  const setBiblio = l => { try { localStorage.setItem(BKEY, JSON.stringify(l.filter(b => b.k !== DEMO && b.k !== DEMO2 && !DEMOF[b.k]))); } catch {} drawBiblio(); };
   function thumbOf(f, kind) { return new Promise(res => { const url = URL.createObjectURL(f), c = document.createElement('canvas'), done = el => { const w = el.videoWidth || el.width, h = el.videoHeight || el.height, k = 220 / Math.max(w, h);
       c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k)); try { c.getContext('2d').drawImage(el, 0, 0, c.width, c.height); res(c.toDataURL('image/jpeg', .7)); } catch { res(''); } URL.revokeObjectURL(url); };
     if (kind === 'img') { const im = new Image(); im.onload = () => done(im); im.onerror = () => res(''); im.src = url; }
@@ -754,13 +806,13 @@ export function createTaller(ctx) {
   function vacColors() { if (!st) return; st.items.forEach(v => { if (!isVac(v) && !llevaProy(v)) return; const g = pieces.get(v.id); if (!g) return; const bad = isVac(v) ? vacOcupado(v) : resOcupada(v);
       if (g.userData.bad !== bad) { g.userData.bad = bad; place(v); } }); }
   // Hombre Polar: modelo 3D propio (GLB junto a este archivo). Se carga una vez y cada pieza lo clona compartiendo geometría; ligero en el visor.
-  let polarGLB = null, polarCarga = null;
-  function polarMesh(it, g) { const s = it.h / 1.75;
-    if (polarGLB) { const m = polarGLB.clone(); m.scale.setScalar(s); g.add(m); return; }
-    const ph = new THREE.Mesh(new THREE.BoxGeometry(.56 * s, it.h, .32 * s), new THREE.MeshStandardMaterial({ color: 0x24324f, transparent: true, opacity: .35 })); ph.position.y = it.h / 2; g.add(ph);
-    if (!polarCarga) { const lig = /OculusBrowser|Quest/i.test(navigator.userAgent); polarCarga = new GLTFLoader().loadAsync(new URL(lig ? './hombre-polar-ligero.glb' : './hombre-polar.glb', import.meta.url).href)
-      .then(gl => { polarGLB = gl.scene; polarGLB.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); st.items.filter(o => o.type === 'polar').forEach(place); })
-      .catch(() => { polarCarga = null; }); } }
+  const DUMMY = { polar: ['hombre-dummy', 'hombre-dummy-ligero', 1.75, .57, .31], polarM: ['mujer-dummy', 'mujer-dummy-ligera', 1.65, .48, .27] }, dummyGLB = {}, dummyCarga = {};
+  function polarMesh(it, g) { const [f, fl, H0, W0, D0] = DUMMY[it.type], s = it.h / H0;
+    if (dummyGLB[it.type]) { const m = dummyGLB[it.type].clone(); m.scale.setScalar(s); g.add(m); return; }
+    const ph = new THREE.Mesh(new THREE.BoxGeometry(W0 * s, it.h, D0 * s), new THREE.MeshStandardMaterial({ color: 0x24324f, transparent: true, opacity: .35 })); ph.position.y = it.h / 2; g.add(ph);
+    if (!dummyCarga[it.type]) { const lig = /OculusBrowser|Quest/i.test(navigator.userAgent); dummyCarga[it.type] = new GLTFLoader().loadAsync(new URL('./' + (lig ? fl : f) + '.glb', import.meta.url).href)
+      .then(gl => { dummyGLB[it.type] = gl.scene; gl.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); st.items.filter(o => o.type === it.type).forEach(place); })
+      .catch(() => { delete dummyCarga[it.type]; }); } }
   function makeMesh(it) {
     const g = new THREE.Group(), { w, h, d } = it, add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; };
     if (it.type === 'pantalla') { add(new THREE.BoxGeometry(w, h, Math.min(d, .05)), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: .35, roughness: .9 }), 0, h / 2, 0); // retroproyección: lienzo blanco, sin marco ni patas
@@ -862,7 +914,7 @@ export function createTaller(ctx) {
     else if (it.type === 'vacio') vacioMesh(it, g, add);
     else if (it.type === 'truss') trussMesh(it, g);
     else if (it.type === 'hombre' || it.type === 'mujer') personaMesh(it, g);
-    else if (it.type === 'polar') polarMesh(it, g);
+    else if (DUMMY[it.type]) polarMesh(it, g);
     else if (CATALOG[it.type].luzK) luzMesh(it, g, add);
     if (it.color && !['mampara', 'led', 'modulo', 'tarima'].includes(it.type) && !CATALOG[it.type].luzK) { const m0 = g.children.find(o => o.isMesh && o.material.isMeshStandardMaterial); if (m0) m0.material.color.set(it.color); }
     if (isMesa(it) && st?.mont?.serv && st.mont.serv !== 'ninguno') servicio(g, it, st.mont.serv);
@@ -995,7 +1047,7 @@ export function createTaller(ctx) {
     outline(); save(); }
   // ---------- mesas como grupo (cuántas, sillas, tipo, manteles) y capas que se prenden y apagan ----------
   const CAPAS = { mesas: ['Mesas', ['mesa', 'redonda']], sillas: ['Sillas', ['silla']], manteles: ['Manteles', []], pantallas: ['Pantallas y LED', ['pantalla', 'led']],
-    estructuras: ['Mamparas y estructuras', ['mampara', 'modulo', 'muro', 'truss', 'vacio']], personas: ['Personas', ['hombre', 'mujer', 'polar']], tarimas: ['Tarimas', ['tarima']], luces: ['Luces', ['luz', 'barra', 'direccional', 'seguidor', 'cabeza']] };
+    estructuras: ['Mamparas y estructuras', ['mampara', 'modulo', 'muro', 'truss', 'vacio']], personas: ['Personas', ['hombre', 'mujer', 'polar', 'polarM']], tarimas: ['Tarimas', ['tarima']], luces: ['Luces', ['luz', 'barra', 'direccional', 'seguidor', 'cabeza']] };
   const capaDe = t => Object.keys(CAPAS).find(k => CAPAS[k][1].includes(t));
   const hidden = k => !!(st && st.hide && st.hide[k]);
   function applyVis(it) { const g = pieces.get(it.id); if (!g) return; g.visible = !hidden(capaDe(it.type)); g.traverse(o => { if (o.userData.mantel) o.visible = !hidden('manteles'); }); }
@@ -1061,7 +1113,7 @@ export function createTaller(ctx) {
   // ---------- acciones ----------
   const uid = () => Math.random().toString(36).slice(2, 9);
   // escenografía lista «Agentes secretos»: se suma al montaje sin borrar nada; cada pieza queda editable y se deshace de un golpe
-  const ESCENAS = { agentes: 'Sobre tu escenario (corcho y equipo)', boveda: 'La bóveda', laser: 'Túnel láser', expediente: 'Expediente clasificado', flotante: 'Pantalla flotante' };
+  const ESCENAS = { tres: 'Tres pantallas (misión y ambiente)', agentes: 'Sobre tu escenario (corcho y equipo)', boveda: 'La bóveda', laser: 'Túnel láser', expediente: 'Expediente clasificado', flotante: 'Pantalla flotante' };
   function escenografia(k) { if (!ESCENAS[k]) return '';
     /* si el montaje ya tiene templete, la escenografía se arma sobre él y no agrega otro */
     const T0 = st.items.filter(o => o.type === 'tarima').sort((a, b) => b.w * b.d - a.w * a.d)[0], fdT = T0 ? footprint(T0)[1] : 0;
@@ -1111,7 +1163,16 @@ export function createTaller(ctx) {
       [-1, 1].forEach(sx => mk({ type: 'modulo', w: 1.5, h: Math.min(2.4, room.h), d: .5, x: sx * Math.min(4.6, room.w / 2 - .9), z: zf + 3.1, vert: true, vid: DEMO2, vname: DEMO2_ITEM.name, color: '#15171c' }));
       mk({ type: 'hombre', w: .5, h: 1.75, d: .3, x: -.8, z: zl + 1.8, el: .4 }); mk({ type: 'mujer', w: .46, h: 1.65, d: .3, x: .8, z: zl + 1.8, el: .4 });
       return cierre(`LED de 5 × 3 m flotando a ${fu(ly)} del piso, colgada de un marco de truss con dos cabezas azules; ${T0 ? '' : 'tarima baja, '}dos verticales Polar y dos personas para ver la escala.`); }
-    if (L0 && frame.length) { /* su estructura se queda: los laterales se visten como paredes de agentes (corcho a la izquierda, equipo a la derecha) */
+    if (k === 'tres') { /* su modelo de tres pantallas: la central es la principal (portada de misión) y las laterales hacen ambiente; si no las tiene, se arman sobre el templete */
+      const yb = T0 ? T0.h : 0, zc = L0 ? L0.z : T0 ? T0.z - fdT / 2 + .45 : -room.d / 2 + .8, cx = L0 ? L0.x : T0 ? T0.x : 0;
+      let C = L0; if (!C) { C = mk({ type: 'led', w: 5, h: 3, d: .1, x: 0, z: zc, el: yb }); }
+      const lat = [-1, 1].map(sg => st.items.filter(o => o.type === 'led' && o !== C && sg * (o.x - C.x) > C.w / 2 - .2 && Math.abs(o.x - C.x) < C.w / 2 + 3 && Math.abs(o.z - C.z) < 2.5).sort((a, b) => b.h - a.h)[0]);
+      let nuevos = 0; const L = lat.map((o, i) => { if (o) return o; nuevos++; const sg = i ? 1 : -1; return mk({ type: 'led', w: 1, h: 3, d: .1, x: C.x - dx + sg * (C.w / 2 + .5), z: C.z + .6, el: C.el ?? yb }); });
+      C.vid = DEMO3; C.vname = DEMO3_ITEM.name; delete C.off; delete C.apag; place(C); if (!nu.includes(C)) nu.push(C);
+      L.forEach((o, i) => { const D = i ? DEMOB_ITEM : DEMOA_ITEM; o.vid = D.k; o.vname = D.name; delete o.off; delete o.apag; place(o); if (!nu.includes(o)) nu.push(o); });
+      sel = C.id; multi = []; outline(); save();
+      return `Listo «${ESCENAS[k]}»: la pantalla central lleva la portada de la misión con espacio para tu presentación, y las laterales llevan ambiente (radar, código, huella y láseres), una distinta de cada lado.${nuevos ? ` No encontré ${nuevos === 2 ? 'tus dos pantallas laterales' : 'una de tus pantallas laterales'} y la agregué de 1 × 3 m sobre el templete.` : ' Tus pantallas se quedan donde están; solo cambié lo que muestran.'} Deshacer lo regresa.`; }
+    if (k === 'agentes' && L0 && frame.length) { /* su estructura se queda: los laterales se visten como paredes de agentes (corcho a la izquierda, equipo a la derecha) */
       const yawOf = o => o.ang ?? o.rot * Math.PI / 2, sides = [-1, 1].map(sg => frame.filter(o => sg * (o.x - L0.x) > L0.w / 2 - .05).sort((a, b) => b.w * b.h - a.w * a.h)[0]);
       L0.vid = DEMO2; L0.vname = DEMO2_ITEM.name; place(L0); nu.push(L0); let hechos = 0;
       sides.forEach((lat, i) => { if (!lat) return; const yw = yawOf(lat); let nx = Math.sin(yw), nz = Math.cos(yw); if (nz < 0) { nx = -nx; nz = -nz; }
@@ -1312,7 +1373,7 @@ export function createTaller(ctx) {
     setDim(target, k, v) { if (target === 'room') { room[k] = Math.max(2, Math.min(k === 'h' ? 20 : 80, v)); resize(); return; } const it = cur(); if (!it) return;
       if (it.type === 'led' && k !== 'd') v = Math.max(.5, Math.round(v / .5) * .5); it[k] = Math.max(.01, Math.min(40, v)); clampIn(it); (it.zonas || []).forEach(q => clampZona(it, q)); place(it); followLeds(it); if (it.tira) packTira(it.tira); outline(); save(); },
     get escenario() { const it = st && cur(); if (!it || it.type !== 'modulo') return null; const z = it.zonas || []; return { guia: !it.offGuia, est: !!it.verEst, proy: !it.noProy, nProy: it.nProy === 2 ? 2 : 1, vert: !!it.vert, abajo: !!it.desdeAbajo, vents: !it.noProy ? ventanas(it).map(v => v.y0) : [], tira: it.tira ? tiraOf(it).length : 0, imp: !it.offImp, pro: !it.offPro, luz: !!it.luz && !it.offLuz, zonas: z.length, z: zSel, zona: z[zSel] || null, video: it.vname || '' }; },
-    _pick(ids) { multi = ids.slice(); sel = ids[0]; outline(); }, get _items() { return st ? st.items : []; },
+    _pick(ids) { multi = ids.slice(); sel = ids[0]; outline(); }, _reloj(v) { relojFijo = v; }, get _items() { return st ? st.items : []; },
     get forros() { return { cub: Object.entries(CUBIERTAS).map(([k, [n, c]]) => ({ k, n, c })), fal: Object.entries(FALDAS).map(([k, [n, c]]) => ({ k, n, c })) }; },
     get color() { const it = st && cur(); return it ? (CATALOG[it.type].luzK ? lv(it, 'col') : it.color) || null : null; }, setColor(c) { if (members().some(o => CATALOG[o.type].luzK)) { setLuz({ col: c, modo: 'fijo' }); return; } const list = members().filter(o => o.type !== 'silla' && !CATALOG[o.type].luzK); if (!list.length) return; list.forEach(o => { o.color = c; place(o); }); outline(); save(); },
     setLuz, setAmb, setCalidad: q => { setCalidad(q); save(); }, get calidad() { return st?.cal || 'alta'; }, get amb() { return st?.amb || 'trabajo'; }, get sala() { return st ? zonasSala().map(z => ({ ...z })) : []; }, get zsel() { return [...zsel]; }, set zsel(v) { zsel = new Set(v.length ? v : [0]); salaUI(); }, setSala, LPAL,
