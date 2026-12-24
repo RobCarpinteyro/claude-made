@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
 import { XRHandModelFactory } from 'three/addons/webxr/XRHandModelFactory.js';
-import { createTaller } from './taller.js?v=1798125887';
+import { createTaller } from './taller.js?v=1798126254';
 
 const $ = id => document.getElementById(id);
 const V3 = $('v3'), canvas = $('c3');
@@ -15,7 +15,7 @@ R.xr.enabled = true; R.xr.setReferenceSpaceType('local-floor');
 const S = new THREE.Scene(); S.background = new THREE.Color(0x04070d);
 const C = new THREE.PerspectiveCamera(58, 1, .05, 300);
 const rig = new THREE.Group(); rig.add(C); S.add(rig);
-const VER = '24 dic 10:15 am'; { const e = document.getElementById('ver'); if (e) e.textContent = 'versión ' + VER; }
+const VER = '24 dic 10:35 am'; { const e = document.getElementById('ver'); if (e) e.textContent = 'versión ' + VER; }
 const O = new OrbitControls(C, canvas); O.enableDamping = true; O.dampingFactor = .08; O.enablePan = false;
 S.add(new THREE.HemisphereLight(0xcfe8ff, 0x0a1020, 1.1));
 const sun = new THREE.DirectionalLight(0xffffff, 1.2); sun.position.set(6, 12, 8); S.add(sun);
@@ -81,14 +81,14 @@ function layout() { const r = taller.room, it = taller.selected, L = [];
     if (r) [['w', '↔'], ['d', '↕'], ['h', '⇡']].forEach(([k, s], i) => L.push({ x: 32 + i * 176, y: 14, w: 168, h: 62, txt: `${s} ${fmt(r[k])}`, sm: true, fn: () => openPad('room', k), on: false }));
     L.push({ head: 'Agregar', y: 128 }, { x: PW - 32 - 300, y: 82, w: 300, h: 56, txt: 'Mesas y capas ›', fn: () => { mode = 'mesas'; } });
     row(146, [['Pantalla', () => add('pantalla')], ['LED', () => add('led')], ['Mampara', () => add('mampara')], ['Módulo', () => add('modulo')], ['Truss', () => add('truss')], ['Personas ›', () => { mode = 'pers'; }]]);
-    row(240, [['Tarima', () => add('tarima')], ['Mesa red.', () => add('redonda')], ['Silla', () => add('silla')], ['Vacío', () => add('vacio')], ['Luces ›', () => { mode = 'luces'; }], ['Agentes secretos ›', () => { mode = 'escAg'; }]]);
+    row(240, [['Tarima', () => add('tarima')], ['Mesa red.', () => add('redonda')], ['Silla', () => add('silla')], ['Vacío', () => add('vacio')], ['Telón', () => add('telon')], ['Luces ›', () => { mode = 'luces'; }], ['Agentes secretos ›', () => { mode = 'escAg'; }]]);
     const n = taller.multiCount; L.push({ head: n > 1 ? `${n} piezas elegidas` : it ? `Pieza: ${it.type === 'vacio' ? 'espacio vacío (acceso)' : it.type}${taller.grouped ? ' (en grupo)' : ''}` : taller.multiMode ? 'Toca las piezas que quieras juntar' : 'Pieza: apunta a una y jala el gatillo', y: 376 });
     if (it) { if (['hombre', 'mujer', 'polar', 'polarM'].includes(it.type)) row(394, [[`Estatura ${fmt(it.h)}`, () => openPad('piece', 'h')]]); else if (it.type === 'truss') { const k = it.eje === 'y' ? 'h' : 'w'; row(394, [[`Largo ${fmt(it[k])}`, () => openPad('piece', k)], [`Inclinar ${it.tz || 0}°`, () => { mode = 'pad'; pad = { target: 'tang', k: 'tz', n: 'Inclinar el truss', buf: '' }; }], [`Rodar ${it.tx || 0}°`, () => { mode = 'pad'; pad = { target: 'tang', k: 'tx', n: 'Rodar el truss sobre su eje', buf: '' }; }]]); } else row(394, ['w', 'h', 'd'].map(k => [`${T[k]} ${fmt(it[k])}`, () => openPad('piece', k)]));
       row(488, [['Traer aquí', carry], ['Girar', () => $('sRot').click()], ['Duplicar', () => { msg = taller.dupSel() || ''; }], ['Alinear ›', () => { mode = 'al'; msg = ''; }], ...(it.type === 'modulo' ? [['Forma', () => $('sForm').click()]] : []), ['Borrar', () => $('sDel').click()]]);
       row(582, [['Dejar caer', () => taller.drop()], ['Elegir varias', () => { taller.multiMode = !taller.multiMode; }, taller.multiMode],
         ...(['luz', 'barra', 'direccional', 'seguidor', 'cabeza'].includes(it.type) ? [['🎨 Color ›', () => { mode = 'color'; }], ['Luz ›', () => { mode = 'luzp'; }]] : []),
         ...(it.type === 'tarima' ? [['Tarima ›', () => { mode = 'forro'; }]] : []), ...(it.type === 'truss' ? [[it.eje === 'y' ? 'Acostar' : 'Parar', () => taller.trussFlip()]] : []), ...(['hombre', 'mujer'].includes(it.type) ? [[it.pose === 'sentada' ? 'Pararla' : 'Sentarla', () => taller.personaPose()]] : []),
-        ...(['mampara', 'muro', 'modulo', 'pantalla', 'redonda', 'mesa'].includes(it.type) ? [['Color ›', () => { mode = 'color'; }]] : []),
+        ...(['mampara', 'muro', 'telon', 'modulo', 'pantalla', 'redonda', 'mesa'].includes(it.type) ? [['Color ›', () => { mode = 'color'; }]] : []),
         ...(it.type === 'modulo' ? [['Escenario ›', () => { mode = 'esc'; }]] : it.type === 'mampara' ? [['Impresión ›', () => { mode = 'biblio'; }]] : it.type === 'led' || it.type === 'pantalla' ? [['Video ›', () => { mode = 'biblio'; }], [it.apag ? '⏻ Encender' : '⏻ Apagar', () => taller.pwr(), !it.apag]] : []),
         ...(n > 1 ? [['Agrupar', () => { taller.group(); taller.multiMode = false; }]] : taller.grouped ? [['Desagrupar', () => taller.ungroup()]] : [])]);
       const lc = taller.lockedCount; row(668, [[n > 1 ? `🔒 Bloquear las ${n}` : '🔒 Bloquear (ya no se elige)', () => { const k = taller.lockSel(); msg = k ? `Bloqueé ${k} ${k === 1 ? 'pieza' : 'piezas'}` : ''; }], ...(lc ? [[`🔓 Desbloquear todo (${lc})`, () => { taller.unlockAll(); msg = ''; }]] : [])], 54); }

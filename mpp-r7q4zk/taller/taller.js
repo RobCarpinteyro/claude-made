@@ -15,6 +15,7 @@ const CATALOG = {
   redonda: { n: 'Mesa redonda', w: 1.8, h: .75, d: 1.8 },
   silla: { n: 'Silla', w: .5, h: .9, d: .5 },
   muro: { n: 'Muro', w: 3, h: 3, d: .2 },
+  telon: { n: 'Telón (cortina con riel)', w: 6, h: 4, d: .25 },
   mampara: { n: 'Mampara', w: 3, h: 2.4, d: .1 },
   led: { n: 'Pantalla LED', w: 3, h: 2, d: .1, mod: .5 },
   modulo: { n: 'Módulo de tela', w: 2.4, h: 3, d: .5 },
@@ -883,6 +884,11 @@ export function createTaller(ctx) {
       add(new THREE.BoxGeometry(Math.min(.55, w * .3), .38, .12), new THREE.MeshStandardMaterial({ color: 0x9aa2ad, roughness: .25, metalness: .9 }), -w / 4, .19, .02); /* maletín */
       add(new THREE.TorusGeometry(.09, .015, 8, 20, Math.PI), neg, w / 3, h * .88, -d / 2 + .08); /* audífonos colgados */
       [-1, 1].forEach(a => add(new THREE.BoxGeometry(.03, h * .25, .03), met, a * w * .3, h * .85, -d / 2 + .06)); }
+    else if (it.type === 'telon') { /* riel arriba y la cortina cae plisada; el color, el ancho, el alto y el fondo de los pliegues los pone él */
+      const rr = .08, ch = Math.max(.2, h - rr), nP = Math.max(4, Math.round(w / .22)), geo = new THREE.PlaneGeometry(w, ch, nP * 6, 6), pos = geo.attributes.position, amp = Math.max(.02, (d - .06) / 2);
+      for (let i = 0; i < pos.count; i++) { const x = pos.getX(i); pos.setZ(i, Math.sin((x + w / 2) / w * nP * Math.PI * 2) * amp); } geo.computeVertexNormals();
+      const tela = new THREE.MeshStandardMaterial({ color: it.color || '#6b0f1a', roughness: .85, metalness: 0, side: THREE.DoubleSide });
+      add(geo, tela, 0, ch / 2, 0); add(new THREE.BoxGeometry(w + .1, rr, rr), new THREE.MeshStandardMaterial({ color: 0x2a2d33, roughness: .4, metalness: .8 }), 0, ch + rr / 2, 0); }
     else if (it.type === 'muro') add(new THREE.BoxGeometry(w, h, d), mat(0xf2f4f7), 0, h / 2, 0);
     else if (it.type === 'led') { // gabinetes de 50 × 50 cm, 10 cm de fondo; frente oscuro translúcido y estructura de plástico atrás
       const bt = ledBack.clone(); bt.needsUpdate = true; bt.repeat.set(w / .5, h / .5);
@@ -917,7 +923,7 @@ export function createTaller(ctx) {
     else if (it.type === 'hombre' || it.type === 'mujer') personaMesh(it, g);
     else if (DUMMY[it.type]) polarMesh(it, g);
     else if (CATALOG[it.type].luzK) luzMesh(it, g, add);
-    if (it.color && !['mampara', 'led', 'modulo', 'tarima'].includes(it.type) && !CATALOG[it.type].luzK) { const m0 = g.children.find(o => o.isMesh && o.material.isMeshStandardMaterial); if (m0) m0.material.color.set(it.color); }
+    if (it.color && !['mampara', 'led', 'modulo', 'tarima', 'telon'].includes(it.type) && !CATALOG[it.type].luzK) { const m0 = g.children.find(o => o.isMesh && o.material.isMeshStandardMaterial); if (m0) m0.material.color.set(it.color); }
     if (isMesa(it) && st?.mont?.serv && st.mont.serv !== 'ninguno') servicio(g, it, st.mont.serv);
     g.traverse(o => { if (o.isMesh) o.userData.piece = it.id; });
     return g;
@@ -1048,7 +1054,7 @@ export function createTaller(ctx) {
     outline(); save(); }
   // ---------- mesas como grupo (cuántas, sillas, tipo, manteles) y capas que se prenden y apagan ----------
   const CAPAS = { mesas: ['Mesas', ['mesa', 'redonda']], sillas: ['Sillas', ['silla']], manteles: ['Manteles', []], pantallas: ['Pantallas y LED', ['pantalla', 'led']],
-    estructuras: ['Mamparas y estructuras', ['mampara', 'modulo', 'muro', 'truss', 'vacio']], personas: ['Personas', ['polar', 'polarM']], tarimas: ['Tarimas', ['tarima']], luces: ['Luces', ['luz', 'barra', 'direccional', 'seguidor', 'cabeza']] };
+    estructuras: ['Mamparas y estructuras', ['mampara', 'modulo', 'muro', 'telon', 'truss', 'vacio']], personas: ['Personas', ['polar', 'polarM']], tarimas: ['Tarimas', ['tarima']], luces: ['Luces', ['luz', 'barra', 'direccional', 'seguidor', 'cabeza']] };
   const capaDe = t => Object.keys(CAPAS).find(k => CAPAS[k][1].includes(t));
   const hidden = k => !!(st && st.hide && st.hide[k]);
   function applyVis(it) { const g = pieces.get(it.id); if (!g) return; g.visible = !hidden(capaDe(it.type)); g.traverse(o => { if (o.userData.mantel) o.visible = !hidden('manteles'); }); }
