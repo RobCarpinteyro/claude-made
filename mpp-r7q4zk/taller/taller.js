@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const SNAP = .25, RS = v => Math.round(v / SNAP) * SNAP, m1 = v => (Math.round(v * 100) / 100).toFixed(2).replace(/\.?0+$/, '');
 const CATALOG = {
@@ -18,6 +19,7 @@ const CATALOG = {
   led: { n: 'Pantalla LED', w: 3, h: 2, d: .1, mod: .5 },
   modulo: { n: 'Módulo de tela', w: 2.4, h: 3, d: .5 },
   hombre: { n: 'Persona hombre 1.75', w: .5, h: 1.75, d: .3 },
+  polar: { n: 'Hombre Polar (3D)', w: .56, h: 1.75, d: .32 },
   mujer: { n: 'Persona mujer 1.65', w: .46, h: 1.65, d: .3 },
   truss: { n: 'Truss 20 × 20', w: 3, h: .2, d: .2 },
   corcho: { n: 'Corcho de investigación', w: 2, h: 1.4, d: .05 },
@@ -751,6 +753,14 @@ export function createTaller(ctx) {
       if (!opts.length) return; opts.sort((p, q) => Math.abs(p[0]) - Math.abs(q[0])); const [dv, k] = opts[0]; it[k] += dv + Math.sign(dv) * .005; it.free = true; } }
   function vacColors() { if (!st) return; st.items.forEach(v => { if (!isVac(v) && !llevaProy(v)) return; const g = pieces.get(v.id); if (!g) return; const bad = isVac(v) ? vacOcupado(v) : resOcupada(v);
       if (g.userData.bad !== bad) { g.userData.bad = bad; place(v); } }); }
+  // Hombre Polar: modelo 3D propio (GLB junto a este archivo). Se carga una vez y cada pieza lo clona compartiendo geometría; ligero en el visor.
+  let polarGLB = null, polarCarga = null;
+  function polarMesh(it, g) { const s = it.h / 1.75;
+    if (polarGLB) { const m = polarGLB.clone(); m.scale.setScalar(s); g.add(m); return; }
+    const ph = new THREE.Mesh(new THREE.BoxGeometry(.56 * s, it.h, .32 * s), new THREE.MeshStandardMaterial({ color: 0x24324f, transparent: true, opacity: .35 })); ph.position.y = it.h / 2; g.add(ph);
+    if (!polarCarga) { const lig = /OculusBrowser|Quest/i.test(navigator.userAgent); polarCarga = new GLTFLoader().loadAsync(new URL(lig ? './hombre-polar-ligero.glb' : './hombre-polar.glb', import.meta.url).href)
+      .then(gl => { polarGLB = gl.scene; polarGLB.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); st.items.filter(o => o.type === 'polar').forEach(place); })
+      .catch(() => { polarCarga = null; }); } }
   function makeMesh(it) {
     const g = new THREE.Group(), { w, h, d } = it, add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; };
     if (it.type === 'pantalla') { add(new THREE.BoxGeometry(w, h, Math.min(d, .05)), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: .35, roughness: .9 }), 0, h / 2, 0); // retroproyección: lienzo blanco, sin marco ni patas
@@ -852,6 +862,7 @@ export function createTaller(ctx) {
     else if (it.type === 'vacio') vacioMesh(it, g, add);
     else if (it.type === 'truss') trussMesh(it, g);
     else if (it.type === 'hombre' || it.type === 'mujer') personaMesh(it, g);
+    else if (it.type === 'polar') polarMesh(it, g);
     else if (CATALOG[it.type].luzK) luzMesh(it, g, add);
     if (it.color && !['mampara', 'led', 'modulo', 'tarima'].includes(it.type) && !CATALOG[it.type].luzK) { const m0 = g.children.find(o => o.isMesh && o.material.isMeshStandardMaterial); if (m0) m0.material.color.set(it.color); }
     if (isMesa(it) && st?.mont?.serv && st.mont.serv !== 'ninguno') servicio(g, it, st.mont.serv);
@@ -984,7 +995,7 @@ export function createTaller(ctx) {
     outline(); save(); }
   // ---------- mesas como grupo (cuántas, sillas, tipo, manteles) y capas que se prenden y apagan ----------
   const CAPAS = { mesas: ['Mesas', ['mesa', 'redonda']], sillas: ['Sillas', ['silla']], manteles: ['Manteles', []], pantallas: ['Pantallas y LED', ['pantalla', 'led']],
-    estructuras: ['Mamparas y estructuras', ['mampara', 'modulo', 'muro', 'truss', 'vacio']], personas: ['Personas', ['hombre', 'mujer']], tarimas: ['Tarimas', ['tarima']], luces: ['Luces', ['luz', 'barra', 'direccional', 'seguidor', 'cabeza']] };
+    estructuras: ['Mamparas y estructuras', ['mampara', 'modulo', 'muro', 'truss', 'vacio']], personas: ['Personas', ['hombre', 'mujer', 'polar']], tarimas: ['Tarimas', ['tarima']], luces: ['Luces', ['luz', 'barra', 'direccional', 'seguidor', 'cabeza']] };
   const capaDe = t => Object.keys(CAPAS).find(k => CAPAS[k][1].includes(t));
   const hidden = k => !!(st && st.hide && st.hide[k]);
   function applyVis(it) { const g = pieces.get(it.id); if (!g) return; g.visible = !hidden(capaDe(it.type)); g.traverse(o => { if (o.userData.mantel) o.visible = !hidden('manteles'); }); }

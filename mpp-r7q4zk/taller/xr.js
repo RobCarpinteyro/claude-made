@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
 import { XRHandModelFactory } from 'three/addons/webxr/XRHandModelFactory.js';
-import { createTaller } from './taller.js?v=1798124332';
+import { createTaller } from './taller.js?v=1798124831';
 
 const $ = id => document.getElementById(id);
 const V3 = $('v3'), canvas = $('c3');
@@ -15,7 +15,7 @@ R.xr.enabled = true; R.xr.setReferenceSpaceType('local-floor');
 const S = new THREE.Scene(); S.background = new THREE.Color(0x04070d);
 const C = new THREE.PerspectiveCamera(58, 1, .05, 300);
 const rig = new THREE.Group(); rig.add(C); S.add(rig);
-const VER = '24 dic 9:25 am'; { const e = document.getElementById('ver'); if (e) e.textContent = 'versión ' + VER; }
+const VER = '24 dic 9:30 am'; { const e = document.getElementById('ver'); if (e) e.textContent = 'versión ' + VER; }
 const O = new OrbitControls(C, canvas); O.enableDamping = true; O.dampingFactor = .08; O.enablePan = false;
 S.add(new THREE.HemisphereLight(0xcfe8ff, 0x0a1020, 1.1));
 const sun = new THREE.DirectionalLight(0xffffff, 1.2); sun.position.set(6, 12, 8); S.add(sun);
@@ -83,7 +83,7 @@ function layout() { const r = taller.room, it = taller.selected, L = [];
     row(146, [['Pantalla', () => add('pantalla')], ['LED', () => add('led')], ['Mampara', () => add('mampara')], ['Módulo', () => add('modulo')], ['Truss', () => add('truss')], ['Personas ›', () => { mode = 'pers'; }]]);
     row(240, [['Tarima', () => add('tarima')], ['Mesa red.', () => add('redonda')], ['Silla', () => add('silla')], ['Vacío', () => add('vacio')], ['Luces ›', () => { mode = 'luces'; }], ['Agentes secretos ›', () => { mode = 'escAg'; }]]);
     const n = taller.multiCount; L.push({ head: n > 1 ? `${n} piezas elegidas` : it ? `Pieza: ${it.type === 'vacio' ? 'espacio vacío (acceso)' : it.type}${taller.grouped ? ' (en grupo)' : ''}` : taller.multiMode ? 'Toca las piezas que quieras juntar' : 'Pieza: apunta a una y jala el gatillo', y: 376 });
-    if (it) { if (['hombre', 'mujer'].includes(it.type)) row(394, [[`Estatura ${fmt(it.h)}`, () => openPad('piece', 'h')]]); else if (it.type === 'truss') { const k = it.eje === 'y' ? 'h' : 'w'; row(394, [[`Largo ${fmt(it[k])}`, () => openPad('piece', k)], [`Inclinar ${it.tz || 0}°`, () => { mode = 'pad'; pad = { target: 'tang', k: 'tz', n: 'Inclinar el truss', buf: '' }; }], [`Rodar ${it.tx || 0}°`, () => { mode = 'pad'; pad = { target: 'tang', k: 'tx', n: 'Rodar el truss sobre su eje', buf: '' }; }]]); } else row(394, ['w', 'h', 'd'].map(k => [`${T[k]} ${fmt(it[k])}`, () => openPad('piece', k)]));
+    if (it) { if (['hombre', 'mujer', 'polar'].includes(it.type)) row(394, [[`Estatura ${fmt(it.h)}`, () => openPad('piece', 'h')]]); else if (it.type === 'truss') { const k = it.eje === 'y' ? 'h' : 'w'; row(394, [[`Largo ${fmt(it[k])}`, () => openPad('piece', k)], [`Inclinar ${it.tz || 0}°`, () => { mode = 'pad'; pad = { target: 'tang', k: 'tz', n: 'Inclinar el truss', buf: '' }; }], [`Rodar ${it.tx || 0}°`, () => { mode = 'pad'; pad = { target: 'tang', k: 'tx', n: 'Rodar el truss sobre su eje', buf: '' }; }]]); } else row(394, ['w', 'h', 'd'].map(k => [`${T[k]} ${fmt(it[k])}`, () => openPad('piece', k)]));
       row(488, [['Traer aquí', carry], ['Girar', () => $('sRot').click()], ['Duplicar', () => { msg = taller.dupSel() || ''; }], ['Alinear ›', () => { mode = 'al'; msg = ''; }], ...(it.type === 'modulo' ? [['Forma', () => $('sForm').click()]] : []), ['Borrar', () => $('sDel').click()]]);
       row(582, [['Dejar caer', () => taller.drop()], ['Elegir varias', () => { taller.multiMode = !taller.multiMode; }, taller.multiMode],
         ...(['luz', 'barra', 'direccional', 'seguidor', 'cabeza'].includes(it.type) ? [['🎨 Color ›', () => { mode = 'color'; }], ['Luz ›', () => { mode = 'luzp'; }]] : []),
@@ -205,7 +205,7 @@ function layout() { const r = taller.room, it = taller.selected, L = [];
     L.push({ head: 'Color', y: 210, small: true }); row(222, PAL.map(c => ['', M({ color: c, mantel: true }), m.mantel && m.color === c, c]), 80);
     row(716, [['‹ Mesas', () => { mode = 'mesas'; }], ['↶ Deshacer', () => taller.undo()]]);
   } else if (mode === 'pers') { L.push({ head: 'Personas a escala (holograma)', y: 52 });
-    row(80, [['Hombre 1.75 m', () => { add('hombre'); mode = 'main'; }], ['Mujer 1.65 m', () => { add('mujer'); mode = 'main'; }]], 120);
+    row(80, [['Hombre 1.75 m', () => { add('hombre'); mode = 'main'; }], ['Mujer 1.65 m', () => { add('mujer'); mode = 'main'; }], ['Hombre Polar 3D', () => { add('polar'); mode = 'main'; }]], 120);
     L.push({ head: 'Elige una y cambia su estatura, o siéntala.', y: 250, small: true });
     row(716, [['‹ Volver', () => { mode = 'main'; }], ['↶ Deshacer', () => taller.undo()]]);
   } else if (mode === 'mCap') { L.push({ head: 'Mesas › Capas (apagar solo oculta)', y: 52 });
