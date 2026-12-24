@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
 import { XRHandModelFactory } from 'three/addons/webxr/XRHandModelFactory.js';
-import { createTaller } from './taller.js?v=1798074512';
+import { createTaller } from './taller.js?v=1798075090';
 
 const $ = id => document.getElementById(id);
 const V3 = $('v3'), canvas = $('c3');
@@ -82,8 +82,8 @@ function layout() { const r = taller.room, it = taller.selected, L = [];
     row(146, [['Pantalla', () => add('pantalla')], ['LED', () => add('led')], ['Mampara', () => add('mampara')], ['Módulo', () => add('modulo')], ['Truss', () => add('truss')], ['Personas ›', () => { mode = 'pers'; }]]);
     row(240, [['Tarima', () => add('tarima')], ['Mesa red.', () => add('redonda')], ['Silla', () => add('silla')], ['Vacío', () => add('vacio')], ['Luces ›', () => { mode = 'luces'; }]]);
     const n = taller.multiCount; L.push({ head: n > 1 ? `${n} piezas elegidas` : it ? `Pieza: ${it.type === 'vacio' ? 'espacio vacío (acceso)' : it.type}${taller.grouped ? ' (en grupo)' : ''}` : taller.multiMode ? 'Toca las piezas que quieras juntar' : 'Pieza: apunta a una y jala el gatillo', y: 376 });
-    if (it) { if (['hombre', 'mujer'].includes(it.type)) row(394, [[`Estatura ${fmt(it.h)}`, () => openPad('piece', 'h')]]); else if (it.type === 'truss') { const k = it.eje === 'y' ? 'h' : 'w'; row(394, [[`Largo ${fmt(it[k])} · sección 20 × 20 cm`, () => openPad('piece', k)]]); } else row(394, ['w', 'h', 'd'].map(k => [`${T[k]} ${fmt(it[k])}`, () => openPad('piece', k)]));
-      row(488, [['Traer aquí', carry], ['Girar', () => $('sRot').click()], ['Duplicar', () => $('sDup').click()], ['Alinear ›', () => { mode = 'al'; msg = ''; }], ...(it.type === 'modulo' ? [['Forma', () => $('sForm').click()]] : []), ['Borrar', () => $('sDel').click()]]);
+    if (it) { if (['hombre', 'mujer'].includes(it.type)) row(394, [[`Estatura ${fmt(it.h)}`, () => openPad('piece', 'h')]]); else if (it.type === 'truss') { const k = it.eje === 'y' ? 'h' : 'w'; row(394, [[`Largo ${fmt(it[k])}`, () => openPad('piece', k)], [`Inclinar ${it.tz || 0}°`, () => { mode = 'pad'; pad = { target: 'tang', k: 'tz', n: 'Inclinar el truss', buf: '' }; }], [`Rodar ${it.tx || 0}°`, () => { mode = 'pad'; pad = { target: 'tang', k: 'tx', n: 'Rodar el truss sobre su eje', buf: '' }; }]]); } else row(394, ['w', 'h', 'd'].map(k => [`${T[k]} ${fmt(it[k])}`, () => openPad('piece', k)]));
+      row(488, [['Traer aquí', carry], ['Girar', () => $('sRot').click()], ['Duplicar', () => { msg = taller.dupSel() || ''; }], ['Alinear ›', () => { mode = 'al'; msg = ''; }], ...(it.type === 'modulo' ? [['Forma', () => $('sForm').click()]] : []), ['Borrar', () => $('sDel').click()]]);
       row(582, [['Dejar caer', () => taller.drop()], ['Elegir varias', () => { taller.multiMode = !taller.multiMode; }, taller.multiMode],
         ...(['luz', 'barra', 'direccional', 'seguidor', 'cabeza'].includes(it.type) ? [['🎨 Color ›', () => { mode = 'color'; }], ['Luz ›', () => { mode = 'luzp'; }]] : []),
         ...(it.type === 'tarima' ? [['Tarima ›', () => { mode = 'forro'; }]] : []), ...(it.type === 'truss' ? [[it.eje === 'y' ? 'Acostar' : 'Parar', () => taller.trussFlip()]] : []), ...(['hombre', 'mujer'].includes(it.type) ? [[it.pose === 'sentada' ? 'Pararla' : 'Sentarla', () => taller.personaPose()]] : []),
@@ -92,7 +92,7 @@ function layout() { const r = taller.room, it = taller.selected, L = [];
         ...(n > 1 ? [['Agrupar', () => { taller.group(); taller.multiMode = false; }]] : taller.grouped ? [['Desagrupar', () => taller.ungroup()]] : [])]);
       const lc = taller.lockedCount; row(668, [[n > 1 ? `🔒 Bloquear las ${n}` : '🔒 Bloquear (ya no se elige)', () => { const k = taller.lockSel(); msg = k ? `Bloqueé ${k} ${k === 1 ? 'pieza' : 'piezas'}` : ''; }], ...(lc ? [[`🔓 Desbloquear todo (${lc})`, () => { taller.unlockAll(); msg = ''; }]] : [])], 54); }
     else { const lc = taller.lockedCount; row(394, [['Elegir varias', () => { taller.multiMode = !taller.multiMode; }, taller.multiMode], ...(lc ? [[`🔓 Desbloquear todo (${lc})`, () => { taller.unlockAll(); msg = ''; }]] : [])]); }
-    L.push({ head: carrier ? 'Apunta al piso o a una mampara y jala el gatillo para soltarla' : 'Salón: toca sus medidas arriba para cambiarlas · X oculta el menú · v 10:10 pm', y: it ? 846 - 94 + 60 : 830 - 94 + 60, small: true });
+    L.push({ head: carrier ? 'Apunta al piso o a una mampara y jala el gatillo para soltarla' : msg && it ? msg : 'Salón: toca sus medidas arriba para cambiarlas · X oculta el menú · v 10:25 pm', y: it ? 846 - 94 + 60 : 830 - 94 + 60, small: true });
   } else if (mode === 'biblio') { const vid = it && (it.type === 'led' || it.type === 'pantalla' || (it.type === 'modulo' && bk === 'vid')), items = taller.biblio.filter(b => b.kind === (vid ? 'vid' : 'img')).slice(0, 8);
     L.push({ head: vid ? (it.type === 'modulo' ? 'Video para las zonas de proyección' : 'Videos para la pantalla') : (it && it.type === 'modulo' ? 'Impresión de la tela' : 'Impresiones para la mampara'), y: 52 });
     if (!items.length) L.push({ head: 'Aún no hay archivos. Usa «Subir archivo» o la Biblioteca de la página.', y: 130, small: true });
@@ -140,7 +140,8 @@ function layout() { const r = taller.room, it = taller.selected, L = [];
     if (it.type !== 'barra') { row(268, [['− inclinar', S2({ tilt: Math.max(-80, tilt - 10) })], [`Inclinación ${tilt}°`, null], ['+ inclinar', S2({ tilt: Math.min(80, tilt + 10) })]]);
       row(362, [['− abrir', S2({ ang: Math.max(3, ang - 4) })], [`Apertura ${ang}°`, null], ['+ abrir', S2({ ang: Math.min(70, ang + 4) })]]); }
     row(456, [['− intensidad', S2({ lint: Math.max(10, li - 20) })], [`Intensidad ${li}%`, null], ['+ intensidad', S2({ lint: Math.min(200, li + 20) })]]);
-    L.push({ head: 'Aro amarillo: la gira de lado. Aro morado: la inclina.', y: 590, small: true });
+    if (it.type !== 'barra') row(552, it.colg ? [[it.colg === 'abajo' ? 'Que mire hacia arriba' : 'Que mire hacia abajo', () => { msg = taller.colgarLuz(); }], ['Bajar al piso', () => { msg = taller.colgarLuz('piso'); }]] : [['Colgar en el truss más cercano', () => { msg = taller.colgarLuz('abajo'); }]], 70);
+    L.push({ head: msg || 'Aro amarillo: la gira de lado. Aro morado: la inclina.', y: 650, small: true });
     row(716, [['‹ Volver', () => { mode = 'main'; }], ['↶ Deshacer', () => taller.undo()]]);
   } else if (mode === 'forro') { if (!it) { mode = 'main'; return layout(); } const cub = it.cubierta || 'alfombra', fal = it.falda || 'telaN', F = taller.forros, S3 = (k, v) => () => taller.setEsc(k, v);
     const ALF = ['#1d2a44', '#141518', '#5a5e66', '#7a1520', '#2f6fd6', '#6a3fd0', '#2e8b57', '#c9a14a', '#b3262e', '#e9e9ec'];
@@ -240,14 +241,14 @@ function layout() { const r = taller.room, it = taller.selected, L = [];
     row(398, PAL.map(c => ['', M({ fcol: c, funda: true }), !!m.funda && (m.fcol || m.color) === c, c]), 70);
     row(716, [['‹ Mesas', () => { mode = 'mesas'; }], ['↶ Deshacer', () => taller.undo()]]);
   } else {
-    const u = taller.unit === 100 ? 'cm' : 'm';
-    L.push({ head: pad.target === 'vent' ? `${pad.n}: altura de su base desde el piso` : pad.target === 'zona' ? `${pad.n} · zona de proyección` : `${T[pad.k]} ${pad.target === 'room' ? 'del salón' : 'de la pieza'}`, y: 52 });
+    const ang = pad.target === 'tang', u = ang ? '°' : taller.unit === 100 ? 'cm' : 'm';
+    L.push({ head: ang ? `${pad.n} (grados; «−» para el otro lado)` : pad.target === 'vent' ? `${pad.n}: altura de su base desde el piso` : pad.target === 'zona' ? `${pad.n} · zona de proyección` : `${T[pad.k]} ${pad.target === 'room' ? 'del salón' : 'de la pieza'}`, y: 52 });
     L.push({ disp: (pad.buf || '…') + ' ' + u, y: 76 });
-    const keys = ['7', '8', '9', '4', '5', '6', '1', '2', '3', '.', '0', '⌫'];
+    const keys = ['7', '8', '9', '4', '5', '6', '1', '2', '3', ang ? '−' : '.', '0', '⌫'];
     keys.forEach((k, i) => { const c = i % 3, rr = Math.floor(i / 3); L.push({ x: 32 + c * 200, y: 190 + rr * 136, w: 190, h: 126, txt: k, big: true,
-      fn: () => { pad.buf = k === '⌫' ? pad.buf.slice(0, -1) : (pad.buf + k).slice(0, 7); } }); });
-    const side = [['OK', () => { const v = parseFloat(pad.buf); if (isFinite(v) && (v > 0 || pad.target === 'zona')) { if (pad.target === 'vent') taller.setVent(pad.k, v / taller.unit); else if (pad.target === 'zona') taller.setZona(pad.k, v / taller.unit); else taller.setDim(pad.target, pad.k, v / taller.unit); } mode = pad.target === 'zona' || pad.target === 'vent' ? 'esc' : 'main'; }, true],
-      [taller.unit === 100 ? 'Pasar a m' : 'Pasar a cm', () => taller.setUnit(taller.unit === 100 ? 1 : 100)], ['Cancelar', () => { mode = pad.target === 'zona' || pad.target === 'vent' ? 'esc' : 'main'; }]];
+      fn: () => { pad.buf = k === '⌫' ? pad.buf.slice(0, -1) : k === '−' ? (pad.buf.startsWith('-') ? pad.buf.slice(1) : '-' + pad.buf) : (pad.buf + k).slice(0, 7); } }); });
+    const side = [['OK', () => { const v = parseFloat(pad.buf); if (ang) { if (isFinite(v)) taller.setTrussAng(pad.k, v); } else if (isFinite(v) && (v > 0 || pad.target === 'zona')) { if (pad.target === 'vent') taller.setVent(pad.k, v / taller.unit); else if (pad.target === 'zona') taller.setZona(pad.k, v / taller.unit); else taller.setDim(pad.target, pad.k, v / taller.unit); } mode = pad.target === 'zona' || pad.target === 'vent' ? 'esc' : 'main'; }, true],
+      ang ? ['0°', () => { taller.setTrussAng(pad.k, 0); mode = 'main'; }] : [taller.unit === 100 ? 'Pasar a m' : 'Pasar a cm', () => taller.setUnit(taller.unit === 100 ? 1 : 100)], ['Cancelar', () => { mode = pad.target === 'zona' || pad.target === 'vent' ? 'esc' : 'main'; }]];
     side.forEach(([txt, fn, on], i) => L.push({ x: 662, y: 190 + i * 182, w: 330, h: 170, txt, fn, on, big: true }));
   }
   return L; }
