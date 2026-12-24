@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
 import { XRHandModelFactory } from 'three/addons/webxr/XRHandModelFactory.js';
-import { createTaller } from './taller.js?v=1798076032';
+import { createTaller } from './taller.js?v=1798076286';
 
 const $ = id => document.getElementById(id);
 const V3 = $('v3'), canvas = $('c3');
@@ -92,7 +92,7 @@ function layout() { const r = taller.room, it = taller.selected, L = [];
         ...(n > 1 ? [['Agrupar', () => { taller.group(); taller.multiMode = false; }]] : taller.grouped ? [['Desagrupar', () => taller.ungroup()]] : [])]);
       const lc = taller.lockedCount; row(668, [[n > 1 ? `🔒 Bloquear las ${n}` : '🔒 Bloquear (ya no se elige)', () => { const k = taller.lockSel(); msg = k ? `Bloqueé ${k} ${k === 1 ? 'pieza' : 'piezas'}` : ''; }], ...(lc ? [[`🔓 Desbloquear todo (${lc})`, () => { taller.unlockAll(); msg = ''; }]] : [])], 54); }
     else { const lc = taller.lockedCount; row(394, [['Elegir varias', () => { taller.multiMode = !taller.multiMode; }, taller.multiMode], ...(lc ? [[`🔓 Desbloquear todo (${lc})`, () => { taller.unlockAll(); msg = ''; }]] : [])]); }
-    L.push({ head: carrier ? 'Apunta al piso o a una mampara y jala el gatillo para soltarla' : msg && it ? msg : 'Salón: toca sus medidas arriba para cambiarlas · X oculta el menú · v 10:45 pm', y: it ? 846 - 94 + 60 : 830 - 94 + 60, small: true });
+    L.push({ head: carrier ? 'Apunta al piso o a una mampara y jala el gatillo para soltarla' : msg && it ? msg : 'Salón: toca sus medidas arriba para cambiarlas · X oculta el menú · v 10:55 pm', y: it ? 846 - 94 + 60 : 830 - 94 + 60, small: true });
   } else if (mode === 'biblio') { const vid = it && (it.type === 'led' || it.type === 'pantalla' || (it.type === 'modulo' && bk === 'vid')), items = taller.biblio.filter(b => b.kind === (vid ? 'vid' : 'img')).slice(0, 8);
     L.push({ head: vid ? (it.type === 'modulo' ? 'Video para las zonas de proyección' : 'Videos para la pantalla') : (it && it.type === 'modulo' ? 'Impresión de la tela' : 'Impresiones para la mampara'), y: 52 });
     if (!items.length) L.push({ head: 'Aún no hay archivos. Usa «Subir archivo» o la Biblioteca de la página.', y: 130, small: true });
@@ -111,7 +111,7 @@ function layout() { const r = taller.room, it = taller.selected, L = [];
     row(318, [['＋ Zona', () => taller.addZona()], ...(e.zonas ? [['Zona siguiente', () => taller.nextZona()], ['Quitar zona', () => taller.quitarZona()]] : [])]);
     if (e.zona) row(412, [['x', 'Izq.'], ['y', 'Piso'], ['w', 'Ancho'], ['h', 'Alto']].map(([k, n]) => [`${n} ${fmt(e.zona[k])}`, () => { mode = 'pad'; pad = { target: 'zona', k, n, buf: '' }; }]));
     row(500, [['Guías', () => taller.modToggle('offGuia'), e.guia], ['Estructura', () => taller.modToggle('verEst'), e.est], ['Sin proy.', () => taller.modToggle('noProy'), !e.proy], ['1 proy.', () => taller.setNProy(1), e.proy && e.nProy === 1], ['2 proy.', () => taller.setNProy(2), e.proy && e.nProy === 2], ['Vertical', () => taller.setVert(), e.vert]], 70);
-    if (e.vents.length) row(578, e.vents.map((y, i) => [`${e.vents.length > 1 ? (i ? 'Imagen arriba' : 'Imagen abajo') : 'Imagen'}: piso ${fmt(y)}`, () => { mode = 'pad'; pad = { target: 'vent', k: i, n: e.vents.length > 1 ? (i ? 'Imagen de arriba' : 'Imagen de abajo') : 'Imagen', buf: '' }; }]), 62);
+    if (e.vents.length) row(578, e.vents.map((y, i) => [`${e.vents.length > 1 ? (i ? 'Imagen arriba' : 'Imagen abajo') : 'Imagen'}: piso ${fmt(y)}`, () => { mode = 'pad'; pad = { target: 'vent', k: i, n: e.vents.length > 1 ? (i ? 'Imagen de arriba' : 'Imagen de abajo') : 'Imagen', buf: '' }; }]).concat(e.vert ? [] : [[e.abajo ? 'Desde abajo' : 'Desde arriba', () => taller.setDesde(), true]]), 62);
     if (msg) L.push({ head: msg, y: 664, small: true });
     row(716, [['‹ Volver', () => { mode = 'main'; msg = ''; }], ['Elegir varias', () => { taller.multiMode = !taller.multiMode; mode = 'main'; }, taller.multiMode], ['↶ Deshacer', () => taller.undo()]]);
   } else if (mode === 'al') { const n = taller.multiCount, A = m => () => { msg = taller.alinear(m) || 'Listo'; };
