@@ -66,7 +66,7 @@ export function createTaller(ctx) {
     <div class="dims"><label>Ancho<input id="tW" type="number" step="0.5" min="2" max="80" inputmode="decimal"></label>
       <label>Alto<input id="tH" type="number" step="0.5" min="2" max="20" inputmode="decimal"></label>
       <label>Fondo<input id="tD" type="number" step="0.5" min="2" max="80" inputmode="decimal"></label></div>
-    <p class="tip">Escribe la medida en metros o jala las esferas de las paredes.</p>
+    <p class="tip">Las medidas del salón se cambian con los números de arriba.</p>
     <h5>Biblioteca <small id="bCnt"></small></h5>
     <label class="file">Cargar impresiones y videos<input id="bF" type="file" accept="image/jpeg,image/png,image/webp,video/*" multiple></label>
     <p class="tip">Lo que cargues aquí lo puedes poner en mamparas y pantallas LED desde dentro del Quest.</p><div class="cat" id="bList"></div>
@@ -217,9 +217,7 @@ export function createTaller(ctx) {
     cota(`Ancho ${fu(w)}`, 0, .02, d / 2 + .9, 0, -Math.PI / 2);
     cota(`Fondo ${fu(d)}`, w / 2 + .9, .02, 0, Math.PI / 2, -Math.PI / 2);
     cota(`Alto ${fu(h)}`, -w / 2, h + .5, -d / 2);
-    const hm = new THREE.MeshBasicMaterial({ color: 0xffd36b });
-    [['w', w / 2 + .15, 1.2, 0], ['d', 0, 1.2, -d / 2 - .15], ['h', 0, h + .15, -d / 2]].forEach(([k, x, y, z]) => {
-      const s = new THREE.Mesh(new THREE.SphereGeometry(.28, 24, 16), hm); s.position.set(x, y, z); s.userData.handle = k; g.add(s); handles.push(s); });
+    // sin esferas para jalar: el tamaño del salón se cambia solo con los números de arriba
     $('tW').value = sh(w); $('tH').value = sh(h); $('tD').value = sh(d); drawSala(g);
   }
 
@@ -913,7 +911,7 @@ export function createTaller(ctx) {
     get escenario() { const it = st && cur(); if (!it || it.type !== 'modulo') return null; const z = it.zonas || []; return { tira: it.tira ? tiraOf(it).length : 0, imp: !it.offImp, pro: !it.offPro, luz: !!it.luz && !it.offLuz, zonas: z.length, z: zSel, zona: z[zSel] || null, video: it.vname || '' }; },
     _pick(ids) { multi = ids.slice(); sel = ids[0]; outline(); }, get _items() { return st ? st.items : []; },
     get forros() { return { cub: Object.entries(CUBIERTAS).map(([k, [n, c]]) => ({ k, n, c })), fal: Object.entries(FALDAS).map(([k, [n, c]]) => ({ k, n, c })) }; },
-    get color() { const it = st && cur(); return it ? it.color || null : null; }, setColor(c) { const list = members().filter(o => o.type !== 'silla' && !CATALOG[o.type].luzK); if (!list.length) return; list.forEach(o => { o.color = c; place(o); }); outline(); save(); },
+    get color() { const it = st && cur(); return it ? (CATALOG[it.type].luzK ? lv(it, 'col') : it.color) || null : null; }, setColor(c) { if (members().some(o => CATALOG[o.type].luzK)) { setLuz({ col: c, modo: 'fijo' }); return; } const list = members().filter(o => o.type !== 'silla' && !CATALOG[o.type].luzK); if (!list.length) return; list.forEach(o => { o.color = c; place(o); }); outline(); save(); },
     setLuz, setAmb, setCalidad: q => { setCalidad(q); save(); }, get calidad() { return st?.cal || 'alta'; }, get amb() { return st?.amb || 'trabajo'; }, get sala() { return st ? zonasSala().map(z => ({ ...z })) : []; }, get zsel() { return [...zsel]; }, set zsel(v) { zsel = new Set(v.length ? v : [0]); salaUI(); }, setSala, LPAL,
     setEsc, get escTxt() { const it = st && cur(); return it ? escTxt(it) : ''; },
     alinear, unirTira, separar, modToggle, addZona: () => { const it = cur(); if (it) addZona(it); }, nextZona: () => { const it = cur(); const n = it?.zonas?.length || 0; if (n) { zSel = (zSel + 1) % n; modInfo(it); } }, quitarZona: () => $('eZX').onclick(), setZona,

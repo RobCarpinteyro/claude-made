@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
 import { XRHandModelFactory } from 'three/addons/webxr/XRHandModelFactory.js';
-import { createTaller } from './taller.js?v=1798073037';
+import { createTaller } from './taller.js?v=1798073163';
 
 const $ = id => document.getElementById(id);
 const V3 = $('v3'), canvas = $('c3');
@@ -85,14 +85,14 @@ function layout() { const r = taller.room, it = taller.selected, L = [];
     if (it) { if (it.type === 'truss') { const k = it.eje === 'y' ? 'h' : 'w'; row(394, [[`Largo ${fmt(it[k])} · sección 20 × 20 cm`, () => openPad('piece', k)]]); } else row(394, ['w', 'h', 'd'].map(k => [`${T[k]} ${fmt(it[k])}`, () => openPad('piece', k)]));
       row(488, [['Traer aquí', carry], ['Girar', () => $('sRot').click()], ['Duplicar', () => $('sDup').click()], ['Alinear ›', () => { mode = 'al'; msg = ''; }], ...(it.type === 'modulo' ? [['Forma', () => $('sForm').click()]] : []), ['Borrar', () => $('sDel').click()]]);
       row(582, [['Dejar caer', () => taller.drop()], ['Elegir varias', () => { taller.multiMode = !taller.multiMode; }, taller.multiMode],
-        ...(['luz', 'barra', 'direccional', 'seguidor', 'cabeza'].includes(it.type) ? [['Luz ›', () => { mode = 'luzp'; }]] : []),
+        ...(['luz', 'barra', 'direccional', 'seguidor', 'cabeza'].includes(it.type) ? [['🎨 Color ›', () => { mode = 'color'; }], ['Luz ›', () => { mode = 'luzp'; }]] : []),
         ...(it.type === 'tarima' ? [['Tarima ›', () => { mode = 'forro'; }]] : []), ...(it.type === 'truss' ? [[it.eje === 'y' ? 'Acostar' : 'Parar', () => taller.trussFlip()]] : []),
         ...(['mampara', 'muro', 'modulo', 'pantalla', 'redonda', 'mesa'].includes(it.type) ? [['Color ›', () => { mode = 'color'; }]] : []),
         ...(it.type === 'modulo' ? [['Escenario ›', () => { mode = 'esc'; }]] : it.type === 'mampara' ? [['Impresión ›', () => { mode = 'biblio'; }]] : it.type === 'led' || it.type === 'pantalla' ? [['Video ›', () => { mode = 'biblio'; }]] : []),
         ...(n > 1 ? [['Agrupar', () => { taller.group(); taller.multiMode = false; }]] : taller.grouped ? [['Desagrupar', () => taller.ungroup()]] : [])]);
       const lc = taller.lockedCount; row(668, [[n > 1 ? `🔒 Bloquear las ${n}` : '🔒 Bloquear (ya no se elige)', () => { const k = taller.lockSel(); msg = k ? `Bloqueé ${k} ${k === 1 ? 'pieza' : 'piezas'}` : ''; }], ...(lc ? [[`🔓 Desbloquear todo (${lc})`, () => { taller.unlockAll(); msg = ''; }]] : [])], 54); }
     else { const lc = taller.lockedCount; row(394, [['Elegir varias', () => { taller.multiMode = !taller.multiMode; }, taller.multiMode], ...(lc ? [[`🔓 Desbloquear todo (${lc})`, () => { taller.unlockAll(); msg = ''; }]] : [])]); }
-    L.push({ head: carrier ? 'Apunta al piso o a una mampara y jala el gatillo para soltarla' : 'Salón: toca sus medidas arriba para cambiarlas · X oculta el menú · v 8:55 pm', y: it ? 846 - 94 + 60 : 830 - 94 + 60, small: true });
+    L.push({ head: carrier ? 'Apunta al piso o a una mampara y jala el gatillo para soltarla' : 'Salón: toca sus medidas arriba para cambiarlas · X oculta el menú · v 9:05 pm', y: it ? 846 - 94 + 60 : 830 - 94 + 60, small: true });
   } else if (mode === 'biblio') { const vid = it && (it.type === 'led' || it.type === 'pantalla' || (it.type === 'modulo' && bk === 'vid')), items = taller.biblio.filter(b => b.kind === (vid ? 'vid' : 'img')).slice(0, 8);
     L.push({ head: vid ? (it.type === 'modulo' ? 'Video para las zonas de proyección' : 'Videos para la pantalla') : (it && it.type === 'modulo' ? 'Impresión de la tela' : 'Impresiones para la mampara'), y: 52 });
     if (!items.length) L.push({ head: 'Aún no hay archivos. Usa «Subir archivo» o la Biblioteca de la página.', y: 130, small: true });
@@ -134,7 +134,7 @@ function layout() { const r = taller.room, it = taller.selected, L = [];
     const ang = it.ang ?? D[0], tilt = it.tilt ?? D[1], li = it.lint ?? 100;
     L.push({ head: 'Luz · color', y: 52 });
     row(70, P2.map(c => ['', S2({ col: c, modo: 'fijo' }), !cam && col === c, c]), 76);
-    row(160, [['Color fijo', S2({ modo: 'fijo' }), !cam], ['Cambia de color', S2({ modo: 'cambio' }), cam]]);
+    row(160, [['Color fijo', S2({ modo: 'fijo' }), !cam], ['Cambia de color', S2({ modo: 'cambio' }), cam], ['🎨 Más colores ›', () => { mode = 'color'; }]]);
     if (it.type !== 'barra') { row(268, [['− inclinar', S2({ tilt: Math.max(-80, tilt - 10) })], [`Inclinación ${tilt}°`, null], ['+ inclinar', S2({ tilt: Math.min(80, tilt + 10) })]]);
       row(362, [['− abrir', S2({ ang: Math.max(3, ang - 4) })], [`Apertura ${ang}°`, null], ['+ abrir', S2({ ang: Math.min(70, ang + 4) })]]); }
     row(456, [['− intensidad', S2({ lint: Math.max(10, li - 20) })], [`Intensidad ${li}%`, null], ['+ intensidad', S2({ lint: Math.min(200, li + 20) })]]);
