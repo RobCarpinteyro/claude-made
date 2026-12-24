@@ -810,7 +810,7 @@ export function createTaller(ctx) {
   function polarMesh(it, g) { const [f, fl, H0, W0, D0] = DUMMY[it.type], s = it.h / H0;
     if (dummyGLB[it.type]) { const m = dummyGLB[it.type].clone(); m.scale.setScalar(s); g.add(m); return; }
     const ph = new THREE.Mesh(new THREE.BoxGeometry(W0 * s, it.h, D0 * s), new THREE.MeshStandardMaterial({ color: 0x24324f, transparent: true, opacity: .35 })); ph.position.y = it.h / 2; g.add(ph);
-    if (!dummyCarga[it.type]) { const lig = /OculusBrowser|Quest/i.test(navigator.userAgent); dummyCarga[it.type] = new GLTFLoader().loadAsync(new URL('./' + (lig ? fl : f) + '.glb', import.meta.url).href)
+    if (!dummyCarga[it.type]) { const lig = /OculusBrowser|Quest/i.test(navigator.userAgent); dummyCarga[it.type] = new GLTFLoader().loadAsync(new URL('./' + (lig ? fl : f) + '.glb?v=2', import.meta.url).href)
       .then(gl => { dummyGLB[it.type] = gl.scene; gl.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); st.items.filter(o => o.type === it.type).forEach(place); })
       .catch(() => { delete dummyCarga[it.type]; }); } }
   function makeMesh(it) {

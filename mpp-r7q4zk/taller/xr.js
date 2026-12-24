@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
 import { XRHandModelFactory } from 'three/addons/webxr/XRHandModelFactory.js';
-import { createTaller } from './taller.js?v=1798125411';
+import { createTaller } from './taller.js?v=1798125467';
 
 const $ = id => document.getElementById(id);
 const V3 = $('v3'), canvas = $('c3');
@@ -15,7 +15,7 @@ R.xr.enabled = true; R.xr.setReferenceSpaceType('local-floor');
 const S = new THREE.Scene(); S.background = new THREE.Color(0x04070d);
 const C = new THREE.PerspectiveCamera(58, 1, .05, 300);
 const rig = new THREE.Group(); rig.add(C); S.add(rig);
-const VER = '24 dic 9:45 am'; { const e = document.getElementById('ver'); if (e) e.textContent = 'versión ' + VER; }
+const VER = '24 dic 9:50 am'; { const e = document.getElementById('ver'); if (e) e.textContent = 'versión ' + VER; }
 const O = new OrbitControls(C, canvas); O.enableDamping = true; O.dampingFactor = .08; O.enablePan = false;
 S.add(new THREE.HemisphereLight(0xcfe8ff, 0x0a1020, 1.1));
 const sun = new THREE.DirectionalLight(0xffffff, 1.2); sun.position.set(6, 12, 8); S.add(sun);
