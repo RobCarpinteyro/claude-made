@@ -16,6 +16,7 @@ const CATALOG = {
   mampara: { n: 'Mampara', w: 3, h: 2.4, d: .1 },
   led: { n: 'Pantalla LED', w: 3, h: 2, d: .1, mod: .5 },
   modulo: { n: 'Módulo de tela', w: 2.4, h: 3, d: .5 },
+  truss: { n: 'Truss 20 × 20', w: 3, h: .2, d: .2 },
   vacio: { n: 'Espacio vacío', w: 2, h: 2.4, d: 2 },
   luz: { n: 'Wash', w: .4, h: .4, d: .4, luzK: 1 },
   barra: { n: 'Barra LED (baña pared)', w: 1, h: .08, d: .1, luzK: 1 },
@@ -121,7 +122,7 @@ export function createTaller(ctx) {
         <div class="cat"><button id="eZA">＋ Zona</button><button id="eZX" class="ghost">Quitar zona</button></div>
         <label class="file">Video para las zonas (MP4 o MOV)<input id="eV" type="file" accept="video/*"></label>
         <p class="tip" id="eMsg"></p></div>
-      <div class="cat"><button id="sRot">Girar 90°</button><button id="sDup">Duplicar</button><button id="sDel">Borrar</button><button id="sLk" title="La pieza ya no se puede elegir ni mover">Bloquear</button></div>
+      <div class="cat"><button id="sRot">Girar 90°</button><button id="sDup">Duplicar</button><button id="sDel">Borrar</button><button id="sTr" hidden>Parar / acostar</button><button id="sLk" title="La pieza ya no se puede elegir ni mover">Bloquear</button></div>
       <div class="cat"><button data-al="sala">Centrar en la pared</button><button data-al="pegar">Pegar a la pared</button><button data-al="x">Alinear centros ↔</button><button data-al="z">Alinear centros ↕</button><button data-al="rep">Repartir parejo</button></div>
       <div class="cat"><button id="sDrop">Dejar caer</button><button id="sUndo">Deshacer</button><button id="sGrp" hidden>Agrupar</button><button id="sUng" hidden>Desagrupar</button></div></div>
     <p class="tip">Arrastra una pieza para moverla; se acomoda cada 25 cm y se sube sola a una tarima. Flechas: roja de lado, azul al fondo, verde para subir o bajar; el aro amarillo la gira. Shift + clic suma piezas para agruparlas. Se guarda en este equipo.</p>
@@ -485,6 +486,19 @@ export function createTaller(ctx) {
     cota(fu(h), -w / 2 - o, h / 2, d / 2 + .02, 0, 0);
     cota(bad ? 'Espacio vacío · ocupado' : 'Espacio vacío · acceso', 0, h + .2 * k, d / 2, 0, 0, 760); }
   const isVac = o => o?.type === 'vacio';
+  // truss cuadrado de aluminio 20 × 20 cm: cuatro tubos y diagonales cada 50 cm; solo cambia el largo
+  const alu = new THREE.MeshStandardMaterial({ color: 0xcfd4da, metalness: .85, roughness: .32 }), UPV = new THREE.Vector3(0, 1, 0);
+  function trussFix(it) { const L = Math.max(.5, Math.min(40, Math.max(it.w, it.h, it.d))); if (it.eje === 'y') { it.h = L; it.w = it.d = .2; } else { it.w = L; it.h = it.d = .2; } }
+  function trussMesh(it, g) { const L = it.eje === 'y' ? it.h : it.w, c = .076, rT = .024, rD = .009, tr = new THREE.Group();
+    const tubo = (a, b, r) => { const dv = b.clone().sub(a), m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, dv.length(), 10), alu); m.position.copy(a).add(b).multiplyScalar(.5); m.quaternion.setFromUnitVectors(UPV, dv.normalize()); m.castShadow = true; tr.add(m); };
+    const K = [[-c, -c], [c, -c], [c, c], [-c, c]], n = Math.max(1, Math.round(L / .5)), st0 = L / n;
+    K.forEach(([x, z]) => tubo(new THREE.Vector3(x, -L / 2, z), new THREE.Vector3(x, L / 2, z), rT));
+    K.forEach(([x, z], f) => { const [x2, z2] = K[(f + 1) % 4]; for (let i = 0; i < n; i++) { const y0 = -L / 2 + i * st0, y1 = y0 + st0, odd = i % 2;
+      tubo(new THREE.Vector3(odd ? x2 : x, y0, odd ? z2 : z), new THREE.Vector3(odd ? x : x2, y1, odd ? z : z2), rD); }
+      tubo(new THREE.Vector3(x, -L / 2 + .02, z), new THREE.Vector3(x2, -L / 2 + .02, z2), rD); tubo(new THREE.Vector3(x, L / 2 - .02, z), new THREE.Vector3(x2, L / 2 - .02, z2), rD); });
+    const hitBox = new THREE.Mesh(new THREE.BoxGeometry(.2, L, .2), new THREE.MeshBasicMaterial({ visible: false })); tr.add(hitBox); // para atinarle fácil
+    if (it.eje === 'y') tr.position.y = L / 2; else { tr.rotation.z = Math.PI / 2; tr.position.y = .1; } g.add(tr); }
+  function trussFlip() { const it = cur(); if (!it || it.type !== 'truss' || isLocked(members())) return; it.eje = it.eje === 'y' ? 'x' : 'y'; delete it.el; trussFix(it); clampIn(it); place(it); outline(); save(); }
   // caja de una pieza en el piso (x0,x1,z0,z1,y0,y1)
   const caja = o => { const [fw, fd] = footprint(o), y0 = o.y ?? 0; return [o.x - fw / 2, o.x + fw / 2, o.z - fd / 2, o.z + fd / 2, y0, y0 + o.h]; };
   const cruza = (a, b) => a[0] < b[1] - 1e-4 && a[1] > b[0] + 1e-4 && a[2] < b[3] - 1e-4 && a[3] > b[2] + 1e-4 && a[4] < b[5] - 1e-4 && a[5] > b[4] + 1e-4;
@@ -576,6 +590,7 @@ export function createTaller(ctx) {
       const al = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w, h, .05)), new THREE.LineBasicMaterial({ color: 0x8c96a3 })); al.position.set(0, h / 2, z0 - .03); g.add(al); }
     else if (it.type === 'mampara') add(new THREE.BoxGeometry(w, h, d), artMats(it), 0, h / 2, 0);
     else if (it.type === 'vacio') vacioMesh(it, g, add);
+    else if (it.type === 'truss') trussMesh(it, g);
     else if (CATALOG[it.type].luzK) luzMesh(it, g, add);
     if (it.color && !['mampara', 'led', 'modulo', 'tarima'].includes(it.type) && !CATALOG[it.type].luzK) { const m0 = g.children.find(o => o.isMesh && o.material.isMeshStandardMaterial); if (m0) m0.material.color.set(it.color); }
     if (isMesa(it) && st?.mont?.serv && st.mont.serv !== 'ninguno') servicio(g, it, st.mont.serv);
@@ -612,7 +627,7 @@ export function createTaller(ctx) {
     if (it.type === 'tarima') return 0;
     const tar = st.items.find(o => o.type === 'tarima' && o.id !== it.id && (() => { const [fw, fd] = footprint(o); return Math.abs(it.x - o.x) <= fw / 2 && Math.abs(it.z - o.z) <= fd / 2; })());
     return tar ? tar.h : 0; }
-  function clampIn(it) { ['x', 'z'].forEach(k => { if (!isFinite(it[k])) it[k] = 0; }); if (it.el != null && !isFinite(it.el)) delete it.el; if (it.ang != null && !isFinite(it.ang)) delete it.ang; const [fw, fd] = footprint(it); const R2 = it.free ? (v => v) : RS; it.x = R2(Math.max(-room.w / 2 + fw / 2, Math.min(room.w / 2 - fw / 2, it.x))); it.z = R2(Math.max(-room.d / 2 + fd / 2, Math.min(room.d / 2 - fd / 2, it.z))); it.y = restY(it); if (it.type === 'led') { mountLed(it); ledGap(it); } fueraDeVacios(it); }
+  function clampIn(it) { if (it.type === 'truss') trussFix(it); ['x', 'z'].forEach(k => { if (!isFinite(it[k])) it[k] = 0; }); if (it.el != null && !isFinite(it.el)) delete it.el; if (it.ang != null && !isFinite(it.ang)) delete it.ang; const [fw, fd] = footprint(it); const R2 = it.free ? (v => v) : RS; it.x = R2(Math.max(-room.w / 2 + fw / 2, Math.min(room.w / 2 - fw / 2, it.x))); it.z = R2(Math.max(-room.d / 2 + fd / 2, Math.min(room.d / 2 - fd / 2, it.z))); it.y = restY(it); if (it.type === 'led') { mountLed(it); ledGap(it); } fueraDeVacios(it); }
   function ledGap(it) { if (it.on || it.top || it.ang != null) return; const r = ((it.rot % 4) + 4) % 4, bx = [0, -1, 0, 1][r], bz = [-1, 0, 1, 0][r], half = (r % 2 ? it.w : it.d) / 2, need = half + .4;
     if (bx) it.x = bx > 0 ? Math.min(it.x, room.w / 2 - need) : Math.max(it.x, -room.w / 2 + need); else it.z = bz > 0 ? Math.min(it.z, room.d / 2 - need) : Math.max(it.z, -room.d / 2 + need); }
   function followLeds(m, dx = 0, dz = 0) { if (m.type !== 'mampara') return;
@@ -634,7 +649,7 @@ export function createTaller(ctx) {
     selTag = label((c, W, H) => { c.textAlign = 'center'; c.fillStyle = 'rgba(4,14,26,.85)'; c.beginPath(); c.roundRect(0, 0, W, H, 16); c.fill();
       const mv = drag?.gz && drag.txt; c.fillStyle = mv ? '#6fe7ff' : '#ffd36b'; c.font = '800 50px Archivo'; c.fillText(mv ? drag.txt : list.length > 1 ? (isMesa(it) && !it.g && multi.length < 2 ? `Mesa con ${list.length - 1} sillas${locked() ? ' · bloqueada' : ''}` : `${list.length} piezas${multi.length > 1 ? ' elegidas' : ' agrupadas'}`) : U === 100 ? `${Math.round(it.w * 100)} × ${Math.round(it.h * 100)} × ${Math.round(it.d * 100)} cm` : `${m1(it.w)} × ${m1(it.h)} × ${m1(it.d)} m`, W / 2, 64); }, 600, 92, 2.2);
     { const bb = boxOf(list), cc = bb.getCenter(new THREE.Vector3()); selTag.position.set(cc.x, bb.max.y + .6, cc.z); } world.add(selTag);
-    $('tSel').hidden = false; $('tSelN').textContent = CATALOG[it.type].n; $('sFormB').hidden = it.type !== 'modulo'; $('sForm').textContent = 'Forma: ' + ({ caja: 'con volumen', dos: 'dos volúmenes' }[it.forma] || 'plano'); artInfo(it); vidInfo(it); modInfo(it); tarInfo(it); luzInfo(it); $('sW').value = sh(it.w); $('sH').value = sh(it.h); $('sD').value = sh(it.d); $('sC').value = it.color || '#' + (pieces.get(it.id).children.find(o => o.isMesh && o.material.isMeshStandardMaterial)?.material.color.getHexString() || 'ffffff'); }
+    $('tSel').hidden = false; $('tSelN').textContent = CATALOG[it.type].n; $('sFormB').hidden = it.type !== 'modulo'; $('sTr').hidden = it.type !== 'truss'; $('sForm').textContent = 'Forma: ' + ({ caja: 'con volumen', dos: 'dos volúmenes' }[it.forma] || 'plano'); artInfo(it); vidInfo(it); modInfo(it); tarInfo(it); luzInfo(it); $('sW').value = sh(it.w); $('sH').value = sh(it.h); $('sD').value = sh(it.d); $('sC').value = it.color || '#' + (pieces.get(it.id).children.find(o => o.isMesh && o.material.isMeshStandardMaterial)?.material.color.getHexString() || 'ffffff'); }
   function select(id) { sel = id; multi = []; outline(); }
 
   // ---------- grupos, flechas por eje, aro para girar y «dejar caer» (con mouse o con el láser del Quest) ----------
@@ -799,7 +814,7 @@ export function createTaller(ctx) {
       clampIn(n); st.items.push(n); place(n); ids.push(n.id); }); multi = []; sel = ids[0]; outline(); save(); };
   $('sDrop').onclick = dropSel; $('sUndo').onclick = undo; $('tUndo').onclick = undo; $('tRes').onclick = () => { const n = rescue(); $('mMsg').textContent = n ? `Regresé ${n} ${n === 1 ? 'pieza' : 'piezas'} al salón.` : 'Todas las piezas ya estaban dentro del salón.'; }; $('sGrp').onclick = groupSel; $('sUng').onclick = ungroupSel;
   const del = () => { const list = members(); if (!list.length) return; list.forEach(it => { const g = pieces.get(it.id); world.remove(g); pieces.delete(it.id); }); st.items = st.items.filter(o => !list.includes(o)); sel = null; multi = []; outline(); save(); };
-  $('sDel').onclick = del; $('sLk').onclick = () => { const n = lockSel(); $('mMsg').textContent = n ? `Bloqueé ${n} ${n === 1 ? 'pieza' : 'piezas'}. «Desbloquear todo» las suelta.` : ''; }; $('tUnlk').onclick = () => { const n = unlockAll(); $('mMsg').textContent = n ? `Desbloqueé ${n} ${n === 1 ? 'pieza' : 'piezas'}.` : 'No había piezas bloqueadas.'; };
+  $('sDel').onclick = del; $('sTr').onclick = trussFlip; $('sLk').onclick = () => { const n = lockSel(); $('mMsg').textContent = n ? `Bloqueé ${n} ${n === 1 ? 'pieza' : 'piezas'}. «Desbloquear todo» las suelta.` : ''; }; $('tUnlk').onclick = () => { const n = unlockAll(); $('mMsg').textContent = n ? `Desbloqueé ${n} ${n === 1 ? 'pieza' : 'piezas'}.` : 'No había piezas bloqueadas.'; };
   $('tStart').onclick = () => { $('tClear').onclick(); st.items = starter(room); delete st.mont; st.items.forEach(it => { it.y = restY(it); place(it); }); drawMesas(); save(); };
   $('tClear').onclick = () => { st.items.forEach(it => { world.remove(pieces.get(it.id)); if (it.art) try { localStorage.removeItem(artKey(it.id)); } catch {} }); pieces.clear(); st.items = []; sel = null; outline(); drawMesas(); save(); };
   const num = (el, min, max) => { const v = parseFloat(String(el.value).replace(',', '.')) / (el.id[1] && /^[ts][WHD]$/.test(el.id) ? U : 1); return isFinite(v) ? Math.max(min, Math.min(max, v)) : null; };
@@ -913,7 +928,7 @@ export function createTaller(ctx) {
     xrSeat: rc => { const ph = rc.intersectObjects([...pieces.values()].filter(g => g.visible), true).find(h => h.object.visible && !isVac(st.items.find(o => o.id === h.object.userData.piece))); if (!ph) return null; const it = st.items.find(o => o.id === ph.object.userData.piece); return it && it.type === 'silla' ? { x: it.x, z: it.z, ang: it.ang ?? 0, dist: ph.distance } : null; },
     xrFloor: rc => { const ph = rc.intersectObjects([...pieces.values()].filter(g => g.visible), true).find(h => h.object.visible && !isVac(st.items.find(o => o.id === h.object.userData.piece))); return ph ? ph.distance : Infinity; },
     xrHit: rc => { if (rc.intersectObjects(gHandles, false)[0]) return true; const ph = rc.intersectObjects([...pieces.values()].filter(g => g.visible), true).find(h => h.object.visible && !lkd(h.object.userData.piece)); if (!ph) return false; const it = st.items.find(o => o.id === ph.object.userData.piece); return !!it && it.type !== 'silla' && it.type !== 'redonda' && it.type !== 'mesa'; },
-    xrDown: rc => down({ xr: rc }), xrMove: rc => move({ xr: rc }), xrUp: up, xrGrabAt: (p, q) => grabAt(p, q), lockSel, unlockAll, get lockedCount() { return st ? st.items.filter(o => o.lk).length : 0; }, xrHandMove: (p, q) => move({ xr: true, p, q }), propsStep, resetProps() { if (!st) return; st.props = {}; props.forEach(pr => { pr.free = false; pr.rest = true; pr.held = false; }); save(); }, get room() { return room; }, get selected() { return st ? cur() : null; },
+    xrDown: rc => down({ xr: rc }), xrMove: rc => move({ xr: rc }), xrUp: up, xrGrabAt: (p, q) => grabAt(p, q), trussFlip, lockSel, unlockAll, get lockedCount() { return st ? st.items.filter(o => o.lk).length : 0; }, xrHandMove: (p, q) => move({ xr: true, p, q }), propsStep, resetProps() { if (!st) return; st.props = {}; props.forEach(pr => { pr.free = false; pr.rest = true; pr.held = false; }); save(); }, get room() { return room; }, get selected() { return st ? cur() : null; },
     enter(k, def) { key = 'mpp-taller-' + k; active = true; pieces.clear(); sel = null; multi = []; selBox = selTag = null;
       st = load(key); if (!st) { const r = { ...(def || DEFAULT_ROOM) }; st = { room: r, items: def ? [] : starter(r) }; } room = st.room; hist = []; snap = JSON.stringify(st);
       $('tpEj').textContent = st.touched ? '' : '· '+(room.name||'')+''; setUnit(U); drawRoom(); lucesReales = 0; vivas.clear(); st.items.forEach(place); setAmb(st.amb || 'trabajo', true); setCalidad(st.cal || 'alta'); outline(); drawMesas(); drawCapas(); drawBiblio(); P.hidden = false; const h3 = document.getElementById('hint3'); if (h3) { h3.dataset.t = h3.dataset.t || h3.textContent; h3.textContent = 'Arrastra el fondo para girar, la rueda o dos dedos para acercar. Arrastra una pieza para moverla.'; }
