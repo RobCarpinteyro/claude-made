@@ -108,7 +108,7 @@ export function createTaller(ctx) {
     <p class="tip">Las medidas del salón se cambian con los números de arriba.</p>
     <h5>Biblioteca <small id="bCnt"></small></h5>
     <label class="file">Cargar impresiones y videos<input id="bF" type="file" accept="image/jpeg,image/png,image/webp,video/*" multiple></label>
-    <p class="tip">Lo que cargues aquí lo puedes poner en mamparas y pantallas LED desde dentro del Quest.</p><div class="cat" id="bList"></div>
+    <p class="tip">Lo que cargues aquí lo puedes poner en mamparas y pantallas LED desde dentro del Quest.</p><div class="cat" id="bList"></div><p class="tip" id="bMsg">Para usar un video: elige primero una pantalla o mampara y luego toca el video.</p>
     <h5>Agregar</h5><div class="cat">${Object.entries(CATALOG).filter(([k, c]) => k !== 'mesa' && !c.luzK && !c.oculto).map(([k, c]) => `<button data-add="${k}">${c.n.replace(' retroproyección', '')}</button>`).join('')}</div>
     <div class="cat"><span class="tip" style="margin:0 6px 0 0">Agentes secretos</span>${Object.entries({ agentes: 'Sobre tu escenario (corcho y equipo)', boveda: 'La bóveda', laser: 'Túnel láser', expediente: 'Expediente', flotante: 'Pantalla flotante' }).map(([k, n]) => `<button data-escn="${k}">${n}</button>`).join('')}</div><p class="tip" id="escMsg"></p>
     <h5>Luces</h5><div class="cat">${Object.entries(CATALOG).filter(([, c]) => c.luzK).map(([k, c]) => `<button data-add="${k}">${c.n}</button>`).join('')}</div>
@@ -290,7 +290,7 @@ export function createTaller(ctx) {
     return { put: (k, v) => { memMedia.set(k, v); return tx('readwrite', s => s.put(v, k)).catch(() => {}); }, get: k => memMedia.has(k) ? Promise.resolve(memMedia.get(k)) : tx('readonly', s => s.get(k)).catch(() => null) }; })();
   const vids = new Map(); // id del video -> { video, tex }
   // ---------- animación de prueba hecha con código: barras de color, cuenta regresiva de cine y logo de Polar (12 s, en ciclo) ----------
-  const DEMO = 'demo:polar', DEMO_ITEM = { k: DEMO, name: 'Intro Polar (animación)', kind: 'vid', thumb: '' };
+  const DEMO = 'demo:polar', DEMO_ITEM = { k: DEMO, name: 'Intro Polar', kind: 'vid', thumb: '' };
   function demoVideo() { const c = document.createElement('canvas'); c.width = 960; c.height = 540; const g = c.getContext('2d'), logo = new Image(); logo.src = POLAR_LOGO;
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; let t = 0, last = performance.now(); const clones = new Set();
     tex.clone = function () { const k = THREE.CanvasTexture.prototype.clone.call(this); clones.add(k); k.addEventListener('dispose', () => clones.delete(k)); return k; };
@@ -319,7 +319,7 @@ export function createTaller(ctx) {
     const frame = () => { const now = performance.now(), dt = Math.min(.1, (now - last) / 1000); last = now; if (video.paused) return; t = (t + dt) % 12;
       if (t < 2.5) bars(); else if (t < 7.5) leader(t - 2.5); else if (t < 7.75) { g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); } else intro(t - 7.75); tex.needsUpdate = true; clones.forEach(k => { k.needsUpdate = true; }); };
     frame(); setInterval(frame, 33); return { video, tex }; }
-  const DEMO2 = 'demo:mando', DEMO2_ITEM = { k: DEMO2, name: 'Centro de mando (animación)', kind: 'vid', thumb: '' };
+  const DEMO2 = 'demo:mando', DEMO2_ITEM = { k: DEMO2, name: 'Centro de mando', kind: 'vid', thumb: '' };
   // animación genérica de «centro de mando»: radar, mapa de puntos, huella y datos que corren (sin marcas)
   function mandoVideo() { const W = 960, H = 540, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
     const clones = new Set(); tex.clone = function () { const k = THREE.CanvasTexture.prototype.clone.call(this); clones.add(k); k.addEventListener('dispose', () => clones.delete(k)); return k; };
@@ -346,9 +346,9 @@ export function createTaller(ctx) {
       tex.needsUpdate = true; clones.forEach(k => { k.needsUpdate = true; }); };
     frame(); setInterval(frame, 40); return { video, tex }; }
   // pantallas de tres: la central con la portada de la misión (deja aire para la presentación) y las laterales con ambiente vertical que no compite
-  const DEMO3 = 'demo:mision', DEMO3_ITEM = { k: DEMO3, name: 'Portada de misión (animación)', kind: 'vid', thumb: '' };
-  const DEMOA = 'demo:ambA', DEMOA_ITEM = { k: DEMOA, name: 'Ambiente agentes, lateral izq. (animación)', kind: 'vid', thumb: '' };
-  const DEMOB = 'demo:ambB', DEMOB_ITEM = { k: DEMOB, name: 'Ambiente agentes, lateral der. (animación)', kind: 'vid', thumb: '' };
+  const DEMO3 = 'demo:mision', DEMO3_ITEM = { k: DEMO3, name: 'Portada de misión', kind: 'vid', thumb: '' };
+  const DEMOA = 'demo:ambA', DEMOA_ITEM = { k: DEMOA, name: 'Ambiente izquierda', kind: 'vid', thumb: '' };
+  const DEMOB = 'demo:ambB', DEMOB_ITEM = { k: DEMOB, name: 'Ambiente derecha', kind: 'vid', thumb: '' };
   /* reloj común de las tres pantallas (no se desfasan); __reloj fija la hora para pruebas */
   const EPOCA = performance.now(); let relojFijo = null; const reloj = () => relojFijo ?? (performance.now() - EPOCA) / 1000;
   /* rayo: cada 12 s un emisor aparece en la lateral izquierda, dispara, el rayo cruza la principal e impacta en la derecha.
@@ -434,12 +434,12 @@ export function createTaller(ctx) {
     if (kind === 'img') { const im = new Image(); im.onload = () => done(im); im.onerror = () => res(''); im.src = url; }
     else { const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; v.onloadeddata = () => { v.currentTime = Math.min(1, (v.duration || 2) / 2); }; v.onseeked = () => done(v); v.onerror = () => res(''); v.src = url; } }); }
   async function addBiblio(files) { const l = biblio(); for (const f of files) { const kind = f.type.startsWith('video') ? 'vid' : 'img', k = uid(); await idb.put(k, f); l.unshift({ k, name: f.name, kind, thumb: await thumbOf(f, kind) }); } setBiblio(l.slice(0, 40)); }
-  function drawBiblio() { const l = biblio(); $('bCnt').textContent = l.length ? `· ${l.length}` : ''; $('bList').innerHTML = l.slice(0, 12).map(b => `<button data-bk="${b.k}" title="${b.name.replace(/"/g, '')}" style="padding:0 8px">${b.kind === 'vid' ? '▶ ' : ''}${b.name.replace(/[<>&"]/g, '').slice(0, 18)}</button>`).join(''); }
+  function drawBiblio() { const l = biblio(); $('bCnt').textContent = l.length ? `· ${l.length}` : ''; $('bList').innerHTML = l.slice(0, 12).map(b => `<button data-bk="${b.k}" title="${b.name.replace(/"/g, '')}" style="padding:0 8px">${b.kind === 'vid' ? '▶ ' : ''}${b.name.replace(/[<>&"]/g, '').slice(0, 24)}</button>`).join(''); }
   function useMedia(k) { const it = cur(), b = biblio().find(x => x.k === k); if (!it || !b) return 'Elige primero una mampara o una pantalla LED.';
     if (b.kind === 'vid') { if (it.type === 'modulo') { tiraOf(it).forEach(o => { o.pvid = k; o.vname = b.name; if (!o.zonas?.length) addZona(o); place(o); }); modInfo(it); save(); return ''; } if (it.type !== 'led' && it.type !== 'pantalla') return 'Los videos van en una pantalla, una pantalla LED o en las zonas de un módulo.'; it.vid = k; it.vname = b.name; save(); place(it); vidInfo(it); return ''; }
     if (it.type !== 'mampara' && it.type !== 'modulo') return 'Las impresiones van en una mampara o un módulo de tela.'; idb.get(k).then(f => f && loadArt(it, f)); return ''; }
   $('bF').addEventListener('change', e => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) addBiblio(fs); });
-  P.addEventListener('click', e => { const b = e.target.closest('[data-bk]'); if (!b) return; const m = useMedia(b.dataset.bk); if (m) $('mMsg').textContent = m; });
+  P.addEventListener('click', e => { const b = e.target.closest('[data-bk]'); if (!b) return; const m = useMedia(b.dataset.bk), it = cur(); $('bMsg').textContent = m || `Listo: «${b.title}» en ${CATALOG[it.type].n.toLowerCase()}.`; });
   function artInfo(it) { const box = $('tArt'); box.hidden = it.type !== 'mampara' && it.type !== 'modulo'; if (box.hidden) return;
     const sug = Math.max(it.w, it.h) > 3 ? 10 : 5; $('aB').value = it.bleed ?? ''; $('aB').placeholder = sug;
     const im = it.art ? getArt(it) : null; $('aX').hidden = !it.art;
