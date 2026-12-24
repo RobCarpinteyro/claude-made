@@ -1068,7 +1068,7 @@ export function createTaller(ctx) {
         if ((o.type === 'modulo' || (o.type === 'led' && o.w < 5) || (o.type === 'truss' && o.eje === 'y')) && Math.abs(rx) < out + (o.type === 'truss' ? 0 : .6)) o.x = dx + sg * (out + (o.type === 'truss' ? 0 : .6 + (o.w || 0) / 2));
         if (o.type === 'truss' && o.eje === 'y') o.h = Math.min(room.h - .3, Math.max(o.h, topSB + .4));
         if (o.type === 'truss' && o.eje !== 'y') { o.w = Math.max(o.w, 2 * out + .2); if (o.el != null) o.el = Math.min(room.h - .5, Math.max(o.el, topSB + .4)); } }
-      const it = { id: uid(), rot: 0, y: 0, free: true, ...o }; if (it.el == null) it.el = 0; clampIn(it); st.items.push(it); place(it); nu.push(it); return it; };
+      const it = { id: uid(), rot: 0, y: 0, free: true, ...o }; if (it.el == null) it.el = 0; clampIn(it); it.y = restY(it); st.items.push(it); place(it); nu.push(it); return it; };
     const truss = (o) => mk({ type: 'truss', d: .2, ...(o.eje === 'y' ? { w: .2 } : { h: .2 }), ...o });
     const cuelga = (t, s, col, type = 'cabeza') => { const c = CATALOG[type], o = { id: uid(), type, w: c.w, h: c.h, d: c.d, rot: 0, y: 0, x: t.x, z: t.z, truss: t.id, colg: 'abajo', tpos: s, col, tilt: 0 }; snapLuz(o, t); clampIn(o); st.items.push(o); place(o); nu.push(o); return o; };
     const portal = (z, half, hgt, cols) => { [-1, 1].forEach(sx => truss({ eje: 'y', h: hgt, x: sx * half, z })); const t = truss({ w: 2 * half + .2, x: 0, z, el: hgt }); cols.forEach(([s, c]) => cuelga(t, s, c)); return t; };
@@ -1107,10 +1107,9 @@ export function createTaller(ctx) {
         const ty = i ? 'equipo' : 'corcho', lb = boxOf([lat]), b0 = Math.max(lb.min.y, T0 ? T0.h : 0), hh = lb.max.y - b0, w = Math.max(.8, Math.min(lat.w - .15, 2.6)), h = Math.max(.8, Math.min(hh - .35, i ? 2.2 : 1.9)), d = CATALOG[ty].d, off = lat.d / 2 + d / 2 + .01;
         const el = b0 + Math.max(.15, Math.min(.7, (hh - h) / 2));
         const it = { id: uid(), type: ty, w, h, d, rot: 0, ang: Math.atan2(nx, nz), x: lat.x + nx * off, z: lat.z + nz * off, y: 0, el, free: true };
-        if (Math.abs(it.ang) < 1e-6) { it.rot = 0; delete it.ang; } st.items.push(it); place(it); nu.push(it); hechos++; });
-      if (T0) { const fz = T0.z + fdT / 2; const br = { id: uid(), type: 'barra', ...CATALOG.barra, w: Math.min(6, T0.w - .6), rot: 0, y: 0, x: T0.x, z: fz - .1, el: T0.h, col: '#ff2a3d', free: true }; st.items.push(br); place(br); nu.push(br); }
+        if (Math.abs(it.ang) < 1e-6) { it.rot = 0; delete it.ang; } it.y = restY(it); st.items.push(it); place(it); nu.push(it); hechos++; });
       sel = nu.find(o => o.type === 'corcho')?.id || L0.id; multi = []; outline(); save();
-      return `Vestí tu escenario de agentes secretos: ${hechos ? 'corcho de investigación con fotos, notas e hilos rojos en el lateral izquierdo y pared de equipo (radios, monitores, maletín, audífonos) en el derecho' : 'no encontré laterales a los lados de tu pantalla'}, centro de mando en la LED${T0 ? ', y una barra roja al frente del templete' : ''}. Tu estructura no se movió; Deshacer lo quita.`; }
+      return `Vestí tu escenario de agentes secretos: ${hechos ? 'corcho de investigación con fotos, notas e hilos rojos en el lateral izquierdo y pared de equipo (radios, monitores, maletín, audífonos) en el derecho' : 'no encontré laterales a los lados de tu pantalla'}, centro de mando en la LED${T0 ? '' : ''}. Tu estructura no se movió; Deshacer lo quita.`; }
     const zl = zf + .45, mx = Math.min(4.55, room.w / 2 - .85), tw = Math.max(3, Math.min(7, 2 * (mx - .85) - .2));
     const led = mk({ type: 'led', w: 5, h: 3, d: .1, x: 0, z: zl, el: ledY, vid: DEMO2, vname: DEMO2_ITEM.name });
     [-1, 1].forEach(sx => mk({ type: 'muro', w: .6, h: top + .45, d: .1, x: sx * 2.8, z: zl, color: negro }));
