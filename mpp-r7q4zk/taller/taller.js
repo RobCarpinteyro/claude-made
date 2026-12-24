@@ -120,11 +120,11 @@ export function createTaller(ctx) {
         <div class="cat"><button id="eZA">＋ Zona</button><button id="eZX" class="ghost">Quitar zona</button></div>
         <label class="file">Video para las zonas (MP4 o MOV)<input id="eV" type="file" accept="video/*"></label>
         <p class="tip" id="eMsg"></p></div>
-      <div class="cat"><button id="sRot">Girar 90°</button><button id="sDup">Duplicar</button><button id="sDel">Borrar</button></div>
+      <div class="cat"><button id="sRot">Girar 90°</button><button id="sDup">Duplicar</button><button id="sDel">Borrar</button><button id="sLk" title="La pieza ya no se puede elegir ni mover">Bloquear</button></div>
       <div class="cat"><button data-al="sala">Centrar en la pared</button><button data-al="pegar">Pegar a la pared</button><button data-al="x">Alinear centros ↔</button><button data-al="z">Alinear centros ↕</button><button data-al="rep">Repartir parejo</button></div>
       <div class="cat"><button id="sDrop">Dejar caer</button><button id="sUndo">Deshacer</button><button id="sGrp" hidden>Agrupar</button><button id="sUng" hidden>Desagrupar</button></div></div>
     <p class="tip">Arrastra una pieza para moverla; se acomoda cada 25 cm y se sube sola a una tarima. Flechas: roja de lado, azul al fondo, verde para subir o bajar; el aro amarillo la gira. Shift + clic suma piezas para agruparlas. Se guarda en este equipo.</p>
-    <div class="cat"><button id="tUndo" class="ghost">Deshacer</button><button id="tRes" class="ghost">Rescatar piezas</button><button id="tStart" class="ghost">Montaje de arranque</button><button id="tClear" class="ghost">Vaciar salón</button></div>`;
+    <div class="cat"><button id="tUndo" class="ghost">Deshacer</button><button id="tRes" class="ghost">Rescatar piezas</button><button id="tUnlk" class="ghost">Desbloquear todo</button><button id="tStart" class="ghost">Montaje de arranque</button><button id="tClear" class="ghost">Vaciar salón</button></div>`;
   // pestañas como en el menú del Quest: Salón, Agregar, Pieza, Luces, Mesas y Capas; al elegir una pieza se abre «Pieza»
   { const TABS = [['salon', 'Salón'], ['agregar', 'Agregar'], ['pieza', 'Pieza'], ['luces', 'Luces'], ['mesas', 'Mesas'], ['capas', 'Capas']]; let tab = 'salon';
     [...P.children].forEach(el => { const h = el.tagName === 'H5' ? el.textContent.trim() : '';
@@ -660,6 +660,10 @@ export function createTaller(ctx) {
   function drawCapas() { $('tCapas').innerHTML = Object.entries(CAPAS).map(([k, [n]]) => `<button data-capa="${k}" class="${hidden(k) ? 'off' : ''}">${n}</button>`).join(''); }
   P.addEventListener('click', e => { const b = e.target.closest('[data-capa]'); if (b) setCapa(b.dataset.capa, hidden(b.dataset.capa)); });
   const isMesa = o => o.type === 'mesa' || o.type === 'redonda';
+  // piezas bloqueadas: no se pueden elegir ni mover hasta «Desbloquear todo»
+  const lkd = id => { const it = st && st.items.find(o => o.id === id); if (!it) return false; if (it.lk) return true; if (it.type === 'silla') { const t = tableOf(it); return !!t?.lk; } return false; };
+  function lockSel() { const list = members(); if (!list.length) return 0; list.forEach(o => { o.lk = true; }); sel = null; multi = []; multiMode = false; outline(); save(); return list.length; }
+  function unlockAll() { const n = st.items.filter(o => o.lk).length; st.items.forEach(o => { delete o.lk; }); save(); return n; }
   function montCfg() { if (st.mont) { if (st.mont.tipo !== 'escuela') st.mont.tipo = 'redonda'; if (!st.mont.serv) st.mont.serv = 'ninguno'; return st.mont; } const t = st.items.filter(isMesa), s = st.items.filter(o => o.type === 'silla').length;
     return st.mont = { n: t.length || 9, s: t.length ? Math.round(s / t.length) : 8, tipo: 'redonda', serv: 'ninguno', media: true, mantel: !!t[0]?.mantel, color: t[0]?.mantel || '#f4f1ea' }; }
   function chairsFor(t, m) { const out = [], n = m.s, ch = (x, z, ang) => out.push({ id: uid(), t: t.id, type: 'silla', w: .5, h: .9, d: .5, rot: 0, ang, free: true, x, z });
@@ -754,7 +758,7 @@ export function createTaller(ctx) {
       clampIn(n); st.items.push(n); place(n); ids.push(n.id); }); multi = []; sel = ids[0]; outline(); save(); };
   $('sDrop').onclick = dropSel; $('sUndo').onclick = undo; $('tUndo').onclick = undo; $('tRes').onclick = () => { const n = rescue(); $('mMsg').textContent = n ? `Regresé ${n} ${n === 1 ? 'pieza' : 'piezas'} al salón.` : 'Todas las piezas ya estaban dentro del salón.'; }; $('sGrp').onclick = groupSel; $('sUng').onclick = ungroupSel;
   const del = () => { const list = members(); if (!list.length) return; list.forEach(it => { const g = pieces.get(it.id); world.remove(g); pieces.delete(it.id); }); st.items = st.items.filter(o => !list.includes(o)); sel = null; multi = []; outline(); save(); };
-  $('sDel').onclick = del;
+  $('sDel').onclick = del; $('sLk').onclick = () => { const n = lockSel(); $('mMsg').textContent = n ? `Bloqueé ${n} ${n === 1 ? 'pieza' : 'piezas'}. «Desbloquear todo» las suelta.` : ''; }; $('tUnlk').onclick = () => { const n = unlockAll(); $('mMsg').textContent = n ? `Desbloqueé ${n} ${n === 1 ? 'pieza' : 'piezas'}.` : 'No había piezas bloqueadas.'; };
   $('tStart').onclick = () => { $('tClear').onclick(); st.items = starter(room); delete st.mont; st.items.forEach(it => { it.y = restY(it); place(it); }); drawMesas(); save(); };
   $('tClear').onclick = () => { st.items.forEach(it => { world.remove(pieces.get(it.id)); if (it.art) try { localStorage.removeItem(artKey(it.id)); } catch {} }); pieces.clear(); st.items = []; sel = null; outline(); drawMesas(); save(); };
   const num = (el, min, max) => { const v = parseFloat(String(el.value).replace(',', '.')) / (el.id[1] && /^[ts][WHD]$/.test(el.id) ? U : 1); return isFinite(v) ? Math.max(min, Math.min(max, v)) : null; };
@@ -776,7 +780,7 @@ export function createTaller(ctx) {
     if (gh) { drag = gzStart(gh); if (!drag) return false; }
     else { const hh = ray.intersectObjects(handles, false)[0];
     if (hh) { drag = { handle: hh.object.userData.handle }; if (drag.handle === 'h') { const n = new THREE.Vector3(); C.getWorldDirection(n); n.y = 0; n.normalize(); drag.plane = new THREE.Plane().setFromNormalAndCoplanarPoint(n.negate(), hh.point); } }
-    else { const ph = ray.intersectObjects([...pieces.values()].filter(g => g.visible), true).find(h => h.object.visible);
+    else { const ph = ray.intersectObjects([...pieces.values()].filter(g => g.visible), true).find(h => h.object.visible && !lkd(h.object.userData.piece));
       if (ph && (e.shiftKey || multiMode)) { toggleMulti(ph.object.userData.piece); if (!e.xr) e.stopImmediatePropagation(); return true; }
       if (ph) { let id = ph.object.userData.piece; const hitIt = st.items.find(o => o.id === id), tb = hitIt && hitIt.type === 'silla' && tableOf(hitIt); if (tb) id = tb.id;
         if (!members().some(o => o.id === id)) select(id); else sel = id; const it = cur();
@@ -828,7 +832,7 @@ export function createTaller(ctx) {
     if (pb) { pb.held = true; pb.free = true; pb.rest = false; pb.v.set(0, 0, 0); pb.w.set(0, 0, 0); const qi = (q || new THREE.Quaternion()).clone().invert();
       drag = { prop: pb, off: pb.m.position.clone().sub(p).applyQuaternion(qi), qoff: qi.multiply(pb.m.quaternion), last: pb.m.position.clone(), t: performance.now() }; return true; }
     let best = null, bd = .18;
-    pieces.forEach((g, id) => { if (!g.visible) return; gBox.makeEmpty(); g.traverse(m => { if (!m.isMesh || !m.geometry || m.raycast !== THREE.Mesh.prototype.raycast) return; if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); gTb.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld); gBox.union(gTb); });
+    pieces.forEach((g, id) => { if (!g.visible || lkd(id)) return; gBox.makeEmpty(); g.traverse(m => { if (!m.isMesh || !m.geometry || m.raycast !== THREE.Mesh.prototype.raycast) return; if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); gTb.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld); gBox.union(gTb); });
       if (gBox.isEmpty()) return; const dd = gBox.distanceToPoint(p); if (dd < bd) { bd = dd; best = id; } });
     if (best == null) return false; const id = best; const hitIt = st.items.find(o => o.id === id); if (!hitIt) return false;
     // con la mano, la silla se agarra sola (aunque las mesas estén bloqueadas), como si fuera física
@@ -865,8 +869,8 @@ export function createTaller(ctx) {
     xrCarry() { const it = st && cur(); if (!it || isLocked(members())) return false; delete it.free; drag = { it, dx: 0, dz: 0, xrDist: 3 }; O.enabled = false; return true; },
     xrSeat: rc => { const ph = rc.intersectObjects([...pieces.values()].filter(g => g.visible), true).find(h => h.object.visible); if (!ph) return null; const it = st.items.find(o => o.id === ph.object.userData.piece); return it && it.type === 'silla' ? { x: it.x, z: it.z, ang: it.ang ?? 0, dist: ph.distance } : null; },
     xrFloor: rc => { const ph = rc.intersectObjects([...pieces.values()].filter(g => g.visible), true).find(h => h.object.visible); return ph ? ph.distance : Infinity; },
-    xrHit: rc => { if (rc.intersectObjects(gHandles, false)[0]) return true; const ph = rc.intersectObjects([...pieces.values()].filter(g => g.visible), true).find(h => h.object.visible); if (!ph) return false; const it = st.items.find(o => o.id === ph.object.userData.piece); return !!it && it.type !== 'silla' && it.type !== 'redonda' && it.type !== 'mesa'; },
-    xrDown: rc => down({ xr: rc }), xrMove: rc => move({ xr: rc }), xrUp: up, xrGrabAt: (p, q) => grabAt(p, q), xrHandMove: (p, q) => move({ xr: true, p, q }), propsStep, resetProps() { if (!st) return; st.props = {}; props.forEach(pr => { pr.free = false; pr.rest = true; pr.held = false; }); save(); }, get room() { return room; }, get selected() { return st ? cur() : null; },
+    xrHit: rc => { if (rc.intersectObjects(gHandles, false)[0]) return true; const ph = rc.intersectObjects([...pieces.values()].filter(g => g.visible), true).find(h => h.object.visible && !lkd(h.object.userData.piece)); if (!ph) return false; const it = st.items.find(o => o.id === ph.object.userData.piece); return !!it && it.type !== 'silla' && it.type !== 'redonda' && it.type !== 'mesa'; },
+    xrDown: rc => down({ xr: rc }), xrMove: rc => move({ xr: rc }), xrUp: up, xrGrabAt: (p, q) => grabAt(p, q), lockSel, unlockAll, get lockedCount() { return st ? st.items.filter(o => o.lk).length : 0; }, xrHandMove: (p, q) => move({ xr: true, p, q }), propsStep, resetProps() { if (!st) return; st.props = {}; props.forEach(pr => { pr.free = false; pr.rest = true; pr.held = false; }); save(); }, get room() { return room; }, get selected() { return st ? cur() : null; },
     enter(k, def) { key = 'mpp-taller-' + k; active = true; pieces.clear(); sel = null; multi = []; selBox = selTag = null;
       st = load(key); if (!st) { const r = { ...(def || DEFAULT_ROOM) }; st = { room: r, items: def ? [] : starter(r) }; } room = st.room; hist = []; snap = JSON.stringify(st);
       $('tpEj').textContent = st.touched ? '' : '· '+(room.name||'')+''; setUnit(U); drawRoom(); lucesReales = 0; vivas.clear(); st.items.forEach(place); setAmb(st.amb || 'trabajo', true); setCalidad(st.cal || 'alta'); outline(); drawMesas(); drawCapas(); drawBiblio(); P.hidden = false; const h3 = document.getElementById('hint3'); if (h3) { h3.dataset.t = h3.dataset.t || h3.textContent; h3.textContent = 'Arrastra el fondo para girar, la rueda o dos dedos para acercar. Arrastra una pieza para moverla.'; }
