@@ -372,7 +372,7 @@ export function createTaller(ctx) {
   function modInfo(it) { const box = $('tMod'); box.hidden = it.type !== 'modulo'; if (box.hidden) return; const z = it.zonas || [], run = tiraOf(it);
     if (zSel >= z.length) zSel = Math.max(0, z.length - 1);
     $('eSep').hidden = !it.tira; $('eTira').textContent = it.tira ? `Tira de ${run.length} módulos · ${sh(run.reduce((a, o) => a + o.w, 0))}` : 'Unir en tira';
-    $('eImp').classList.toggle('on', !it.offImp); $('eGuia').classList.toggle('on', !it.offGuia); $('eEst').classList.toggle('on', !!it.verEst); $('eProy').classList.toggle('on', !!it.proy); $('ePro').classList.toggle('on', !it.offPro); $('eLuz').classList.toggle('on', !!it.luz && !it.offLuz); $('eLC').value = it.luz || '#7fd8ff';
+    $('eImp').classList.toggle('on', !it.offImp); $('eGuia').classList.toggle('on', !it.offGuia); $('eEst').classList.toggle('on', !!it.verEst); $('eProy').classList.toggle('on', !it.noProy); $('ePro').classList.toggle('on', !it.offPro); $('eLuz').classList.toggle('on', !!it.luz && !it.offLuz); $('eLC').value = it.luz || '#7fd8ff';
     $('eZL').innerHTML = z.length ? z.map((_, i) => `<button data-zn="${i}" class="${i === zSel ? 'on' : ''}">Zona ${i + 1}</button>`).join('') : '<span class="tip" style="margin:0">Sin zonas: todo el módulo es impresión fija.</span>';
     $('eZD').hidden = $('eZX').hidden = !z.length; if (z.length) { const q = z[zSel]; $('zX').value = sh(q.x); $('zY').value = sh(q.y); $('zW').value = sh(q.w); $('zH').value = sh(q.h); }
     $('eMsg').textContent = (it.h > 3.2 ? 'Ojo: la tela llega hasta 3.20 m de alto. ' : '') + (it.pvid ? `Video en las zonas: ${it.vname || 'video'}. ` : 'Las zonas muestran «PROYECCIÓN» hasta que les pongas un video. ') +
@@ -383,7 +383,7 @@ export function createTaller(ctx) {
   // Escenario Polar: estructura real del módulo (datos del hilo del Escenario Polar, 23 dic, propuesta sin probar).
   // Ejes del módulo: x=0 al centro, y=0 piso, zz=0 cara trasera de la tela y crece hacia atrás. Perfil 4 × 4 cm. Costillas a ±w/2 (centro a centro).
   const EST = { p: .04, win: { w: 1.9, h: 1.2, y: 1 }, lente: 2.01, lenteY: 1.6, reserva: 2.35, cuerpo: [.21, .09, .23] };
-  const llevaProy = it => it.type === 'modulo' && (!!it.proy || (!it.offPro && (it.zonas || []).length > 0));
+  const llevaProy = it => it.type === 'modulo' && !it.noProy; // todo módulo nuevo sale con proyector, ventana y reserva; «Proyector» lo apaga
   function barras(it) { const { w, h } = it, P = EST.p, B = [], bar = (x0, x1, y0, y1, z0, z1) => B.push([x0, x1, y0, y1, z0, z1]), hx = w / 2, win = llevaProy(it), medio = w < 1.6;
     [-hx, hx].forEach(x => { bar(x - P / 2, x + P / 2, 0, h, 0, .04); bar(x - P / 2, x + P / 2, 0, h, .46, .5); // dos postes por costilla
       [.02, .9, Math.min(2.1, h - .5), h - .02].forEach(y => bar(x - P / 2, x + P / 2, y - P / 2, y + P / 2, .04, .46)); bar(x - P / 2, x + P / 2, 0, .04, .5, 1); }); // peldaños y pie
@@ -860,7 +860,7 @@ export function createTaller(ctx) {
   $('sRot').onclick = () => { const it = cur(); if (!it || isLocked(members())) return; const list = members(); if (list.length > 1) { turn(list.map(o => ({ o, x: o.x, z: o.z, a: o.ang ?? o.rot * Math.PI / 2 })), boxOf(list).getCenter(new THREE.Vector3()), Math.PI / 2); outline(); save(); return; } delete it.ang; delete it.free; it.rot = (it.rot + 1) % 4; clampIn(it); place(it); followLeds(it); save(); };
   $('eTira').onclick = () => { const m = unirTira(); if (m) $('eMsg').textContent = m; else modInfo(cur()); };
   $('eSep').onclick = () => { separar(); const it = cur(); if (it) modInfo(it); };
-  $('eImp').onclick = () => modToggle('offImp'); $('eGuia').onclick = () => modToggle('offGuia'); $('eEst').onclick = () => modToggle('verEst'); $('eProy').onclick = () => modToggle('proy'); $('ePro').onclick = () => modToggle('offPro'); $('eLuz').onclick = () => modToggle('offLuz');
+  $('eImp').onclick = () => modToggle('offImp'); $('eGuia').onclick = () => modToggle('offGuia'); $('eEst').onclick = () => modToggle('verEst'); $('eProy').onclick = () => modToggle('noProy'); $('ePro').onclick = () => modToggle('offPro'); $('eLuz').onclick = () => modToggle('offLuz');
   $('eLC').addEventListener('input', () => { const it = cur(); if (!it) return; tiraOf(it).forEach(o => { o.luz = $('eLC').value; delete o.offLuz; place(o); }); modInfo(it); save(); });
   $('eZA').onclick = () => { const it = cur(); if (it) addZona(it); };
   $('eZX').onclick = () => { const it = cur(); if (!it?.zonas?.length) return; it.zonas.splice(zSel, 1); zSel = Math.max(0, zSel - 1); place(it); modInfo(it); save(); };
@@ -992,7 +992,7 @@ export function createTaller(ctx) {
     setUnit, get unit() { return U; },
     setDim(target, k, v) { if (target === 'room') { room[k] = Math.max(2, Math.min(k === 'h' ? 20 : 80, v)); resize(); return; } const it = cur(); if (!it) return;
       if (it.type === 'led' && k !== 'd') v = Math.max(.5, Math.round(v / .5) * .5); it[k] = Math.max(.01, Math.min(40, v)); clampIn(it); (it.zonas || []).forEach(q => clampZona(it, q)); place(it); followLeds(it); if (it.tira) packTira(it.tira); outline(); save(); },
-    get escenario() { const it = st && cur(); if (!it || it.type !== 'modulo') return null; const z = it.zonas || []; return { guia: !it.offGuia, est: !!it.verEst, proy: !!it.proy, tira: it.tira ? tiraOf(it).length : 0, imp: !it.offImp, pro: !it.offPro, luz: !!it.luz && !it.offLuz, zonas: z.length, z: zSel, zona: z[zSel] || null, video: it.vname || '' }; },
+    get escenario() { const it = st && cur(); if (!it || it.type !== 'modulo') return null; const z = it.zonas || []; return { guia: !it.offGuia, est: !!it.verEst, proy: !it.noProy, tira: it.tira ? tiraOf(it).length : 0, imp: !it.offImp, pro: !it.offPro, luz: !!it.luz && !it.offLuz, zonas: z.length, z: zSel, zona: z[zSel] || null, video: it.vname || '' }; },
     _pick(ids) { multi = ids.slice(); sel = ids[0]; outline(); }, get _items() { return st ? st.items : []; },
     get forros() { return { cub: Object.entries(CUBIERTAS).map(([k, [n, c]]) => ({ k, n, c })), fal: Object.entries(FALDAS).map(([k, [n, c]]) => ({ k, n, c })) }; },
     get color() { const it = st && cur(); return it ? (CATALOG[it.type].luzK ? lv(it, 'col') : it.color) || null : null; }, setColor(c) { if (members().some(o => CATALOG[o.type].luzK)) { setLuz({ col: c, modo: 'fijo' }); return; } const list = members().filter(o => o.type !== 'silla' && !CATALOG[o.type].luzK); if (!list.length) return; list.forEach(o => { o.color = c; place(o); }); outline(); save(); },

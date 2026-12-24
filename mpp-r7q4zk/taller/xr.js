@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
 import { XRHandModelFactory } from 'three/addons/webxr/XRHandModelFactory.js';
-import { createTaller } from './taller.js?v=1798074160';
+import { createTaller } from './taller.js?v=1798074399';
 
 const $ = id => document.getElementById(id);
 const V3 = $('v3'), canvas = $('c3');
@@ -92,7 +92,7 @@ function layout() { const r = taller.room, it = taller.selected, L = [];
         ...(n > 1 ? [['Agrupar', () => { taller.group(); taller.multiMode = false; }]] : taller.grouped ? [['Desagrupar', () => taller.ungroup()]] : [])]);
       const lc = taller.lockedCount; row(668, [[n > 1 ? `🔒 Bloquear las ${n}` : '🔒 Bloquear (ya no se elige)', () => { const k = taller.lockSel(); msg = k ? `Bloqueé ${k} ${k === 1 ? 'pieza' : 'piezas'}` : ''; }], ...(lc ? [[`🔓 Desbloquear todo (${lc})`, () => { taller.unlockAll(); msg = ''; }]] : [])], 54); }
     else { const lc = taller.lockedCount; row(394, [['Elegir varias', () => { taller.multiMode = !taller.multiMode; }, taller.multiMode], ...(lc ? [[`🔓 Desbloquear todo (${lc})`, () => { taller.unlockAll(); msg = ''; }]] : [])]); }
-    L.push({ head: carrier ? 'Apunta al piso o a una mampara y jala el gatillo para soltarla' : 'Salón: toca sus medidas arriba para cambiarlas · X oculta el menú · v 9:50 pm', y: it ? 846 - 94 + 60 : 830 - 94 + 60, small: true });
+    L.push({ head: carrier ? 'Apunta al piso o a una mampara y jala el gatillo para soltarla' : 'Salón: toca sus medidas arriba para cambiarlas · X oculta el menú · v 10:00 pm', y: it ? 846 - 94 + 60 : 830 - 94 + 60, small: true });
   } else if (mode === 'biblio') { const vid = it && (it.type === 'led' || it.type === 'pantalla' || (it.type === 'modulo' && bk === 'vid')), items = taller.biblio.filter(b => b.kind === (vid ? 'vid' : 'img')).slice(0, 8);
     L.push({ head: vid ? (it.type === 'modulo' ? 'Video para las zonas de proyección' : 'Videos para la pantalla') : (it && it.type === 'modulo' ? 'Impresión de la tela' : 'Impresiones para la mampara'), y: 52 });
     if (!items.length) L.push({ head: 'Aún no hay archivos. Usa «Subir archivo» o la Biblioteca de la página.', y: 130, small: true });
@@ -110,7 +110,7 @@ function layout() { const r = taller.room, it = taller.selected, L = [];
     L.push({ head: e.zonas ? `Zona ${e.z + 1} de ${e.zonas}` : 'Sin zonas de proyección', y: 300 });
     row(318, [['＋ Zona', () => taller.addZona()], ...(e.zonas ? [['Zona siguiente', () => taller.nextZona()], ['Quitar zona', () => taller.quitarZona()]] : [])]);
     if (e.zona) row(412, [['x', 'Izq.'], ['y', 'Piso'], ['w', 'Ancho'], ['h', 'Alto']].map(([k, n]) => [`${n} ${fmt(e.zona[k])}`, () => { mode = 'pad'; pad = { target: 'zona', k, n, buf: '' }; }]));
-    row(506, [['Guías costillas', () => taller.modToggle('offGuia'), e.guia], ['Ver estructura', () => taller.modToggle('verEst'), e.est], ['Proyector', () => taller.modToggle('proy'), e.proy]], 76);
+    row(506, [['Guías costillas', () => taller.modToggle('offGuia'), e.guia], ['Ver estructura', () => taller.modToggle('verEst'), e.est], ['Proyector', () => taller.modToggle('noProy'), e.proy]], 76);
     if (msg) L.push({ head: msg, y: 610, small: true });
     L.push({ head: 'Para unir: «Elegir varias», toca los módulos y luego «Unir en tira».', y: 650, small: true });
     row(716, [['‹ Volver', () => { mode = 'main'; msg = ''; }], ['Elegir varias', () => { taller.multiMode = !taller.multiMode; mode = 'main'; }, taller.multiMode], ['↶ Deshacer', () => taller.undo()]]);
