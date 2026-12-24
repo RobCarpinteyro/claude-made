@@ -102,7 +102,7 @@ export function createTaller(ctx) {
         <div class="cat" style="align-items:center"><span style="font-size:12px;color:#b9d6ea">Rebase</span><button data-bl="5">5 cm</button><button data-bl="10">10 cm</button>
           <input id="aB" type="number" step="1" min="0" max="50" style="width:70px" inputmode="decimal"><span style="font-size:12px;color:#b9d6ea">cm</span></div>
         <p class="tip" id="aMsg"></p><button id="aX" class="ghost" hidden>Quitar arte</button></div>
-      <div id="tVid" hidden><h5>Video de la pantalla</h5><div class="cat"><button id="vDemo">▶ Intro Polar (animación)</button></div>
+      <div id="tVid" hidden><h5>Video de la pantalla</h5><div class="cat"><button id="vOn">⏻ Apagar pantalla</button><button id="vAllOff" class="ghost">Apagar todas</button><button id="vAllOn" class="ghost">Encender todas</button></div><div class="cat"><button id="vDemo">▶ Intro Polar (animación)</button></div>
         <label class="file">Elegir video (MP4 o MOV)<input id="vF" type="file" accept="video/*"></label>
         <div class="cat"><button id="vP">Pausa</button><button id="vS">Sonido</button><button id="vX" class="ghost" hidden>Quitar video</button></div><p class="tip" id="vMsg"></p></div>
       <div id="tLuz" hidden><h5>Luz</h5><div class="cat"><button data-lm="fijo">Color fijo</button><button data-lm="cambio">Cambia de color</button><input id="lCol" type="color" title="Color"></div>
@@ -284,16 +284,23 @@ export function createTaller(ctx) {
       const tex = new THREE.VideoTexture(video); vids.set(k, { video, tex });
       video.addEventListener('loadedmetadata', () => { st.items.filter(o => o.vid === k).forEach(place); const c = cur(); if (c) vidInfo(c); }, { once: true }); video.play().catch(() => {}); });
     return null; }
+  // apagar / encender pantallas sin perder su video; si ninguna pantalla encendida usa un video, se pausa y se calla
+  const apagMat = new THREE.MeshStandardMaterial({ color: 0x050607, roughness: .35, metalness: .1 }), esPant = o => o.type === 'led' || o.type === 'pantalla';
+  function syncVids() { vids.forEach((o, k) => { const on = st.items.some(x => esPant(x) && x.vid === k && !x.apag); if (!on) { o.video.pause(); o.video.muted = true; } else if (o.video.paused && !o.userPaused) o.video.play().catch(() => {}); }); }
+  function pwr(on) { const sel = members().filter(esPant); if (!sel.length) return; const v = on ?? sel.some(o => o.apag); sel.forEach(o => { if (v) delete o.apag; else o.apag = 1; place(o); }); syncVids(); save(); const c = cur(); if (c) vidInfo(c); }
+  function pwrAll(on) { st.items.filter(esPant).forEach(o => { if (on) delete o.apag; else o.apag = 1; place(o); }); syncVids(); save(); const c = cur(); if (c) vidInfo(c); }
   const curVid = () => { const it = cur(); return it && it.vid ? vids.get(it.vid)?.video : null; };
   function vidInfo(it) { const box = $('tVid'); box.hidden = it.type !== 'led' && it.type !== 'pantalla'; if (box.hidden) return; const v = it.vid ? vids.get(it.vid)?.video : null;
+    $('vOn').textContent = it.apag ? '⏻ Encender pantalla' : '⏻ Apagar pantalla'; $('vOn').classList.toggle('on', !it.apag);
     $('vX').hidden = !it.vid; $('vP').hidden = $('vS').hidden = !v;
     if (v) { $('vP').textContent = v.paused ? 'Reproducir' : 'Pausa'; $('vS').textContent = v.muted ? 'Activar sonido' : 'Silenciar'; }
     $('vMsg').textContent = !it.vid ? (it.type === 'led' ? 'Sin video: se ve la retícula de módulos de 50 cm.' : 'Sin video: pantalla en blanco.') : !v || !v.videoWidth ? 'Cargando el video…' : `${it.vname || 'Video'} · ${Math.round(v.duration || 0)} s. Si su proporción no es la de la pantalla, se recorta al centro.`; }
   function setVideo(it, f) { const k = uid(); $('vMsg').textContent = 'Guardando el video en este equipo…'; idb.put(k, f).then(() => { it.vid = k; it.vname = f.name; save(); place(it); vidInfo(it); }); }
   $('vF').addEventListener('change', e => { const it = cur(), f = e.target.files[0]; if (it && f) setVideo(it, f); e.target.value = ''; });
-  const vidPlay = () => { const v = curVid(); if (!v) return; if (v.paused) v.play().catch(() => {}); else v.pause(); const it = cur(); if (it) vidInfo(it); };
+  const vidPlay = () => { const v = curVid(); if (!v) return; const o = vids.get(cur().vid); if (v.paused) { o.userPaused = 0; v.play().catch(() => {}); } else { o.userPaused = 1; v.pause(); } const it = cur(); if (it) vidInfo(it); };
   const vidSound = () => { const v = curVid(); if (!v) return; v.muted = !v.muted; if (!v.muted) v.play().catch(() => {}); const it = cur(); if (it) vidInfo(it); };
   $('vDemo').onclick = () => { const it = cur(); if (!it) return; it.vid = DEMO; it.vname = DEMO_ITEM.name; save(); place(it); vidInfo(it); };
+  $('vOn').onclick = () => pwr(); $('vAllOff').onclick = () => pwrAll(false); $('vAllOn').onclick = () => pwrAll(true);
   $('vP').onclick = vidPlay; $('vS').onclick = vidSound; $('vX').onclick = () => { const it = cur(); if (!it) return; delete it.vid; delete it.vname; save(); place(it); vidInfo(it); };
   // ---------- biblioteca: impresiones y videos cargados antes, para usarlos dentro del Quest ----------
   const BKEY = 'mpp-taller-biblio';
@@ -533,7 +540,8 @@ export function createTaller(ctx) {
   function makeMesh(it) {
     const g = new THREE.Group(), { w, h, d } = it, add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; };
     if (it.type === 'pantalla') { add(new THREE.BoxGeometry(w, h, Math.min(d, .05)), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: .35, roughness: .9 }), 0, h / 2, 0); // retroproyección: lienzo blanco, sin marco ni patas
-      const v = it.vid && vidFor(it); if (v && v.video.videoWidth) { const t = v.tex.clone(), va = v.video.videoWidth / v.video.videoHeight, pa = w / h; t.colorSpace = THREE.SRGBColorSpace;
+      const v = !it.apag && it.vid && vidFor(it); if (it.apag) add(new THREE.PlaneGeometry(w, h), apagMat, 0, h / 2, Math.min(d, .05) / 2 + .003);
+      else if (v && v.video.videoWidth) { const t = v.tex.clone(), va = v.video.videoWidth / v.video.videoHeight, pa = w / h; t.colorSpace = THREE.SRGBColorSpace;
         if (va > pa) { t.repeat.set(pa / va, 1); t.offset.set((1 - pa / va) / 2, 0); } else { t.repeat.set(1, va / pa); t.offset.set(0, (1 - va / pa) / 2); }
         add(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, toneMapped: false }), 0, h / 2, Math.min(d, .05) / 2 + .003); } }
     else if (it.type === 'tarima') { const tope = cubiertaMat(it, w, d), falda = faldaMat(it, w, h), faldaL = faldaMat(it, d, h);
@@ -593,8 +601,9 @@ export function createTaller(ctx) {
       [0, h].forEach(y => add(new THREE.BoxGeometry(w, .02, d), mat(0x2a2f38), 0, y + (y ? -.01 : .01), 0));
       if (!it.on && !it.top) { const sv = add(new THREE.BoxGeometry(w, h, .4), new THREE.MeshBasicMaterial({ color: 0xffb347, transparent: true, opacity: .06, depthWrite: false }), 0, h / 2, -d / 2 - .2); sv.raycast = () => {};
         const se = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w, h, .4)), new THREE.LineDashedMaterial({ color: 0xffb347, dashSize: .1, gapSize: .07 })); se.computeLineDistances(); se.position.set(0, h / 2, -d / 2 - .2); g.add(se); }
-      const v = it.vid && vidFor(it);
-      if (v && v.video.videoWidth) { const t = v.tex.clone(), va = v.video.videoWidth / v.video.videoHeight, pa = w / h; t.colorSpace = THREE.SRGBColorSpace;
+      const v = !it.apag && it.vid && vidFor(it);
+      if (it.apag) add(new THREE.PlaneGeometry(w, h), apagMat, 0, h / 2, d / 2 + .003);
+      else if (v && v.video.videoWidth) { const t = v.tex.clone(), va = v.video.videoWidth / v.video.videoHeight, pa = w / h; t.colorSpace = THREE.SRGBColorSpace;
         if (va > pa) { t.repeat.set(pa / va, 1); t.offset.set((1 - pa / va) / 2, 0); } else { t.repeat.set(1, va / pa); t.offset.set(0, (1 - va / pa) / 2); }
         add(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, toneMapped: false }), 0, h / 2, d / 2 + .003);
         const gt = ledGrid.clone(); gt.needsUpdate = true; gt.repeat.set(w / .5, h / .5); add(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: gt, transparent: true, depthWrite: false }), 0, h / 2, d / 2 + .005); }
@@ -941,7 +950,7 @@ export function createTaller(ctx) {
     luzColor: c => { const it = cur(); if (!it) return; tiraOf(it).forEach(o => { o.luz = c; delete o.offLuz; place(o); }); modInfo(it); save(); },
     get locked() { return locked(); }, setLock, get mesas() { return st ? { ...montCfg(), lugares: st.items.filter(o => o.type === 'silla').length } : null; }, setMesas, get capas() { return Object.entries(CAPAS).map(([k, [n]]) => ({ k, n, on: !hidden(k) })); }, setCapa,
     rescue, get biblio() { return biblio(); }, useMedia, pickFiles: () => $('bF').click(), get artBleed() { const it = st && cur(); return it ? it.bleed : null; }, setBleed(v) { const it = cur(); if (it) { it.bleed = v; save(); place(it); artInfo(it); } },
-    vidPlay, vidSound, pickVideo: () => $('vF').click(), get video() { const v = curVid(); return v ? { paused: v.paused, muted: v.muted } : null; },
+    vidPlay, vidSound, pwr, pwrAll, get apagada() { const it = st && cur(); return it && esPant(it) ? !!it.apag : null; }, get pantallas() { return st.items.filter(esPant).length; }, pickVideo: () => $('vF').click(), get video() { const v = curVid(); return v ? { paused: v.paused, muted: v.muted } : null; },
     undo, get canUndo() { return hist.length > 0; }, drop: dropSel, group: groupSel, ungroup: ungroupSel, get multiCount() { return multi.length; }, get grouped() { const it = st && cur(); return !!it?.g && multi.length < 2; },
     get multiMode() { return multiMode; }, set multiMode(v) { multiMode = !!v; },
     xrPush(d) { if (drag && drag.xrDist) drag.xrDist = Math.max(.6, Math.min(25, drag.xrDist + d)); },
