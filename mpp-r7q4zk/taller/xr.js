@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
 import { XRHandModelFactory } from 'three/addons/webxr/XRHandModelFactory.js';
-import { createTaller } from './taller.js?v=1798075090';
+import { createTaller } from './taller.js?v=1798075161';
 
 const $ = id => document.getElementById(id);
 const V3 = $('v3'), canvas = $('c3');
@@ -92,7 +92,7 @@ function layout() { const r = taller.room, it = taller.selected, L = [];
         ...(n > 1 ? [['Agrupar', () => { taller.group(); taller.multiMode = false; }]] : taller.grouped ? [['Desagrupar', () => taller.ungroup()]] : [])]);
       const lc = taller.lockedCount; row(668, [[n > 1 ? `🔒 Bloquear las ${n}` : '🔒 Bloquear (ya no se elige)', () => { const k = taller.lockSel(); msg = k ? `Bloqueé ${k} ${k === 1 ? 'pieza' : 'piezas'}` : ''; }], ...(lc ? [[`🔓 Desbloquear todo (${lc})`, () => { taller.unlockAll(); msg = ''; }]] : [])], 54); }
     else { const lc = taller.lockedCount; row(394, [['Elegir varias', () => { taller.multiMode = !taller.multiMode; }, taller.multiMode], ...(lc ? [[`🔓 Desbloquear todo (${lc})`, () => { taller.unlockAll(); msg = ''; }]] : [])]); }
-    L.push({ head: carrier ? 'Apunta al piso o a una mampara y jala el gatillo para soltarla' : msg && it ? msg : 'Salón: toca sus medidas arriba para cambiarlas · X oculta el menú · v 10:25 pm', y: it ? 846 - 94 + 60 : 830 - 94 + 60, small: true });
+    L.push({ head: carrier ? 'Apunta al piso o a una mampara y jala el gatillo para soltarla' : msg && it ? msg : 'Salón: toca sus medidas arriba para cambiarlas · X oculta el menú · v 10:35 pm', y: it ? 846 - 94 + 60 : 830 - 94 + 60, small: true });
   } else if (mode === 'biblio') { const vid = it && (it.type === 'led' || it.type === 'pantalla' || (it.type === 'modulo' && bk === 'vid')), items = taller.biblio.filter(b => b.kind === (vid ? 'vid' : 'img')).slice(0, 8);
     L.push({ head: vid ? (it.type === 'modulo' ? 'Video para las zonas de proyección' : 'Videos para la pantalla') : (it && it.type === 'modulo' ? 'Impresión de la tela' : 'Impresiones para la mampara'), y: 52 });
     if (!items.length) L.push({ head: 'Aún no hay archivos. Usa «Subir archivo» o la Biblioteca de la página.', y: 130, small: true });
@@ -116,11 +116,14 @@ function layout() { const r = taller.room, it = taller.selected, L = [];
     row(716, [['‹ Volver', () => { mode = 'main'; msg = ''; }], ['Elegir varias', () => { taller.multiMode = !taller.multiMode; mode = 'main'; }, taller.multiMode], ['↶ Deshacer', () => taller.undo()]]);
   } else if (mode === 'al') { const n = taller.multiCount, A = m => () => { msg = taller.alinear(m) || 'Listo'; };
     L.push({ head: n > 1 ? `Alinear ${n} piezas` : 'Alinear', y: 52 });
-    row(76, [['Centrar en la pared', A('sala')], ['Pegar a la pared', A('pegar')]], 110);
-    row(200, [['Centros ↔ (de lado)', A('x')], ['Centros ↕ (al fondo)', A('z')]], 110);
-    row(324, [['Repartir parejo', A('rep')]], 110);
-    L.push({ head: 'Usa la pared más cercana. Varias piezas se alinean con la última que tocaste.', y: 480, small: true });
-    if (msg) L.push({ head: msg, y: 530, small: true });
+    if (n > 1) { L.push({ head: 'Con la base (verde, la primera que elegiste)', y: 84, small: true });
+      row(100, [['Izquierda', A('izq')], ['Centro', A('cen')], ['Derecha', A('der')], ['Frente', A('frente')], ['Fondo', A('fondo')]], 84);
+      row(194, [['Arriba', A('arriba')], ['Abajo', A('abajo')], ['Pegar a su izq.', A('pIzq')], ['Pegar a su der.', A('pDer')]], 84);
+      row(288, [['Cambiar base', () => { taller.cambiarBase(); msg = ''; }], ['Repartir parejo', A('rep')]], 84);
+      row(392, [['Centrar en la pared', A('sala')], ['Pegar a la pared', A('pegar')]], 84); }
+    else { row(76, [['Centrar en la pared', A('sala')], ['Pegar a la pared', A('pegar')]], 110);
+      L.push({ head: 'Para alinear con una base: «Elegir varias» y toca primero la que no se mueve.', y: 230, small: true }); }
+    if (msg) L.push({ head: msg, y: 560, small: true });
     row(716, [['‹ Volver', () => { mode = 'main'; msg = ''; }], ['Elegir varias', () => { taller.multiMode = !taller.multiMode; }, taller.multiMode], ['↶ Deshacer', () => taller.undo()]]);
   } else if (mode === 'luces') { const amb = taller.amb, ad = t => () => { add(t); mode = 'main'; };
     L.push({ head: 'Agregar luz', y: 52 });

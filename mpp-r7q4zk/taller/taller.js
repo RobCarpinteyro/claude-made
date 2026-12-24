@@ -127,7 +127,7 @@ export function createTaller(ctx) {
         <label class="file">Video para las zonas (MP4 o MOV)<input id="eV" type="file" accept="video/*"></label>
         <p class="tip" id="eMsg"></p></div>
       <div class="cat"><button id="sRot">Girar 90°</button><button id="sDup">Duplicar</button><button id="sDel">Borrar</button><button id="sTr" hidden>Parar / acostar</button><button id="sPose" hidden>Sentar / parar</button></div><div class="dims" id="sTrA" hidden><label>Inclinar °<input id="sTz" type="number" step="15"></label><label>Rodar °<input id="sTx" type="number" step="15"></label></div><div class="cat"><button id="sLk" title="La pieza ya no se puede elegir ni mover">Bloquear</button></div>
-      <div class="cat"><button data-al="sala">Centrar en la pared</button><button data-al="pegar">Pegar a la pared</button><button data-al="x">Alinear centros ↔</button><button data-al="z">Alinear centros ↕</button><button data-al="rep">Repartir parejo</button></div>
+      <div class="cat"><button data-al="sala">Centrar en la pared</button><button data-al="pegar">Pegar a la pared</button><button data-al="izq">Base: izquierda</button><button data-al="der">Base: derecha</button><button data-al="cen">Base: centro</button><button data-al="frente">Base: frente</button><button data-al="fondo">Base: fondo</button><button data-al="arriba">Base: arriba</button><button data-al="abajo">Base: abajo</button><button data-al="pIzq">Pegar a su izquierda</button><button data-al="pDer">Pegar a su derecha</button><button id="aBase">Cambiar base</button><button data-al="x">Alinear centros ↔</button><button data-al="z">Alinear centros ↕</button><button data-al="rep">Repartir parejo</button></div>
       <div class="cat"><button id="sDrop">Dejar caer</button><button id="sUndo">Deshacer</button><button id="sGrp" hidden>Agrupar</button><button id="sUng" hidden>Desagrupar</button></div></div>
     <p class="tip">Arrastra una pieza para moverla; se acomoda cada 25 cm y se sube sola a una tarima. Flechas: roja de lado, azul al fondo, verde para subir o bajar; el aro amarillo la gira. Shift + clic suma piezas para agruparlas. Se guarda en este equipo.</p>
     <div class="cat"><button id="tUndo" class="ghost">Deshacer</button><button id="tRes" class="ghost">Rescatar piezas</button><button id="tUnlk" class="ghost">Desbloquear todo</button><button id="tStart" class="ghost">Montaje de arranque</button><button id="tClear" class="ghost">Vaciar salón</button></div>`;
@@ -818,9 +818,12 @@ export function createTaller(ctx) {
 
   // selección y cota de la pieza
   let selBox = null, selTag = null;
-  function outline() { if (selBox) { world.remove(selBox); selBox.geometry.dispose(); } if (selTag) { world.remove(selTag); selTag.material.map.dispose(); selTag = null; }
+  let baseBox = null;
+  function cambiarBase() { if (multi.length < 2) return; const b0 = st.items.find(o => o.id === multi[0]), grp = b0?.g ? multi.filter(id => st.items.find(o => o.id === id)?.g === b0.g) : [multi[0]]; multi = [...multi.filter(id => !grp.includes(id)), ...grp]; outline(); }
+  function outline() { if (baseBox) { world.remove(baseBox); baseBox.geometry.dispose(); baseBox = null; } if (selBox) { world.remove(selBox); selBox.geometry.dispose(); } if (selTag) { world.remove(selTag); selTag.material.map.dispose(); selTag = null; }
     selBox = null; const it = st.items.find(o => o.id === sel); if (!it) { $('tSel').hidden = true; multi = []; drawGizmo(); return; }
     const list = members(); selBox = new THREE.Box3Helper(boxOf(list), 0xffd36b); world.add(selBox); drawGizmo();
+    if (baseBox) { world.remove(baseBox); baseBox.geometry.dispose(); baseBox = null; } if (multi.length > 1) { const b0 = st.items.find(o => o.id === multi[0]); if (b0) { const u = b0.g ? st.items.filter(o => o.g === b0.g) : isMesa(b0) ? [b0, ...chairsOf(b0)] : [b0]; baseBox = new THREE.Box3Helper(boxOf(u).expandByScalar(.04), 0x56f0a0); world.add(baseBox); } } // la base para alinear, en verde
     $('sGrp').hidden = multi.length < 2; $('sUng').hidden = !it.g || multi.length > 1;
     selTag = label((c, W, H) => { c.textAlign = 'center'; c.fillStyle = 'rgba(4,14,26,.85)'; c.beginPath(); c.roundRect(0, 0, W, H, 16); c.fill();
       const mv = drag?.gz && drag.txt; c.fillStyle = mv ? '#6fe7ff' : '#ffd36b'; c.font = '800 50px Archivo'; c.fillText(mv ? drag.txt : list.length > 1 ? (isMesa(it) && !it.g && multi.length < 2 ? `Mesa con ${list.length - 1} sillas${locked() ? ' · bloqueada' : ''}` : `${list.length} piezas${multi.length > 1 ? ' elegidas' : ' agrupadas'}`) : U === 100 ? `${Math.round(it.w * 100)} × ${Math.round(it.h * 100)} × ${Math.round(it.d * 100)} cm` : `${m1(it.w)} × ${m1(it.h)} × ${m1(it.d)} m`, W / 2, 64); }, 600, 92, 2.2);
@@ -969,12 +972,20 @@ export function createTaller(ctx) {
     if (m === 'sala' || m === 'pegar') { const bx = boxOf(list), c = bx.getCenter(new THREE.Vector3()), gx = room.w / 2 - Math.abs(c.x), gz = room.d / 2 - Math.abs(c.z), lado = gx < gz; // pared más cercana
       if (m === 'sala') { if (lado) mv(list, 0, -c.z); else mv(list, -c.x, 0); }
       else if (lado) mv(list, c.x > 0 ? room.w / 2 - bx.max.x : -room.w / 2 - bx.min.x, 0); else mv(list, 0, c.z > 0 ? room.d / 2 - bx.max.z : -room.d / 2 - bx.min.z); }
-    else { if (units.length < 2) return 'Elige dos o más piezas con «Elegir varias» (o Shift + clic).'; const a = units.find(u => u.includes(it)) || units[0], ca = ctr(a);
+    else { if (units.length < 2) return 'Elige dos o más piezas con «Elegir varias» (o Shift + clic).'; const b0 = st.items.find(o => o.id === multi[0]), a = units.find(u => u.includes(b0)) || units.find(u => u.includes(it)) || units[0], ca = ctr(a);
+      // con una pieza como base (la primera que elegiste): izquierda, derecha, frente, fondo, centro, arriba, abajo y pegar a un lado, según hacia dónde mira la base
+      if (['izq', 'der', 'frente', 'fondo', 'cen', 'arriba', 'abajo', 'pIzq', 'pDer'].includes(m)) { const bt = a.find(o => o.type !== 'silla') || a[0], yaw = bt.ang ?? bt.rot * Math.PI / 2, ux = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)), uz = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+        const ext = (u, ax) => { const b = boxOf(u), v = []; [b.min.x, b.max.x].forEach(x => [b.min.z, b.max.z].forEach(z => v.push(x * ax.x + z * ax.z))); return [Math.min(...v), Math.max(...v), (Math.min(...v) + Math.max(...v)) / 2]; };
+        const ax = ['frente', 'fondo'].includes(m) ? uz : ux, eb = ext(a, ax), yb = boxOf(a);
+        units.forEach(u => { if (u === a) return; if (m === 'arriba' || m === 'abajo') { const yu = boxOf(u), dy = m === 'arriba' ? yb.max.y - yu.max.y : yb.min.y - yu.min.y; u.forEach(o => { o.el = Math.max(0, o.y + dy); delete o.top; clampIn(o); place(o); followLeds(o); }); return; }
+          const e = ext(u, ax), t = { izq: eb[0] - e[0], der: eb[1] - e[1], fondo: eb[0] - e[0], frente: eb[1] - e[1], cen: eb[2] - e[2], pIzq: eb[0] - e[1], pDer: eb[1] - e[0] }[m]; mv(u, ax.x * t, ax.z * t); });
+        outline(); save(); return ''; }
       if (m === 'x') units.forEach(u => { if (u !== a) mv(u, ca.x - ctr(u).x, 0); });
       else if (m === 'z') units.forEach(u => { if (u !== a) mv(u, 0, ca.z - ctr(u).z); });
       else { const cs = units.map(u => ({ u, c: ctr(u) })), wide = Math.abs(Math.max(...cs.map(q => q.c.x)) - Math.min(...cs.map(q => q.c.x))) >= Math.abs(Math.max(...cs.map(q => q.c.z)) - Math.min(...cs.map(q => q.c.z))), k = wide ? 'x' : 'z';
         cs.sort((p, q) => p.c[k] - q.c[k]); const a0 = cs[0].c[k], a1 = cs[cs.length - 1].c[k]; cs.forEach((q, i) => { const t = a0 + (a1 - a0) * i / (cs.length - 1); mv(q.u, k === 'x' ? t - q.c.x : 0, k === 'z' ? t - q.c.z : 0); }); } }
     outline(); save(); return ''; }
+  $('aBase').onclick = cambiarBase;
   P.addEventListener('click', e => { const b = e.target.closest('[data-al]'); if (!b) return; const m = alinear(b.dataset.al); $('mMsg').textContent = m || 'Listo.'; });
   function tarInfo(it) { const box = $('tTar'); box.hidden = it.type !== 'tarima'; if (box.hidden) return; const e = it.esc || 'ambos', p = it.escPos || 'atras';
     box.querySelectorAll('[data-esc]').forEach(b => b.classList.toggle('on', b.dataset.esc === e)); box.querySelectorAll('[data-ep]').forEach(b => b.classList.toggle('on', b.dataset.ep === p)); $('tarMsg').textContent = escTxt(it); $('tCub').value = CUBIERTAS[it.cubierta] ? it.cubierta : 'alfombra'; $('tAlfL').hidden = $('tCub').value !== 'alfombra'; $('tAlf').value = it.alf || '#1d2a44'; $('tFal').value = it.falda || 'telaN'; $('tFalArt').hidden = it.falda !== 'vinil'; }
@@ -1097,7 +1108,7 @@ export function createTaller(ctx) {
     get color() { const it = st && cur(); return it ? (CATALOG[it.type].luzK ? lv(it, 'col') : it.color) || null : null; }, setColor(c) { if (members().some(o => CATALOG[o.type].luzK)) { setLuz({ col: c, modo: 'fijo' }); return; } const list = members().filter(o => o.type !== 'silla' && !CATALOG[o.type].luzK); if (!list.length) return; list.forEach(o => { o.color = c; place(o); }); outline(); save(); },
     setLuz, setAmb, setCalidad: q => { setCalidad(q); save(); }, get calidad() { return st?.cal || 'alta'; }, get amb() { return st?.amb || 'trabajo'; }, get sala() { return st ? zonasSala().map(z => ({ ...z })) : []; }, get zsel() { return [...zsel]; }, set zsel(v) { zsel = new Set(v.length ? v : [0]); salaUI(); }, setSala, LPAL,
     setEsc, get escTxt() { const it = st && cur(); return it ? escTxt(it) : ''; },
-    alinear, unirTira, separar, modToggle, addZona: () => { const it = cur(); if (it) addZona(it); }, nextZona: () => { const it = cur(); const n = it?.zonas?.length || 0; if (n) { zSel = (zSel + 1) % n; modInfo(it); } }, quitarZona: () => $('eZX').onclick(), setZona,
+    alinear, cambiarBase, unirTira, separar, modToggle, addZona: () => { const it = cur(); if (it) addZona(it); }, nextZona: () => { const it = cur(); const n = it?.zonas?.length || 0; if (n) { zSel = (zSel + 1) % n; modInfo(it); } }, quitarZona: () => $('eZX').onclick(), setZona,
     luzColor: c => { const it = cur(); if (!it) return; tiraOf(it).forEach(o => { o.luz = c; delete o.offLuz; place(o); }); modInfo(it); save(); },
     get locked() { return locked(); }, setLock, get mesas() { return st ? { ...montCfg(), lugares: st.items.filter(o => o.type === 'silla').length } : null; }, setMesas, get capas() { return Object.entries(CAPAS).map(([k, [n]]) => ({ k, n, on: !hidden(k) })); }, setCapa,
     rescue, get biblio() { return biblio(); }, useMedia, pickFiles: () => $('bF').click(), get artBleed() { const it = st && cur(); return it ? it.bleed : null; }, setBleed(v) { const it = cur(); if (it) { it.bleed = v; save(); place(it); artInfo(it); } },
