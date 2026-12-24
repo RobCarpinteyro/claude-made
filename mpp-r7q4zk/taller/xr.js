@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
 import { XRHandModelFactory } from 'three/addons/webxr/XRHandModelFactory.js';
-import { createTaller } from './taller.js?v=1798078085';
+import { createTaller } from './taller.js?v=1798084149';
 
 const $ = id => document.getElementById(id);
 const V3 = $('v3'), canvas = $('c3');
@@ -80,7 +80,7 @@ function layout() { const r = taller.room, it = taller.selected, L = [];
     if (r) [['w', '↔'], ['d', '↕'], ['h', '⇡']].forEach(([k, s], i) => L.push({ x: 32 + i * 176, y: 14, w: 168, h: 62, txt: `${s} ${fmt(r[k])}`, sm: true, fn: () => openPad('room', k), on: false }));
     L.push({ head: 'Agregar', y: 128 }, { x: PW - 32 - 300, y: 82, w: 300, h: 56, txt: 'Mesas y capas ›', fn: () => { mode = 'mesas'; } });
     row(146, [['Pantalla', () => add('pantalla')], ['LED', () => add('led')], ['Mampara', () => add('mampara')], ['Módulo', () => add('modulo')], ['Truss', () => add('truss')], ['Personas ›', () => { mode = 'pers'; }]]);
-    row(240, [['Tarima', () => add('tarima')], ['Mesa red.', () => add('redonda')], ['Silla', () => add('silla')], ['Vacío', () => add('vacio')], ['Luces ›', () => { mode = 'luces'; }], ['Agentes secretos', () => { msg = taller.escenografia('agentes'); }]]);
+    row(240, [['Tarima', () => add('tarima')], ['Mesa red.', () => add('redonda')], ['Silla', () => add('silla')], ['Vacío', () => add('vacio')], ['Luces ›', () => { mode = 'luces'; }], ['Agentes secretos ›', () => { mode = 'escAg'; }]]);
     const n = taller.multiCount; L.push({ head: n > 1 ? `${n} piezas elegidas` : it ? `Pieza: ${it.type === 'vacio' ? 'espacio vacío (acceso)' : it.type}${taller.grouped ? ' (en grupo)' : ''}` : taller.multiMode ? 'Toca las piezas que quieras juntar' : 'Pieza: apunta a una y jala el gatillo', y: 376 });
     if (it) { if (['hombre', 'mujer'].includes(it.type)) row(394, [[`Estatura ${fmt(it.h)}`, () => openPad('piece', 'h')]]); else if (it.type === 'truss') { const k = it.eje === 'y' ? 'h' : 'w'; row(394, [[`Largo ${fmt(it[k])}`, () => openPad('piece', k)], [`Inclinar ${it.tz || 0}°`, () => { mode = 'pad'; pad = { target: 'tang', k: 'tz', n: 'Inclinar el truss', buf: '' }; }], [`Rodar ${it.tx || 0}°`, () => { mode = 'pad'; pad = { target: 'tang', k: 'tx', n: 'Rodar el truss sobre su eje', buf: '' }; }]]); } else row(394, ['w', 'h', 'd'].map(k => [`${T[k]} ${fmt(it[k])}`, () => openPad('piece', k)]));
       row(488, [['Traer aquí', carry], ['Girar', () => $('sRot').click()], ['Duplicar', () => { msg = taller.dupSel() || ''; }], ['Alinear ›', () => { mode = 'al'; msg = ''; }], ...(it.type === 'modulo' ? [['Forma', () => $('sForm').click()]] : []), ['Borrar', () => $('sDel').click()]]);
@@ -92,7 +92,7 @@ function layout() { const r = taller.room, it = taller.selected, L = [];
         ...(n > 1 ? [['Agrupar', () => { taller.group(); taller.multiMode = false; }]] : taller.grouped ? [['Desagrupar', () => taller.ungroup()]] : [])]);
       const lc = taller.lockedCount; row(668, [[n > 1 ? `🔒 Bloquear las ${n}` : '🔒 Bloquear (ya no se elige)', () => { const k = taller.lockSel(); msg = k ? `Bloqueé ${k} ${k === 1 ? 'pieza' : 'piezas'}` : ''; }], ...(lc ? [[`🔓 Desbloquear todo (${lc})`, () => { taller.unlockAll(); msg = ''; }]] : [])], 54); }
     else { const lc = taller.lockedCount; row(394, [['Elegir varias', () => { taller.multiMode = !taller.multiMode; }, taller.multiMode], ...(lc ? [[`🔓 Desbloquear todo (${lc})`, () => { taller.unlockAll(); msg = ''; }]] : [])]); }
-    L.push({ head: carrier ? 'Apunta al piso o a una mampara y jala el gatillo para soltarla' : msg && it ? msg : 'Salón: toca sus medidas arriba para cambiarlas · X oculta el menú · v 11:35 pm', y: it ? 846 - 94 + 60 : 830 - 94 + 60, small: true });
+    L.push({ head: carrier ? 'Apunta al piso o a una mampara y jala el gatillo para soltarla' : msg && it ? msg : 'Salón: toca sus medidas arriba para cambiarlas · X oculta el menú · v 11:45 pm', y: it ? 846 - 94 + 60 : 830 - 94 + 60, small: true });
   } else if (mode === 'biblio') { const vid = it && (it.type === 'led' || it.type === 'pantalla' || (it.type === 'modulo' && bk === 'vid')), items = taller.biblio.filter(b => b.kind === (vid ? 'vid' : 'img')).slice(0, 8);
     L.push({ head: vid ? (it.type === 'modulo' ? 'Video para las zonas de proyección' : 'Videos para la pantalla') : (it && it.type === 'modulo' ? 'Impresión de la tela' : 'Impresiones para la mampara'), y: 52 });
     if (!items.length) L.push({ head: 'Aún no hay archivos. Usa «Subir archivo» o la Biblioteca de la página.', y: 130, small: true });
@@ -170,6 +170,11 @@ function layout() { const r = taller.room, it = taller.selected, L = [];
     row(410, [['Mover todo el montaje ›', () => { mode = 'mMov'; }]]);
     L.push({ head: 'Con la mano: pellizca una silla o un aro para moverlo', y: 520, small: true });
     row(716, [['‹ Volver', () => { mode = 'main'; }], ['Rescatar', () => taller.rescue()], ['↶ Deshacer', () => taller.undo()]]);
+  } else if (mode === 'escAg') { const E = [['agentes', 'Centro de mando'], ['boveda', 'La bóveda'], ['laser', 'Túnel láser'], ['expediente', 'Expediente clasificado'], ['flotante', 'Pantalla flotante']];
+    L.push({ head: 'Agregar › Escenario de agentes secretos', y: 52 });
+    E.forEach(([k, n], i) => row(96 + i * 96, [[n, () => { msg = taller.escenografia(k); }]], 80));
+    if (msg) L.push({ head: msg.slice(0, 90), y: 600, small: true });
+    row(716, [['‹ Volver', () => { mode = 'main'; }], ['↶ Deshacer', () => taller.undo()]]);
   } else if (mode === 'mMov') { const P = movPaso, go = (a, c) => () => { msg = taller.moverMesas(a * P, c * P); };
     L.push({ head: 'Mesas › Mover todo el montaje', y: 52 }); L.push({ head: 'Se mueven juntas las mesas, sillas y lo de encima, aunque estén bloqueadas', y: 600, small: true });
     row(96, [['10 cm', () => { movPaso = .1; }, P === .1], ['50 cm', () => { movPaso = .5; }, P === .5], ['1 m', () => { movPaso = 1; }, P === 1]]);
