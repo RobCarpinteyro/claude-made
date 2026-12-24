@@ -996,13 +996,17 @@ export function createTaller(ctx) {
   const uid = () => Math.random().toString(36).slice(2, 9);
   // escenografía lista «Agentes secretos»: se suma al montaje sin borrar nada; cada pieza queda editable y se deshace de un golpe
   const ESCENAS = { agentes: 'Centro de mando', boveda: 'La bóveda', laser: 'Túnel láser', expediente: 'Expediente clasificado', flotante: 'Pantalla flotante' };
-  function escenografia(k) { if (!ESCENAS[k]) return ''; const zf = -room.d / 2, hi = room.h >= 4.2, ledY = hi ? .6 : 0, top = ledY + 3, negro = '#0b0c0f', nu = [];
-    const mk = o => { const it = { id: uid(), rot: 0, y: 0, free: true, ...o }; if (it.el == null) it.el = 0; clampIn(it); st.items.push(it); place(it); nu.push(it); return it; };
+  function escenografia(k) { if (!ESCENAS[k]) return '';
+    /* si el montaje ya tiene templete, la escenografía se arma sobre él y no agrega otro */
+    const T0 = st.items.filter(o => o.type === 'tarima').sort((a, b) => b.w * b.d - a.w * a.d)[0], fdT = T0 ? footprint(T0)[1] : 0, dx = T0 ? T0.x : 0;
+    const zf = T0 ? Math.max(-room.d / 2, T0.z - fdT / 2 - .55) : -room.d / 2, hi = room.h >= 4.2, ledY = hi ? .6 : 0, top = ledY + 3, negro = '#0b0c0f', nu = [];
+    const mk = o => { if (T0 && o.type === 'tarima') return T0; o = { ...o, x: (o.x || 0) + dx }; if (T0 && ['hombre', 'mujer', 'cabeza'].includes(o.type) && (o.el === .4 || o.el === .6)) o.el = T0.h;
+      const it = { id: uid(), rot: 0, y: 0, free: true, ...o }; if (it.el == null) it.el = 0; clampIn(it); st.items.push(it); place(it); nu.push(it); return it; };
     const truss = (o) => mk({ type: 'truss', d: .2, ...(o.eje === 'y' ? { w: .2 } : { h: .2 }), ...o });
     const cuelga = (t, s, col, type = 'cabeza') => { const c = CATALOG[type], o = { id: uid(), type, w: c.w, h: c.h, d: c.d, rot: 0, y: 0, x: t.x, z: t.z, truss: t.id, colg: 'abajo', tpos: s, col, tilt: 0 }; snapLuz(o, t); clampIn(o); st.items.push(o); place(o); nu.push(o); return o; };
     const portal = (z, half, hgt, cols) => { [-1, 1].forEach(sx => truss({ eje: 'y', h: hgt, x: sx * half, z })); const t = truss({ w: 2 * half + .2, x: 0, z, el: hgt }); cols.forEach(([s, c]) => cuelga(t, s, c)); return t; };
-    const cierre = (txt) => { sel = nu[0].id; multi = []; outline(); save(); const choca = nu.some(a => !CATALOG[a.type].luzK && a.type !== 'truss' && st.items.some(o => !nu.includes(o) && o.type !== 'silla' && !CATALOG[o.type].luzK && cruza(caja(a), caja(o))));
-      return `Agregué «${ESCENAS[k]}»: ${txt}${choca ? ' Ojo: choca con piezas que ya tenías; muévelas o usa Deshacer.' : ''}`; };
+    const cierre = (txt) => { sel = nu[0].id; multi = []; outline(); save(); const choca = nu.some(a => a !== T0 && !CATALOG[a.type].luzK && a.type !== 'truss' && st.items.some(o => !nu.includes(o) && o !== T0 && o.type !== 'silla' && !CATALOG[o.type].luzK && cruza(caja(a), caja(o))));
+      return `Agregué «${ESCENAS[k]}»: ${txt}${T0 ? ` Usé tu templete de ${fu(T0.w)} × ${fu(T0.d)} sin agregar otro.` : ''}${choca ? ' Ojo: choca con piezas que ya tenías; muévelas o usa Deshacer.' : ''}`; };
     if (k === 'boveda') { const zl = zf + .45, led = mk({ type: 'led', w: 5, h: 3, d: .1, x: 0, z: zl, el: ledY, vid: DEMO2, vname: DEMO2_ITEM.name });
       mk({ type: 'tarima', w: 6, h: .6, d: 3, x: 0, z: zl + .1 + 1.5, cubierta: 'charolNM' });
       portal(zl + .7, 3, Math.min(room.h - .4, top + .3), [[-1.8, '#ff2a3d'], [0, '#ff2a3d'], [1.8, '#ff2a3d']]);
@@ -1012,21 +1016,21 @@ export function createTaller(ctx) {
       mk({ type: 'tarima', w: 7, h: .6, d: 4, x: 0, z: zl + .1 + 2, cubierta: 'charolNB' }); const ph = Math.min(room.h - .4, 4);
       [1, 2.3, 3.6].forEach((dz, i) => portal(zl + dz, 3.4, ph, [[-2.2, i % 2 ? '#5ee7ff' : '#ff2a3d'], [2.2, i % 2 ? '#ff2a3d' : '#5ee7ff']]));
       mk({ type: 'barra', w: 6.8, h: .08, d: .1, x: 0, z: zl + 4.2, el: 0, col: '#ff2a3d' });
-      return cierre('tarima de 7 × 4 m atravesada por tres portales de truss con cabezas rojas y azules cruzando el haz, como un pasillo de láser, y la LED de 5 × 3 m al fondo.'); }
+      return cierre((T0 ? 'tu templete' : 'tarima de 7 × 4 m') + ' atravesada por tres portales de truss con cabezas rojas y azules cruzando el haz, como un pasillo de láser, y la LED de 5 × 3 m al fondo.'); }
     if (k === 'expediente') { const zl = zf + .5; mk({ type: 'muro', w: Math.min(room.w - .4, 12), h: Math.min(room.h, 4.5), d: .2, x: 0, z: zf + .1, color: negro });
       mk({ type: 'led', w: 5, h: 3, d: .1, x: 0, z: zl, el: ledY, vid: DEMO2, vname: DEMO2_ITEM.name });
       [-1, 1].forEach(sx => mk({ type: 'led', w: 2, h: 3, d: .1, x: sx * 3.75, z: zl + .55, el: ledY, ang: -sx * .52, vid: DEMO2, vname: DEMO2_ITEM.name }));
       mk({ type: 'tarima', w: 5.5, h: .6, d: 2.5, x: 0, z: zl + .1 + 1.25, cubierta: 'charolNB' });
       mk({ type: 'barra', w: 9, h: .08, d: .1, x: 0, z: zf + .3, el: 0, col: '#3d6bff' });
       mk({ type: 'seguidor', w: .35, h: .6, d: .35, x: 0, z: Math.min(room.d / 2 - 1, zl + 7), col: '#ffffff' });
-      return cierre('muro negro de fondo, tríptico de LED (5 × 3 m al centro y dos de 2 × 3 m abiertos a los lados), tarima de charol y un seguidor desde el público.'); }
+      return cierre('muro negro de fondo, tríptico de LED (5 × 3 m al centro y dos de 2 × 3 m abiertos a los lados), ' + (T0 ? '' : 'tarima de charol y ') + 'un seguidor desde el público.'); }
     if (k === 'flotante') { const zl = zf + .6, ly = Math.max(ledY, Math.min(1.6, room.h - 3.6)), tt = ly + 3.15;
       [-1, 1].forEach(sx => truss({ eje: 'y', h: tt, x: sx * 2.7, z: zl })); const t = truss({ w: 5.6, x: 0, z: zl, el: tt });
       mk({ type: 'led', w: 5, h: 3, d: .1, x: 0, z: zl + .15, el: ly, vid: DEMO2, vname: DEMO2_ITEM.name }); cuelga(t, -2, '#5ee7ff'); cuelga(t, 2, '#5ee7ff');
       mk({ type: 'tarima', w: 6, h: .4, d: 2.5, x: 0, z: zl + 1.8, cubierta: 'charolNB' });
       [-1, 1].forEach(sx => mk({ type: 'modulo', w: 1.5, h: Math.min(2.4, room.h), d: .5, x: sx * Math.min(4.6, room.w / 2 - .9), z: zf + 3.1, vert: true, vid: DEMO2, vname: DEMO2_ITEM.name, color: '#15171c' }));
       mk({ type: 'hombre', w: .5, h: 1.75, d: .3, x: -.8, z: zl + 1.8, el: .4 }); mk({ type: 'mujer', w: .46, h: 1.65, d: .3, x: .8, z: zl + 1.8, el: .4 });
-      return cierre(`LED de 5 × 3 m flotando a ${fu(ly)} del piso, colgada de un marco de truss con dos cabezas azules; tarima baja, dos verticales Polar y dos personas para ver la escala.`); }
+      return cierre(`LED de 5 × 3 m flotando a ${fu(ly)} del piso, colgada de un marco de truss con dos cabezas azules; ${T0 ? '' : 'tarima baja, '}dos verticales Polar y dos personas para ver la escala.`); }
     const zl = zf + .45, mx = Math.min(4.55, room.w / 2 - .85), tw = Math.max(3, Math.min(7, 2 * (mx - .85) - .2));
     const led = mk({ type: 'led', w: 5, h: 3, d: .1, x: 0, z: zl, el: ledY, vid: DEMO2, vname: DEMO2_ITEM.name });
     [-1, 1].forEach(sx => mk({ type: 'muro', w: .6, h: top + .45, d: .1, x: sx * 2.8, z: zl, color: negro }));
@@ -1037,8 +1041,8 @@ export function createTaller(ctx) {
     [-1, 1].forEach(sx => mk({ type: 'cabeza', w: .4, h: .5, d: .4, x: sx * (tw / 2 - .4), z: zl + .1 + 2.5 - .35, el: .6, col: '#5ee7ff' }));
     [-1, 1].forEach(sx => mk({ type: 'modulo', w: 1.5, h: Math.min(2.4, room.h), d: .5, x: sx * mx, z: zf + 3.05, vert: true, vid: DEMO2, vname: DEMO2_ITEM.name, color: '#15171c' }));
     sel = led.id; multi = []; outline(); save();
-    const choca = nu.some(a => st.items.some(o => !nu.includes(o) && o.type !== 'silla' && !CATALOG[o.type].luzK && cruza(caja(a), caja(o))));
-    return `Agregué la escenografía «Agentes secretos»: LED de 5 × 3 m con marco negro y orilla roja, tarima de charol negro y dos módulos verticales con su reserva de 2.60 m.${choca ? ' Ojo: choca con piezas que ya tenías; muévelas o usa Deshacer.' : ''}${room.w < 10.8 ? ' El salón es angosto: acerqué los módulos.' : ''}`; }
+    const choca = nu.some(a => a !== T0 && st.items.some(o => !nu.includes(o) && o !== T0 && o.type !== 'silla' && !CATALOG[o.type].luzK && cruza(caja(a), caja(o))));
+    return `Agregué la escenografía «Agentes secretos»: LED de 5 × 3 m con marco negro y orilla roja, ${T0 ? `sobre tu templete de ${fu(T0.w)} × ${fu(T0.d)}` : 'tarima de charol negro'} y dos módulos verticales con su reserva de 2.60 m.${choca ? ' Ojo: choca con piezas que ya tenías; muévelas o usa Deshacer.' : ''}${room.w < 10.8 ? ' El salón es angosto: acerqué los módulos.' : ''}`; }
   function addPiece(type, from) { const c = CATALOG[type];
     const it = from ? { ...from, id: uid(), free: undefined } : { id: uid(), type, w: c.w, h: c.h, d: c.d, rot: 0, x: 0, z: RS(room.d / 2 - 2.5), y: 0 };
     if (from) it.x += footprint(from)[0] + .25;
