@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
 import { XRHandModelFactory } from 'three/addons/webxr/XRHandModelFactory.js';
-import { createTaller } from './taller.js?v=1798070948';
+import { createTaller } from './taller.js?v=1798071597';
 
 const $ = id => document.getElementById(id);
 const V3 = $('v3'), canvas = $('c3');
@@ -72,15 +72,15 @@ const openPad = (target, k) => { const it = taller.selected; if (target === 'pie
 function layout() { const r = taller.room, it = taller.selected, L = [];
   const row = (y, items, h = 84) => { const n = items.length, bw = (PW - 64 - (n - 1) * 10) / n; items.forEach(([txt, fn, on, sw], k) => L.push({ x: 32 + k * (bw + 10), y, w: bw, h, txt, fn, on, sw })); };
   if (mode === 'main') {
-    L.push({ head: 'Salón', y: 52 }, { head: 'v 8:20 pm', y: 52, small: true, x0: 170 }, { x: 232, y: 176, w: 210, h: 56, txt: 'Ventana ›', fn: () => { mode = 'menu'; }, on: false }, { x: 452, y: 176, w: 222, h: 56, txt: 'Moverte ›', fn: () => { mode = 'mover'; }, on: false });
+    L.push({ head: 'Salón', y: 52 }, { head: 'v 8:30 pm', y: 52, small: true, x0: 170 }, { x: 232, y: 176, w: 210, h: 56, txt: 'Ventana ›', fn: () => { mode = 'menu'; }, on: false }, { x: 452, y: 176, w: 222, h: 56, txt: 'Moverte ›', fn: () => { mode = 'mover'; }, on: false });
     L.push({ x: PW - 32 - 430, y: 14, w: 200, h: 62, txt: '↶ Deshacer', fn: () => { taller.undo(); carrier = null; }, on: false },
       { x: PW - 32 - 210, y: 14, w: 100, h: 62, txt: 'm', fn: () => taller.setUnit(1), on: taller.unit === 1 },
       { x: PW - 32 - 100, y: 14, w: 100, h: 62, txt: 'cm', fn: () => taller.setUnit(100), on: taller.unit === 100 });
     if (r) row(86, ['w', 'd', 'h'].map(k => [`${T[k]} ${fmt(r[k])}`, () => openPad('room', k)]));
     L.push({ head: 'Agregar', y: 222 }, { x: PW - 32 - 300, y: 176, w: 300, h: 56, txt: 'Mesas y capas ›', fn: () => { mode = 'mesas'; } });
     row(240, [['Pantalla', () => add('pantalla')], ['LED', () => add('led')], ['Mampara', () => add('mampara')], ['Módulo', () => add('modulo')]]);
-    row(334, [['Tarima', () => add('tarima')], ['Mesa red.', () => add('redonda')], ['Silla', () => add('silla')], ['Luces ›', () => { mode = 'luces'; }]]);
-    const n = taller.multiCount; L.push({ head: n > 1 ? `${n} piezas elegidas` : it ? `Pieza: ${it.type}${taller.grouped ? ' (en grupo)' : ''}` : taller.multiMode ? 'Toca las piezas que quieras juntar' : 'Pieza: apunta a una y jala el gatillo', y: 470 });
+    row(334, [['Tarima', () => add('tarima')], ['Mesa red.', () => add('redonda')], ['Silla', () => add('silla')], ['Vacío', () => add('vacio')], ['Luces ›', () => { mode = 'luces'; }]]);
+    const n = taller.multiCount; L.push({ head: n > 1 ? `${n} piezas elegidas` : it ? `Pieza: ${it.type === 'vacio' ? 'espacio vacío (acceso)' : it.type}${taller.grouped ? ' (en grupo)' : ''}` : taller.multiMode ? 'Toca las piezas que quieras juntar' : 'Pieza: apunta a una y jala el gatillo', y: 470 });
     if (it) { row(488, ['w', 'h', 'd'].map(k => [`${T[k]} ${fmt(it[k])}`, () => openPad('piece', k)]));
       row(582, [['Traer aquí', carry], ['Girar', () => $('sRot').click()], ['Duplicar', () => $('sDup').click()], ['Alinear ›', () => { mode = 'al'; msg = ''; }], ...(it.type === 'modulo' ? [['Forma', () => $('sForm').click()]] : []), ['Borrar', () => $('sDel').click()]]);
       row(676, [['Dejar caer', () => taller.drop()], ['Elegir varias', () => { taller.multiMode = !taller.multiMode; }, taller.multiMode],

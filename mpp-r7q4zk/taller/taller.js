@@ -16,6 +16,7 @@ const CATALOG = {
   mampara: { n: 'Mampara', w: 3, h: 2.4, d: .1 },
   led: { n: 'Pantalla LED', w: 3, h: 2, d: .1, mod: .5 },
   modulo: { n: 'Módulo de tela', w: 2.4, h: 3, d: .5 },
+  vacio: { n: 'Espacio vacío', w: 2, h: 2.4, d: 2 },
   luz: { n: 'Wash cenital', w: .4, h: .4, d: .4, ceiling: true, luzK: 1 },
   barra: { n: 'Barra LED (baña pared)', w: 1, h: .08, d: .1, luzK: 1 },
   direccional: { n: 'Luz direccional', w: .3, h: .45, d: .3, ceiling: true, luzK: 1 },
@@ -145,7 +146,7 @@ export function createTaller(ctx) {
     #v3 .tp .dims{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
     #v3 .tp label{display:flex;flex-direction:column;font-size:12px;color:#b9d6ea;gap:3px}
     #v3 .tp input{width:100%;min-height:40px;border-radius:8px;border:1px solid rgba(160,230,255,.5);background:#04101c;color:#fff;font:700 16px Archivo;padding:0 8px}
-    #v3 .tp .cat{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}#v3 .tp .cat button{min-height:40px;padding:0 12px;font-size:13px}
+    #v3 .tp .cat{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}#v3 .tp [hidden]{display:none!important}#v3 .tp .cat button{min-height:40px;padding:0 12px;font-size:13px}
     #v3 .tp label.col{flex-direction:row;align-items:center;gap:10px;margin:8px 0}#v3 .tp input[type=color]{width:56px;min-height:36px;padding:2px}
     #v3 .tp label.file{display:block;text-align:center;padding:10px;border:1px dashed rgba(160,230,255,.6);border-radius:10px;cursor:pointer;margin:4px 0;font-size:13px;color:#fff}#v3 .tp label.file input{display:none}
     #v3 .tp select{width:100%;min-height:40px;border-radius:8px;border:1px solid rgba(160,230,255,.5);background:#04101c;color:#fff;font:700 14px Archivo;padding:0 4px}
@@ -169,7 +170,7 @@ export function createTaller(ctx) {
   // ---------- guardar ----------
   // deshacer: cada cambio guardado deja una foto del estado anterior (hasta 60 pasos)
   let hist = [], snap = null;
-  const save = () => { const j = JSON.stringify(st); if (snap && j !== snap) { hist.push(snap); if (hist.length > 60) hist.shift(); } snap = j; try { localStorage.setItem(key, j); } catch {} };
+  const save = () => { try { vacColors(); } catch {} const j = JSON.stringify(st); if (snap && j !== snap) { hist.push(snap); if (hist.length > 60) hist.shift(); } snap = j; try { localStorage.setItem(key, j); } catch {} };
   function undo() { if (!hist.length || !active) return false; const prev = hist.pop(); drag = null;
     pieces.forEach(g => world.remove(g)); pieces.clear(); lucesReales = 0; st = JSON.parse(prev); room = st.room; snap = prev; sel = null; multi = [];
     drawRoom(); st.items.forEach(place); outline(); setUnit(U); drawMesas(); drawCapas(); try { localStorage.setItem(key, prev); } catch {} return true; }
@@ -462,6 +463,37 @@ export function createTaller(ctx) {
     const pos = it.escPos || 'atras', z = pos === 'centro' ? 0 : pos === 'frente' ? it.d / 2 - ancho / 2 - .15 : -it.d / 2 + ancho / 2 + .15;
     return { n, r, t, ancho, run: (n - 1) * t, z, lados: it.esc === 'izq' ? [-1] : it.esc === 'der' ? [1] : [-1, 1] }; }
   const escTxt = it => { const E = escalera(it); return E ? `Escaleras: ${E.n} peraltes de ${Math.round(E.r * 1000) / 10} cm, huella ${Math.round(E.t * 100)} cm, ${Math.round(E.ancho * 100)} cm de ancho, ${Math.round(E.run * 100)} cm de desarrollo por lado. Narices marcadas para poca luz.` : it.h < .18 ? 'A esta altura no hace falta escalera.' : 'Sin escaleras.'; };
+  // espacio vacío (accesos): volumen reservado que ninguna pieza puede ocupar; las personas sí pasan
+  const VAC = 0x4fe0ff, VAC_BAD = 0xff4f6a;
+  function vacioMesh(it, g, add) { const { w, h, d } = it, bad = vacOcupado(it), col = bad ? VAC_BAD : VAC; g.userData.bad = bad;
+    const body = add(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .1, depthWrite: false, side: THREE.DoubleSide }), 0, h / 2, 0); body.renderOrder = 3;
+    const ed = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w, h, d)), new THREE.LineDashedMaterial({ color: col, dashSize: .15, gapSize: .1 })); ed.computeLineDistances(); ed.position.y = h / 2; ed.raycast = () => {}; g.add(ed);
+    // cotas como en plano: línea con remates y la medida
+    const cm = new THREE.LineBasicMaterial({ color: 0xffd36b }), o = .25, tk = .12, pts = [];
+    const seg = (a, b) => pts.push(new THREE.Vector3(...a), new THREE.Vector3(...b));
+    seg([-w / 2, .01, d / 2 + o], [w / 2, .01, d / 2 + o]); seg([-w / 2, .01, d / 2 + o - tk], [-w / 2, .01, d / 2 + o + tk]); seg([w / 2, .01, d / 2 + o - tk], [w / 2, .01, d / 2 + o + tk]);
+    seg([w / 2 + o, .01, -d / 2], [w / 2 + o, .01, d / 2]); seg([w / 2 + o - tk, .01, -d / 2], [w / 2 + o + tk, .01, -d / 2]); seg([w / 2 + o - tk, .01, d / 2], [w / 2 + o + tk, .01, d / 2]);
+    seg([-w / 2 - o, 0, d / 2], [-w / 2 - o, h, d / 2]); seg([-w / 2 - o - tk, 0, d / 2], [-w / 2 - o + tk, 0, d / 2]); seg([-w / 2 - o - tk, h, d / 2], [-w / 2 - o + tk, h, d / 2]);
+    const ln = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), cm); ln.raycast = () => {}; g.add(ln);
+    const k = Math.min(1, Math.max(.45, Math.min(w, d) / 2.5));
+    const cota = (text, x, y, z, ry, rx, LW = 420) => { const l = label((c, W, H) => { c.textAlign = 'center'; c.fillStyle = 'rgba(4,14,26,.82)'; c.beginPath(); c.roundRect(0, 0, W, H, 18); c.fill();
+      c.fillStyle = '#ffd36b'; c.font = '800 56px Archivo'; c.fillText(text, W / 2, 68); }, LW, 96, 1.3 * k * LW / 420); l.position.set(x, y, z); l.rotation.set(rx, ry, 0); l.material.side = THREE.DoubleSide; l.raycast = () => {}; g.add(l); };
+    cota(fu(w), 0, .02, d / 2 + o + .22 * k, 0, -Math.PI / 2);
+    cota(fu(d), w / 2 + o + .22 * k, .02, 0, Math.PI / 2, -Math.PI / 2);
+    cota(fu(h), -w / 2 - o, h / 2, d / 2 + .02, 0, 0);
+    cota(bad ? 'Espacio vacío · ocupado' : 'Espacio vacío · acceso', 0, h + .2 * k, d / 2, 0, 0, 760); }
+  const isVac = o => o?.type === 'vacio';
+  // caja de una pieza en el piso (x0,x1,z0,z1,y0,y1)
+  const caja = o => { const [fw, fd] = footprint(o), y0 = o.y ?? 0; return [o.x - fw / 2, o.x + fw / 2, o.z - fd / 2, o.z + fd / 2, y0, y0 + o.h]; };
+  const cruza = (a, b) => a[0] < b[1] - 1e-4 && a[1] > b[0] + 1e-4 && a[2] < b[3] - 1e-4 && a[3] > b[2] + 1e-4 && a[4] < b[5] - 1e-4 && a[5] > b[4] + 1e-4;
+  function vacOcupado(v) { if (!st) return false; const b = caja(v); return st.items.some(o => !isVac(o) && !CATALOG[o.type].ceiling && cruza(caja(o), b)); }
+  // empuja la pieza fuera de cualquier espacio vacío por el lado más corto
+  function fueraDeVacios(it) { if (isVac(it) || CATALOG[it.type].ceiling || !st) return;
+    for (let n = 0; n < 4; n++) { const a = caja(it), v = st.items.find(o => isVac(o) && o.id !== it.id && cruza(a, caja(o))); if (!v) return; const b = caja(v);
+      const opts = [[b[0] - a[1], 'x'], [b[1] - a[0], 'x'], [b[2] - a[3], 'z'], [b[3] - a[2], 'z']].filter(([dv, k]) => { const [fw, fd] = footprint(it), lim = k === 'x' ? room.w / 2 - fw / 2 : room.d / 2 - fd / 2; return Math.abs(it[k] + dv) <= lim + 1e-6; });
+      if (!opts.length) return; opts.sort((p, q) => Math.abs(p[0]) - Math.abs(q[0])); const [dv, k] = opts[0]; it[k] += dv + Math.sign(dv) * .005; it.free = true; } }
+  function vacColors() { if (!st) return; st.items.forEach(v => { if (!isVac(v)) return; const g = pieces.get(v.id); if (!g) return; const bad = vacOcupado(v);
+      if (g.userData.bad !== bad) { g.userData.bad = bad; place(v); } }); }
   function makeMesh(it) {
     const g = new THREE.Group(), { w, h, d } = it, add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; };
     if (it.type === 'pantalla') { add(new THREE.BoxGeometry(w, h, Math.min(d, .05)), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: .35, roughness: .9 }), 0, h / 2, 0); // retroproyección: lienzo blanco, sin marco ni patas
@@ -541,6 +573,7 @@ export function createTaller(ctx) {
       if (it.forma === 'dos') { add(new THREE.BoxGeometry(w * .24, h, d - .05), telaV, -w * .3, h / 2, z0 + d / 2); add(new THREE.BoxGeometry(w * .24, h, d - .05), telaV, w * .3, h / 2, z0 + d / 2); }
       const al = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w, h, .05)), new THREE.LineBasicMaterial({ color: 0x8c96a3 })); al.position.set(0, h / 2, z0 - .03); g.add(al); }
     else if (it.type === 'mampara') add(new THREE.BoxGeometry(w, h, d), artMats(it), 0, h / 2, 0);
+    else if (it.type === 'vacio') vacioMesh(it, g, add);
     else if (CATALOG[it.type].luzK) luzMesh(it, g, add);
     if (it.color && !['mampara', 'led', 'modulo', 'tarima'].includes(it.type) && !CATALOG[it.type].luzK) { const m0 = g.children.find(o => o.isMesh && o.material.isMeshStandardMaterial); if (m0) m0.material.color.set(it.color); }
     if (isMesa(it) && st?.mont?.serv && st.mont.serv !== 'ninguno') servicio(g, it, st.mont.serv);
@@ -577,7 +610,7 @@ export function createTaller(ctx) {
     if (it.type === 'tarima') return 0;
     const tar = st.items.find(o => o.type === 'tarima' && o.id !== it.id && (() => { const [fw, fd] = footprint(o); return Math.abs(it.x - o.x) <= fw / 2 && Math.abs(it.z - o.z) <= fd / 2; })());
     return tar ? tar.h : 0; }
-  function clampIn(it) { ['x', 'z'].forEach(k => { if (!isFinite(it[k])) it[k] = 0; }); if (it.el != null && !isFinite(it.el)) delete it.el; if (it.ang != null && !isFinite(it.ang)) delete it.ang; const [fw, fd] = footprint(it); const R2 = it.free ? (v => v) : RS; it.x = R2(Math.max(-room.w / 2 + fw / 2, Math.min(room.w / 2 - fw / 2, it.x))); it.z = R2(Math.max(-room.d / 2 + fd / 2, Math.min(room.d / 2 - fd / 2, it.z))); it.y = restY(it); if (it.type === 'led') { mountLed(it); ledGap(it); } }
+  function clampIn(it) { ['x', 'z'].forEach(k => { if (!isFinite(it[k])) it[k] = 0; }); if (it.el != null && !isFinite(it.el)) delete it.el; if (it.ang != null && !isFinite(it.ang)) delete it.ang; const [fw, fd] = footprint(it); const R2 = it.free ? (v => v) : RS; it.x = R2(Math.max(-room.w / 2 + fw / 2, Math.min(room.w / 2 - fw / 2, it.x))); it.z = R2(Math.max(-room.d / 2 + fd / 2, Math.min(room.d / 2 - fd / 2, it.z))); it.y = restY(it); if (it.type === 'led') { mountLed(it); ledGap(it); } fueraDeVacios(it); }
   function ledGap(it) { if (it.on || it.top || it.ang != null) return; const r = ((it.rot % 4) + 4) % 4, bx = [0, -1, 0, 1][r], bz = [-1, 0, 1, 0][r], half = (r % 2 ? it.w : it.d) / 2, need = half + .4;
     if (bx) it.x = bx > 0 ? Math.min(it.x, room.w / 2 - need) : Math.max(it.x, -room.w / 2 + need); else it.z = bz > 0 ? Math.min(it.z, room.d / 2 - need) : Math.max(it.z, -room.d / 2 + need); }
   function followLeds(m, dx = 0, dz = 0) { if (m.type !== 'mampara') return;
@@ -817,6 +850,8 @@ export function createTaller(ctx) {
       const m = pr.m; pr.v.y -= 9.8 * dt; m.position.addScaledVector(pr.v, dt);
       if (pr.w.lengthSq() > 1e-6) { pQ.setFromAxisAngle(pV.copy(pr.w).normalize(), pr.w.length() * dt); m.quaternion.premultiply(pQ); }
       const hw = room.w / 2 - .12, hd = room.d / 2 - .12; if (Math.abs(m.position.x) > hw) { m.position.x = Math.sign(m.position.x) * hw; pr.v.x *= -.4; } if (Math.abs(m.position.z) > hd) { m.position.z = Math.sign(m.position.z) * hd; pr.v.z *= -.4; }
+      st.items.forEach(v => { if (!isVac(v)) return; const b = caja(v), p = m.position, r = .1; if (p.y < b[4] || p.y > b[5] || p.x < b[0] - r || p.x > b[1] + r || p.z < b[2] - r || p.z > b[3] + r) return;
+        const o = [[b[0] - r - p.x, 'x'], [b[1] + r - p.x, 'x'], [b[2] - r - p.z, 'z'], [b[3] + r - p.z, 'z']].sort((a, c) => Math.abs(a[0]) - Math.abs(c[0]))[0]; p[o[1]] += o[0]; pr.v[o[1]] *= -.4; }); // el espacio vacío también frena los objetos sueltos
       pN.set(0, 0, 1).applyQuaternion(m.quaternion); const ext = .02 + .09 * Math.sqrt(Math.max(0, 1 - pN.y * pN.y)), sup = supportY(m.position.x, m.position.z);
       if (m.position.y - ext <= sup) { m.position.y = sup + ext;
         if (pr.v.y < -.7) { pr.v.y *= -.32; pr.v.x *= .7; pr.v.z *= .7; pr.w.multiplyScalar(.55); }
@@ -867,8 +902,8 @@ export function createTaller(ctx) {
     get multiMode() { return multiMode; }, set multiMode(v) { multiMode = !!v; },
     xrPush(d) { if (drag && drag.xrDist) drag.xrDist = Math.max(.6, Math.min(25, drag.xrDist + d)); },
     xrCarry() { const it = st && cur(); if (!it || isLocked(members())) return false; delete it.free; drag = { it, dx: 0, dz: 0, xrDist: 3 }; O.enabled = false; return true; },
-    xrSeat: rc => { const ph = rc.intersectObjects([...pieces.values()].filter(g => g.visible), true).find(h => h.object.visible); if (!ph) return null; const it = st.items.find(o => o.id === ph.object.userData.piece); return it && it.type === 'silla' ? { x: it.x, z: it.z, ang: it.ang ?? 0, dist: ph.distance } : null; },
-    xrFloor: rc => { const ph = rc.intersectObjects([...pieces.values()].filter(g => g.visible), true).find(h => h.object.visible); return ph ? ph.distance : Infinity; },
+    xrSeat: rc => { const ph = rc.intersectObjects([...pieces.values()].filter(g => g.visible), true).find(h => h.object.visible && !isVac(st.items.find(o => o.id === h.object.userData.piece))); if (!ph) return null; const it = st.items.find(o => o.id === ph.object.userData.piece); return it && it.type === 'silla' ? { x: it.x, z: it.z, ang: it.ang ?? 0, dist: ph.distance } : null; },
+    xrFloor: rc => { const ph = rc.intersectObjects([...pieces.values()].filter(g => g.visible), true).find(h => h.object.visible && !isVac(st.items.find(o => o.id === h.object.userData.piece))); return ph ? ph.distance : Infinity; },
     xrHit: rc => { if (rc.intersectObjects(gHandles, false)[0]) return true; const ph = rc.intersectObjects([...pieces.values()].filter(g => g.visible), true).find(h => h.object.visible && !lkd(h.object.userData.piece)); if (!ph) return false; const it = st.items.find(o => o.id === ph.object.userData.piece); return !!it && it.type !== 'silla' && it.type !== 'redonda' && it.type !== 'mesa'; },
     xrDown: rc => down({ xr: rc }), xrMove: rc => move({ xr: rc }), xrUp: up, xrGrabAt: (p, q) => grabAt(p, q), lockSel, unlockAll, get lockedCount() { return st ? st.items.filter(o => o.lk).length : 0; }, xrHandMove: (p, q) => move({ xr: true, p, q }), propsStep, resetProps() { if (!st) return; st.props = {}; props.forEach(pr => { pr.free = false; pr.rest = true; pr.held = false; }); save(); }, get room() { return room; }, get selected() { return st ? cur() : null; },
     enter(k, def) { key = 'mpp-taller-' + k; active = true; pieces.clear(); sel = null; multi = []; selBox = selTag = null;
