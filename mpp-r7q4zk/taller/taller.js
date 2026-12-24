@@ -620,12 +620,12 @@ export function createTaller(ctx) {
     const mk = (geo, col, op = .95) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: col, depthTest: false, transparent: true, opacity: op })); m.renderOrder = 15; return m; };
     [['x', 0xff5a6e, [1, 0, 0]], ['z', 0x5aa8ff, [0, 0, 1]], ['y', 0x6dff9a, [0, 1, 0]]].forEach(([k, col, d]) => [1, -1].forEach(sg => { if (k === 'y' && sg < 0) return;
       const arm = new THREE.Group(); arm.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...d).multiplyScalar(sg));
-      const sh = mk(new THREE.CylinderGeometry(.035, .035, L, 10), col); sh.position.y = L / 2;
-      const tip = mk(new THREE.ConeGeometry(.13, .3, 16), col); tip.position.y = L + .15;
-      const grab = mk(new THREE.SphereGeometry(.22, 12, 8), col, .12); grab.position.y = L + .15; // zona amplia para atinarle con el láser
-      [sh, tip, grab].forEach(o => { o.userData.gz = k; gHandles.push(o); arm.add(o); }); g.add(arm); }));
-    const ring = mk(new THREE.TorusGeometry(Math.max(sz.x, sz.z) / 2 + .45, .06, 10, 64), 0xffd36b); ring.rotation.x = Math.PI / 2; ring.position.y = b.min.y - g.position.y + .04;
-    ring.userData.gz = 'r'; gHandles.push(ring); g.add(ring); world.add(g); }
+      const sh = mk(new THREE.CylinderGeometry(.014, .014, L, 8), col); sh.position.y = L / 2; const shHit = mk(new THREE.CylinderGeometry(.07, .07, L, 8), col, 0); shHit.position.y = L / 2; // flecha delgada, zona de agarre ancha e invisible
+      const tip = mk(new THREE.ConeGeometry(.065, .2, 16), col); tip.position.y = L + .1;
+      const grab = mk(new THREE.SphereGeometry(.22, 12, 8), col, .12); grab.position.y = L + .1; // zona amplia para atinarle con el láser
+      [sh, shHit, tip, grab].forEach(o => { o.userData.gz = k; gHandles.push(o); arm.add(o); }); g.add(arm); }));
+    const ring = mk(new THREE.TorusGeometry(Math.max(sz.x, sz.z) / 2 + .45, .022, 8, 72), 0xffd36b), ringHit = mk(new THREE.TorusGeometry(Math.max(sz.x, sz.z) / 2 + .45, .09, 6, 48), 0xffd36b, 0);
+    [ring, ringHit].forEach(o => { o.rotation.x = Math.PI / 2; o.position.y = b.min.y - g.position.y + .04; o.userData.gz = 'r'; gHandles.push(o); g.add(o); }); world.add(g); }
   function gzStart(gh) { const k = gh.object.userData.gz, list = members(), c = boxOf(list).getCenter(new THREE.Vector3());
     const d = { gz: k, c, start: list.map(o => ({ o, x: o.x, z: o.z, y: o.y, a: o.ang ?? o.rot * Math.PI / 2 })) };
     if (k === 'r') { d.plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -gh.point.y); d.a0 = Math.atan2(gh.point.z - c.z, gh.point.x - c.x); return d; }
