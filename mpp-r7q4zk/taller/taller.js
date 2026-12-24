@@ -133,6 +133,8 @@ export function createTaller(ctx) {
       else if (h.startsWith('Mesas')) tab = 'mesas'; else if (h === 'Capas') tab = 'capas'; else if (el.id === 'tSel') tab = 'pieza'; else if (tab === 'pieza') tab = 'todas';
       el.dataset.tab = tab; });
     const bar = document.createElement('div'); bar.className = 'tabs'; bar.innerHTML = TABS.map(([k, n]) => `<button data-tab-b="${k}">${n}</button>`).join(''); P.prepend(bar);
+    // medidas del salón: chiquitas arriba, siempre a la mano y editables (casi no cambian)
+    { const dims = P.querySelector('.dims'), mini = document.createElement('div'); mini.className = 'mini'; mini.innerHTML = '<span>Salón</span>'; dims.dataset.tab = 'todas'; mini.append(dims); bar.prepend(mini); }
     const none = document.createElement('p'); none.className = 'tip'; none.dataset.tab = 'pieza'; none.textContent = 'Toca una pieza en el salón (Shift + clic para sumar varias) y aquí salen sus medidas, color, arte, video, luz, escaleras, alinear, agrupar y dejar caer.'; const tSelEl = P.querySelector('#tSel'); tSelEl.before(none);
     const show = k => { P.dataset.cur = k; bar.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.tabB === k)); P.querySelectorAll('[data-tab]').forEach(el => el.classList.toggle('tabOff', !(el.dataset.tab === k || el.dataset.tab === 'todas'))); none.hidden = !tSelEl.hidden; P.scrollTop = 0; };
     bar.addEventListener('click', e => { const b = e.target.closest('[data-tab-b]'); if (b) show(b.dataset.tabB); });
@@ -143,7 +145,7 @@ export function createTaller(ctx) {
     #v3 .tp .tabs{position:sticky;top:-14px;z-index:2;display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:-6px -6px 10px;padding:8px 6px;background:rgba(6,18,31,.97);border-bottom:1px solid rgba(160,230,255,.3)}#v3 .tp .tabs button{min-height:36px;padding:0 4px;font-size:13px}#v3 .tp .tabs button.on{background:#5ee7ff;color:#04101c}#v3 .tp .tabOff{display:none!important}
     #v3 .tp{position:absolute;right:16px;top:72px;width:320px;max-height:calc(100% - 150px);overflow:auto;background:rgba(6,18,31,.9);border:1px solid rgba(160,230,255,.45);border-radius:14px;padding:14px 16px}
     #v3 .tp h5{margin:6px 0 8px;font:800 16px Archivo}#v3 .tp h5 small{font:400 12px Archivo;color:#b9d6ea}
-    #v3 .tp .dims{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+    #v3 .tp .dims{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}#v3 .tp .tabs .mini{grid-column:1/-1;display:flex;align-items:center;gap:6px;margin-bottom:2px}#v3 .tp .tabs .mini>span{font-size:11px;font-weight:700;color:#ffd36b}#v3 .tp .tabs .mini .dims{flex:1;gap:4px}#v3 .tp .tabs .mini label{display:flex;align-items:center;gap:3px;font-size:10px;margin:0}#v3 .tp .tabs .mini input{min-height:0;height:24px;padding:0 4px;font-size:12px;width:100%}
     #v3 .tp label{display:flex;flex-direction:column;font-size:12px;color:#b9d6ea;gap:3px}
     #v3 .tp input{width:100%;min-height:40px;border-radius:8px;border:1px solid rgba(160,230,255,.5);background:#04101c;color:#fff;font:700 16px Archivo;padding:0 8px}
     #v3 .tp .cat{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}#v3 .tp [hidden]{display:none!important}#v3 .tp .cat button{min-height:40px;padding:0 12px;font-size:13px}
