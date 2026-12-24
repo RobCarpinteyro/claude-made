@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
 import { XRHandModelFactory } from 'three/addons/webxr/XRHandModelFactory.js';
-import { createTaller } from './taller.js?v=1798076589';
+import { createTaller } from './taller.js?v=1798077323';
 
 const $ = id => document.getElementById(id);
 const V3 = $('v3'), canvas = $('c3');
@@ -32,7 +32,7 @@ let view;
 document.fonts.ready.then(() => { view = taller.enter('publico'); C.position.set(...view.cam); O.target.set(...view.tgt); O.update(); });
 
 // ---------- panel de mano (Quest): traslúcido, con botón señalado iluminado y teclado para medidas ----------
-const PW = 1024, PH = 860; let multiZ = false, recent = [], BTN = [], hoverIdx = -1, mode = 'main', pad = null, msg = '', bk = 'img', lastLuz = '#7fd8ff'; const thumbs = new Map();
+const PW = 1024, PH = 860; let movPaso = .5, multiZ = false, recent = [], BTN = [], hoverIdx = -1, mode = 'main', pad = null, msg = '', bk = 'img', lastLuz = '#7fd8ff'; const thumbs = new Map();
 // ventana flotante: te sigue a donde volteas, la mueves jalando la barra de arriba, la fijas en un lugar o la cierras (A o X la vuelve a abrir)
 let win = (() => { try { return JSON.parse(localStorage.getItem('mpp_taller_win3')) || null; } catch { return null; } })() || { dist: .5, h: -.2, yaw: 0, k: .8, follow: true };
 win.dist = Math.min(.9, Math.max(.35, win.dist || .5)); if (Math.abs(win.h) > .5) win.h = -.2;
@@ -92,7 +92,7 @@ function layout() { const r = taller.room, it = taller.selected, L = [];
         ...(n > 1 ? [['Agrupar', () => { taller.group(); taller.multiMode = false; }]] : taller.grouped ? [['Desagrupar', () => taller.ungroup()]] : [])]);
       const lc = taller.lockedCount; row(668, [[n > 1 ? `🔒 Bloquear las ${n}` : '🔒 Bloquear (ya no se elige)', () => { const k = taller.lockSel(); msg = k ? `Bloqueé ${k} ${k === 1 ? 'pieza' : 'piezas'}` : ''; }], ...(lc ? [[`🔓 Desbloquear todo (${lc})`, () => { taller.unlockAll(); msg = ''; }]] : [])], 54); }
     else { const lc = taller.lockedCount; row(394, [['Elegir varias', () => { taller.multiMode = !taller.multiMode; }, taller.multiMode], ...(lc ? [[`🔓 Desbloquear todo (${lc})`, () => { taller.unlockAll(); msg = ''; }]] : [])]); }
-    L.push({ head: carrier ? 'Apunta al piso o a una mampara y jala el gatillo para soltarla' : msg && it ? msg : 'Salón: toca sus medidas arriba para cambiarlas · X oculta el menú · v 11:10 pm', y: it ? 846 - 94 + 60 : 830 - 94 + 60, small: true });
+    L.push({ head: carrier ? 'Apunta al piso o a una mampara y jala el gatillo para soltarla' : msg && it ? msg : 'Salón: toca sus medidas arriba para cambiarlas · X oculta el menú · v 11:20 pm', y: it ? 846 - 94 + 60 : 830 - 94 + 60, small: true });
   } else if (mode === 'biblio') { const vid = it && (it.type === 'led' || it.type === 'pantalla' || (it.type === 'modulo' && bk === 'vid')), items = taller.biblio.filter(b => b.kind === (vid ? 'vid' : 'img')).slice(0, 8);
     L.push({ head: vid ? (it.type === 'modulo' ? 'Video para las zonas de proyección' : 'Videos para la pantalla') : (it && it.type === 'modulo' ? 'Impresión de la tela' : 'Impresiones para la mampara'), y: 52 });
     if (!items.length) L.push({ head: 'Aún no hay archivos. Usa «Subir archivo» o la Biblioteca de la página.', y: 130, small: true });
@@ -167,8 +167,17 @@ function layout() { const r = taller.room, it = taller.selected, L = [];
     row(76, [[`Acomodo ›  ${m.tipo === 'escuela' ? 'Escuela' : 'Redondas'}`, () => { mode = 'mAco'; }], [`Servicio ›  ${SV[m.serv || 'ninguno']}`, () => { mode = 'mServ'; }]], 100);
     row(196, [[`Mantel ›  ${m.mantel ? 'sí' : 'no'}`, () => { mode = 'mMan'; }], ['Sillas ›', () => { mode = 'sillas'; }]], 100);
     row(316, [['Capas ›', () => { mode = 'mCap'; }], [taller.locked ? '🔒 Bloqueadas' : 'Desbloqueadas', () => taller.setLock(!taller.locked), taller.locked]], 100);
-    L.push({ head: 'Con la mano: pellizca una silla o un aro para moverlo', y: 470, small: true });
+    row(410, [['Mover todo el montaje ›', () => { mode = 'mMov'; }]]);
+    L.push({ head: 'Con la mano: pellizca una silla o un aro para moverlo', y: 520, small: true });
     row(716, [['‹ Volver', () => { mode = 'main'; }], ['Rescatar', () => taller.rescue()], ['↶ Deshacer', () => taller.undo()]]);
+  } else if (mode === 'mMov') { const P = movPaso, go = (a, c) => () => { msg = taller.moverMesas(a * P, c * P); };
+    L.push({ head: 'Mesas › Mover todo el montaje', y: 52 }); L.push({ head: 'Se mueven juntas las mesas, sillas y lo de encima, aunque estén bloqueadas', y: 600, small: true });
+    row(96, [['10 cm', () => { movPaso = .1; }, P === .1], ['50 cm', () => { movPaso = .5; }, P === .5], ['1 m', () => { movPaso = 1; }, P === 1]]);
+    row(216, [['▲ Atrás (lejos del escenario)', go(0, 1)]], 90);
+    row(326, [['◀ Izquierda', go(-1, 0)], ['Derecha ▶', go(1, 0)]], 90);
+    row(436, [['▼ Adelante (hacia el escenario)', go(0, -1)]], 90);
+    if (msg) L.push({ head: msg, y: 560, small: true });
+    row(716, [['‹ Mesas', () => { mode = 'mesas'; }], ['↶ Deshacer', () => taller.undo()]]);
   } else if (mode === 'mAco') { const m = taller.mesas, M = p => () => taller.setMesas(p), esc = m.tipo === 'escuela';
     L.push({ head: 'Mesas › Acomodo', y: 52 });
     row(76, [['Redondas (banquete)', M({ tipo: 'redonda' }), !esc], ['Escuela (medios tablones)', M({ tipo: 'escuela' }), esc]], 90);

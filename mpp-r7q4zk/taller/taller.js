@@ -91,6 +91,7 @@ export function createTaller(ctx) {
     <label class="tip" style="margin:6px 0 2px">Sillas</label><div class="cat"><select id="mSi"><option value="tapizada">Tapizada (banquete)</option><option value="tiffany">Tiffany dorada</option><option value="ghost">Acrílico transparente</option><option value="crossback">Madera cross-back</option><option value="plegable">Plegable blanca</option></select>
       <label class="chk"><input id="mF" type="checkbox">Funda</label><input id="mFc" type="color" title="Color de la funda"><label class="chk"><input id="mFm" type="checkbox">Igual al mantel</label></div>
     <div class="tip" id="mFt"></div>
+    <label class="tip" style="margin:6px 0 2px">Mover todo el montaje (aunque esté bloqueado)</label><div class="cat"><button data-mv="0,1">Atrás</button><button data-mv="0,-1">Adelante</button><button data-mv="-1,0">Izquierda</button><button data-mv="1,0">Derecha</button><label>Metros<input id="mDist" type="number" min="0.05" max="20" step="0.05" value="0.5" inputmode="decimal" style="width:64px"></label></div>
     <p class="tip" id="mMsg">Al cambiar mesas, sillas o tipo se vuelven a acomodar frente al escenario.</p>
     <h5>Capas</h5><div class="cat" id="tCapas"></div>
     <div id="tSel" hidden><h5 id="tSelN"></h5>
@@ -937,9 +938,19 @@ export function createTaller(ctx) {
     $('mFt').textContent = m.funda && (m.silla === 'tiffany' || m.silla === 'ghost') ? 'La Tiffany y la de acrílico van sin funda; cambia el estilo para verla.' : ''; $('mTot').textContent = `· ${mes} mesas, ${lug} lugares`; }
   $('mN').addEventListener('change', () => setMesas({ n: +$('mN').value || 1 })); $('mS').addEventListener('change', () => setMesas({ s: +$('mS').value || 1 }));
   $('mT').addEventListener('change', () => setMesas({ tipo: $('mT').value })); $('mSv').addEventListener('change', () => setMesas({ serv: $('mSv').value })); $('mM').addEventListener('change', () => setMesas({ media: $('mM').checked }));
+  P.addEventListener('click', e => { const b = e.target.closest('[data-mv]'); if (!b) return; const [a, c] = b.dataset.mv.split(',').map(Number), d = Math.max(.01, +$('mDist').value || .5); $('mMsg').textContent = moverMesas(a * d, c * d); });
   $('mC').addEventListener('change', () => setMesas({ mantel: $('mC').checked })); $('mL').addEventListener('change', () => setLock($('mL').checked));
   $('mSi').addEventListener('change', () => setMesas({ silla: $('mSi').value })); $('mF').addEventListener('change', () => setMesas({ funda: $('mF').checked }));
   $('mFc').addEventListener('input', () => setMesas({ fcol: $('mFc').value, funda: true })); $('mFm').addEventListener('change', () => setMesas({ fcol: $('mFm').checked ? null : (montCfg().color) }));
+  // mover todo el montaje de mesas junto (Roberto): mesas, sillas y lo que esté encima; atrás = lejos del escenario
+  function moverMesas(dx, dz) { const T = st.items.filter(isMesa); if (!T.length) return 'No hay mesas.';
+    const encima = st.items.filter(o => !isMesa(o) && o.type !== 'silla' && (o.y ?? 0) > .5 && T.some(t => { const [fw, fd] = footprint(t); return Math.abs(o.x - t.x) < fw / 2 && Math.abs(o.z - t.z) < fd / 2; }));
+    const G = [...T, ...st.items.filter(o => o.type === 'silla'), ...encima], B = G.map(caja), x0 = Math.min(...B.map(b => b[0])), x1 = Math.max(...B.map(b => b[1])), z0 = Math.min(...B.map(b => b[2])), z1 = Math.max(...B.map(b => b[3]));
+    const ax = Math.max(-room.w / 2 - x0, Math.min(room.w / 2 - x1, dx)), az = Math.max(-room.d / 2 - z0, Math.min(room.d / 2 - z1, dz)); if (Math.abs(ax) < .005 && Math.abs(az) < .005) return 'Ya llegaron a la pared.';
+    const ids = new Set(G.map(o => o.id)), stop = [...st.items.filter(o => isVac(o) && !ids.has(o.id)).map(caja), ...st.items.filter(o => o.type === 'modulo').map(reservaDe).filter(Boolean)];
+    if (G.some(o => { const b = caja(o); b[0] += ax; b[1] += ax; b[2] += az; b[3] += az; return stop.some(v => cruza(b, v)); })) return 'No se movieron: quedarían dentro de un espacio vacío o de la reserva de un proyector.';
+    G.forEach(o => { o.x += ax; o.z += az; place(o); }); outline(); save(); const d = Math.hypot(ax, az);
+    return `Montaje movido ${fu(d)}${Math.abs(ax - dx) + Math.abs(az - dz) > .005 ? ' (hasta la pared)' : ''}.`; }
   function setLock(v) { st.lockMesas = !!v; outline(); drawMesas(); save(); } $('mCol').addEventListener('input', () => setMesas({ color: $('mCol').value, mantel: true }));
   // regresa al salón cualquier pieza que quedó fuera, perdida o escondida por una capa apagada
   function rescue() { let n = 0; st.hide = {}; st.items.forEach(o => { const b = JSON.stringify([o.x, o.y, o.z]); if (o.el != null && o.el > room.h) delete o.el; clampIn(o); place(o); if (JSON.stringify([o.x, o.y, o.z]) !== b) n++; }); drawCapas(); outline(); save(); return n; }
@@ -1042,7 +1053,7 @@ export function createTaller(ctx) {
       if (ph && (e.shiftKey || multiMode)) { toggleMulti(ph.object.userData.piece); if (!e.xr) e.stopImmediatePropagation(); return true; }
       if (ph) { let id = ph.object.userData.piece; const hitIt = st.items.find(o => o.id === id), tb = hitIt && hitIt.type === 'silla' && tableOf(hitIt); if (tb) id = tb.id;
         if (!members().some(o => o.id === id)) select(id); else sel = id; const it = cur(); if (!it) return false;
-        if (isLocked(members())) { $('mMsg').textContent = 'Las mesas están bloqueadas. Desbloquéalas en «Mesas» para moverlas.'; O.enabled = false; if (!e.xr) { e.stopImmediatePropagation(); } drag = null; setTimeout(() => { O.enabled = true; }); return true; } if (e.xr) drag = { it, xrDist: ph.distance, dx: it.x - ph.point.x, dz: it.z - ph.point.z }; else { ray.ray.intersectPlane(floorPl, hit); drag = { it, dx: it.x - hit.x, dz: it.z - hit.z }; } }
+        if (isLocked(members())) { $('mMsg').textContent = 'Las mesas están bloqueadas. Para pasarlas todas, usa «Mesas › Mover todo el montaje»; para mover una sola, desbloquéalas.'; O.enabled = false; if (!e.xr) { e.stopImmediatePropagation(); } drag = null; setTimeout(() => { O.enabled = true; }); return true; } if (e.xr) drag = { it, xrDist: ph.distance, dx: it.x - ph.point.x, dz: it.z - ph.point.z }; else { ray.ray.intersectPlane(floorPl, hit); drag = { it, dx: it.x - hit.x, dz: it.z - hit.z }; } }
       else { if (e.xr) { if (sel && !multiMode) select(null); } else miss = { x: e.clientX, y: e.clientY }; return false; } } }
     O.enabled = false; if (!e.xr) { e.stopImmediatePropagation(); canvas.setPointerCapture?.(e.pointerId); } return true; }
   function move(e) { if (!active || !drag) return; setPtr(e);
@@ -1098,7 +1109,7 @@ export function createTaller(ctx) {
     // con la mano, la silla se agarra sola (aunque las mesas estén bloqueadas), como si fuera física
     if (hitIt.type === 'silla' && !hitIt.g) { select(id); drag = { it: hitIt, dx: hitIt.x - p.x, dz: hitIt.z - p.z, hand: true }; O.enabled = false; return true; }
     if (!members().some(o => o.id === id)) select(id); else sel = id; const it = cur(); if (!it) return false;
-    if (isLocked(members())) { $('mMsg').textContent = 'Las mesas están bloqueadas. Desbloquéalas en «Mesas» para moverlas.'; return 'locked'; }
+    if (isLocked(members())) { $('mMsg').textContent = 'Las mesas están bloqueadas. Para pasarlas todas, usa «Mesas › Mover todo el montaje»; para mover una sola, desbloquéalas.'; return 'locked'; }
     drag = { it, dx: it.x - p.x, dz: it.z - p.z, hand: true }; O.enabled = false; return true; }
   let miss = null;
   function up(e) { if (miss && e && !e.xr && Math.hypot(e.clientX - miss.x, e.clientY - miss.y) < 6 && sel && !multiMode && !e.shiftKey) select(null); miss = null; if (!drag) return; if (drag.prop) { const pr = drag.prop; pr.held = false; pr.v.clampLength(0, 6); pr.w.set((Math.random() - .5) * 4, (Math.random() - .5) * 4, (Math.random() - .5) * 4).multiplyScalar(Math.min(1, pr.v.length())); drag = null; O.enabled = true; return; } const wasG = drag.gz; drag = null; O.enabled = true; save(); if (wasG) setTimeout(() => { if (active && !drag) outline(); }, 1800); }
@@ -1122,7 +1133,7 @@ export function createTaller(ctx) {
     luzColor: c => { const it = cur(); if (!it) return; tiraOf(it).forEach(o => { o.luz = c; delete o.offLuz; place(o); }); modInfo(it); save(); },
     get locked() { return locked(); }, setLock, get mesas() { return st ? { ...montCfg(), lugares: st.items.filter(o => o.type === 'silla').length } : null; }, setMesas, get capas() { return Object.entries(CAPAS).map(([k, [n]]) => ({ k, n, on: !hidden(k) })); }, setCapa,
     rescue, get biblio() { return biblio(); }, useMedia, pickFiles: () => $('bF').click(), get artBleed() { const it = st && cur(); return it ? it.bleed : null; }, setBleed(v) { const it = cur(); if (it) { it.bleed = v; save(); place(it); artInfo(it); } },
-    vidPlay, vidSound, pwr, pwrAll, fitVid, setVent, setNProy, setVert, setDesde, get apagada() { const it = st && cur(); return it && esPant(it) ? !!it.apag : null; }, get pantallas() { return st.items.filter(esPant).length; }, pickVideo: () => $('vF').click(), get video() { const v = curVid(); return v ? { paused: v.paused, muted: v.muted } : null; },
+    vidPlay, vidSound, pwr, pwrAll, fitVid, setVent, setNProy, setVert, setDesde, moverMesas, get apagada() { const it = st && cur(); return it && esPant(it) ? !!it.apag : null; }, get pantallas() { return st.items.filter(esPant).length; }, pickVideo: () => $('vF').click(), get video() { const v = curVid(); return v ? { paused: v.paused, muted: v.muted } : null; },
     undo, get canUndo() { return hist.length > 0; }, drop: dropSel, group: groupSel, ungroup: ungroupSel, get multiCount() { return multi.length; }, get grouped() { const it = st && cur(); return !!it?.g && multi.length < 2; },
     get multiMode() { return multiMode; }, set multiMode(v) { multiMode = !!v; },
     xrPush(d) { if (drag && drag.xrDist) drag.xrDist = Math.max(.6, Math.min(25, drag.xrDist + d)); },
