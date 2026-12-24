@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
 import { XRHandModelFactory } from 'three/addons/webxr/XRHandModelFactory.js';
-import { createTaller } from './taller.js?v=1798074058';
+import { createTaller } from './taller.js?v=1798074160';
 
 const $ = id => document.getElementById(id);
 const V3 = $('v3'), canvas = $('c3');
@@ -92,15 +92,15 @@ function layout() { const r = taller.room, it = taller.selected, L = [];
         ...(n > 1 ? [['Agrupar', () => { taller.group(); taller.multiMode = false; }]] : taller.grouped ? [['Desagrupar', () => taller.ungroup()]] : [])]);
       const lc = taller.lockedCount; row(668, [[n > 1 ? `🔒 Bloquear las ${n}` : '🔒 Bloquear (ya no se elige)', () => { const k = taller.lockSel(); msg = k ? `Bloqueé ${k} ${k === 1 ? 'pieza' : 'piezas'}` : ''; }], ...(lc ? [[`🔓 Desbloquear todo (${lc})`, () => { taller.unlockAll(); msg = ''; }]] : [])], 54); }
     else { const lc = taller.lockedCount; row(394, [['Elegir varias', () => { taller.multiMode = !taller.multiMode; }, taller.multiMode], ...(lc ? [[`🔓 Desbloquear todo (${lc})`, () => { taller.unlockAll(); msg = ''; }]] : [])]); }
-    L.push({ head: carrier ? 'Apunta al piso o a una mampara y jala el gatillo para soltarla' : 'Salón: toca sus medidas arriba para cambiarlas · X oculta el menú · v 9:40 pm', y: it ? 846 - 94 + 60 : 830 - 94 + 60, small: true });
+    L.push({ head: carrier ? 'Apunta al piso o a una mampara y jala el gatillo para soltarla' : 'Salón: toca sus medidas arriba para cambiarlas · X oculta el menú · v 9:50 pm', y: it ? 846 - 94 + 60 : 830 - 94 + 60, small: true });
   } else if (mode === 'biblio') { const vid = it && (it.type === 'led' || it.type === 'pantalla' || (it.type === 'modulo' && bk === 'vid')), items = taller.biblio.filter(b => b.kind === (vid ? 'vid' : 'img')).slice(0, 8);
     L.push({ head: vid ? (it.type === 'modulo' ? 'Video para las zonas de proyección' : 'Videos para la pantalla') : (it && it.type === 'modulo' ? 'Impresión de la tela' : 'Impresiones para la mampara'), y: 52 });
     if (!items.length) L.push({ head: 'Aún no hay archivos. Usa «Subir archivo» o la Biblioteca de la página.', y: 130, small: true });
     items.forEach((b, i) => L.push({ x: 32 + (i % 4) * 244, y: 76 + Math.floor(i / 4) * 196, w: 232, h: 184, txt: b.name.slice(0, 16), img: b.thumb, k: b.k, fn: () => { msg = taller.useMedia(b.k) || (vid ? 'Video puesto' : 'Impresión puesta'); } }));
-    if (vid && it.type !== 'modulo') { const v = taller.video; if (v) row(480, [[v.paused ? '▶ Reproducir' : '❚❚ Pausa', () => taller.vidPlay()], [v.muted ? 'Activar sonido' : 'Silenciar', () => taller.vidSound()]]);
-      row(580, [[it.apag ? '⏻ Encender esta' : '⏻ Apagar esta', () => taller.pwr(), !it.apag], ['Apagar todas', () => taller.pwrAll(false)], ['Encender todas', () => taller.pwrAll(true)]]); }
+    if (vid && it.type !== 'modulo') { const v = taller.video; if (v) row(474, [[v.paused ? '▶ Reproducir' : '❚❚ Pausa', () => taller.vidPlay()], [v.muted ? 'Activar sonido' : 'Silenciar', () => taller.vidSound()]], 74);
+      row(560, [[it.apag ? '⏻ Encender' : '⏻ Apagar', () => taller.pwr(), !it.apag], ['Apagar todas', () => taller.pwrAll(false)], ['Prender todas', () => taller.pwrAll(true)], ['Ajustar a video', () => { msg = taller.fitVid() || 'Pantalla ajustada al video'; }]], 76); }
     else if (!vid) row(480, [['Rebase 5 cm', () => taller.setBleed(5), taller.artBleed === 5], ['Rebase 10 cm', () => taller.setBleed(10), taller.artBleed === 10]]);
-    row(590, [['Subir archivo (sale de VR)', () => { taller.pickFiles(); R.xr.getSession()?.end(); }]]);
+    row(vid && it.type !== 'modulo' ? 646 : 590, [['Subir archivo (sale de VR)', () => { taller.pickFiles(); R.xr.getSession()?.end(); }]]);
     if (msg) L.push({ head: msg, y: 700, small: true });
     row(716 + 40, [['‹ Volver', () => { mode = it && it.type === 'modulo' ? 'esc' : 'main'; msg = ''; }], ['↶ Deshacer', () => taller.undo()]], 70);
   } else if (mode === 'esc') { const e = taller.escenario; if (!e) { mode = 'main'; return layout(); } const LUZ = ['#7fd8ff', '#ff6fb5', '#ffd36b', '#9b7bff', '#ffffff'];

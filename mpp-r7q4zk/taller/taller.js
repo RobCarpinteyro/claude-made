@@ -104,7 +104,7 @@ export function createTaller(ctx) {
         <p class="tip" id="aMsg"></p><button id="aX" class="ghost" hidden>Quitar arte</button></div>
       <div id="tVid" hidden><h5>Video de la pantalla</h5><div class="cat"><button id="vOn">⏻ Apagar pantalla</button><button id="vAllOff" class="ghost">Apagar todas</button><button id="vAllOn" class="ghost">Encender todas</button></div><div class="cat"><button id="vDemo">▶ Intro Polar (animación)</button></div>
         <label class="file">Elegir video (MP4 o MOV)<input id="vF" type="file" accept="video/*"></label>
-        <div class="cat"><button id="vP">Pausa</button><button id="vS">Sonido</button><button id="vX" class="ghost" hidden>Quitar video</button></div><p class="tip" id="vMsg"></p></div>
+        <div class="cat"><button id="vP">Pausa</button><button id="vS">Sonido</button><button id="vFit">Pantalla a la medida del video</button><button id="vX" class="ghost" hidden>Quitar video</button></div><p class="tip" id="vMsg"></p></div>
       <div id="tLuz" hidden><h5>Luz</h5><div class="cat"><button data-lm="fijo">Color fijo</button><button data-lm="cambio">Cambia de color</button><input id="lCol" type="color" title="Color"></div>
         <div class="cat" id="lPal"></div>
         <div class="dims"><label>Inclinación °<input id="lTilt" type="number" step="5" min="0" max="80"></label><label>Apertura °<input id="lAng" type="number" step="5" min="5" max="70"></label><label>Intensidad %<input id="lInt" type="number" step="10" min="10" max="200"></label></div>
@@ -289,18 +289,22 @@ export function createTaller(ctx) {
   function syncVids() { vids.forEach((o, k) => { const on = st.items.some(x => esPant(x) && x.vid === k && !x.apag); if (!on) { o.video.pause(); o.video.muted = true; } else if (o.video.paused && !o.userPaused) o.video.play().catch(() => {}); }); }
   function pwr(on) { const sel = members().filter(esPant); if (!sel.length) return; const v = on ?? sel.some(o => o.apag); sel.forEach(o => { if (v) delete o.apag; else o.apag = 1; place(o); }); syncVids(); save(); const c = cur(); if (c) vidInfo(c); }
   function pwrAll(on) { st.items.filter(esPant).forEach(o => { if (on) delete o.apag; else o.apag = 1; place(o); }); syncVids(); save(); const c = cur(); if (c) vidInfo(c); }
+  // ajusta la pantalla a la proporción de su video (sirve para videos verticales 9:16): conserva el ancho y cambia el alto
+  function fitVid() { const it = cur(), v = curVid(); if (!it || !v || !v.videoWidth || !esPant(it)) return 'Primero pon un video y espera a que cargue.'; let h = it.w * v.videoHeight / v.videoWidth;
+    if (h > room.h - .2) { h = room.h - .2; it.w = h * v.videoWidth / v.videoHeight; } if (it.type === 'led') { it.w = Math.max(.5, Math.round(it.w / .5) * .5); h = Math.max(.5, Math.round(h / .5) * .5); }
+    it.h = h; clampIn(it); place(it); outline(); save(); vidInfo(it); return ''; }
   const curVid = () => { const it = cur(); return it && it.vid ? vids.get(it.vid)?.video : null; };
   function vidInfo(it) { const box = $('tVid'); box.hidden = it.type !== 'led' && it.type !== 'pantalla'; if (box.hidden) return; const v = it.vid ? vids.get(it.vid)?.video : null;
     $('vOn').textContent = it.apag ? '⏻ Encender pantalla' : '⏻ Apagar pantalla'; $('vOn').classList.toggle('on', !it.apag);
     $('vX').hidden = !it.vid; $('vP').hidden = $('vS').hidden = !v;
     if (v) { $('vP').textContent = v.paused ? 'Reproducir' : 'Pausa'; $('vS').textContent = v.muted ? 'Activar sonido' : 'Silenciar'; }
-    $('vMsg').textContent = !it.vid ? (it.type === 'led' ? 'Sin video: se ve la retícula de módulos de 50 cm.' : 'Sin video: pantalla en blanco.') : !v || !v.videoWidth ? 'Cargando el video…' : `${it.vname || 'Video'} · ${Math.round(v.duration || 0)} s. Si su proporción no es la de la pantalla, se recorta al centro.`; }
+    $('vMsg').textContent = !it.vid ? (it.type === 'led' ? 'Sin video: se ve la retícula de módulos de 50 cm.' : 'Sin video: pantalla en blanco.') : !v || !v.videoWidth ? 'Cargando el video…' : `${it.vname || 'Video'} · ${Math.round(v.duration || 0)} s. Si su proporción no es la de la pantalla, se recorta al centro (no se deforma); «Pantalla a la medida del video» la ajusta, también para videos verticales.`; }
   function setVideo(it, f) { const k = uid(); $('vMsg').textContent = 'Guardando el video en este equipo…'; idb.put(k, f).then(() => { it.vid = k; it.vname = f.name; save(); place(it); vidInfo(it); }); }
   $('vF').addEventListener('change', e => { const it = cur(), f = e.target.files[0]; if (it && f) setVideo(it, f); e.target.value = ''; });
   const vidPlay = () => { const v = curVid(); if (!v) return; const o = vids.get(cur().vid); if (v.paused) { o.userPaused = 0; v.play().catch(() => {}); } else { o.userPaused = 1; v.pause(); } const it = cur(); if (it) vidInfo(it); };
   const vidSound = () => { const v = curVid(); if (!v) return; v.muted = !v.muted; if (!v.muted) v.play().catch(() => {}); const it = cur(); if (it) vidInfo(it); };
   $('vDemo').onclick = () => { const it = cur(); if (!it) return; it.vid = DEMO; it.vname = DEMO_ITEM.name; save(); place(it); vidInfo(it); };
-  $('vOn').onclick = () => pwr(); $('vAllOff').onclick = () => pwrAll(false); $('vAllOn').onclick = () => pwrAll(true);
+  $('vOn').onclick = () => pwr(); $('vFit').onclick = () => { const m = fitVid(); if (m) $('vMsg').textContent = m; }; $('vAllOff').onclick = () => pwrAll(false); $('vAllOn').onclick = () => pwrAll(true);
   $('vP').onclick = vidPlay; $('vS').onclick = vidSound; $('vX').onclick = () => { const it = cur(); if (!it) return; delete it.vid; delete it.vname; save(); place(it); vidInfo(it); };
   // ---------- biblioteca: impresiones y videos cargados antes, para usarlos dentro del Quest ----------
   const BKEY = 'mpp-taller-biblio';
@@ -998,7 +1002,7 @@ export function createTaller(ctx) {
     luzColor: c => { const it = cur(); if (!it) return; tiraOf(it).forEach(o => { o.luz = c; delete o.offLuz; place(o); }); modInfo(it); save(); },
     get locked() { return locked(); }, setLock, get mesas() { return st ? { ...montCfg(), lugares: st.items.filter(o => o.type === 'silla').length } : null; }, setMesas, get capas() { return Object.entries(CAPAS).map(([k, [n]]) => ({ k, n, on: !hidden(k) })); }, setCapa,
     rescue, get biblio() { return biblio(); }, useMedia, pickFiles: () => $('bF').click(), get artBleed() { const it = st && cur(); return it ? it.bleed : null; }, setBleed(v) { const it = cur(); if (it) { it.bleed = v; save(); place(it); artInfo(it); } },
-    vidPlay, vidSound, pwr, pwrAll, get apagada() { const it = st && cur(); return it && esPant(it) ? !!it.apag : null; }, get pantallas() { return st.items.filter(esPant).length; }, pickVideo: () => $('vF').click(), get video() { const v = curVid(); return v ? { paused: v.paused, muted: v.muted } : null; },
+    vidPlay, vidSound, pwr, pwrAll, fitVid, get apagada() { const it = st && cur(); return it && esPant(it) ? !!it.apag : null; }, get pantallas() { return st.items.filter(esPant).length; }, pickVideo: () => $('vF').click(), get video() { const v = curVid(); return v ? { paused: v.paused, muted: v.muted } : null; },
     undo, get canUndo() { return hist.length > 0; }, drop: dropSel, group: groupSel, ungroup: ungroupSel, get multiCount() { return multi.length; }, get grouped() { const it = st && cur(); return !!it?.g && multi.length < 2; },
     get multiMode() { return multiMode; }, set multiMode(v) { multiMode = !!v; },
     xrPush(d) { if (drag && drag.xrDist) drag.xrDist = Math.max(.6, Math.min(25, drag.xrDist + d)); },
