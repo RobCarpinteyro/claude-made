@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
 import { XRHandModelFactory } from 'three/addons/webxr/XRHandModelFactory.js';
-import { createTaller } from './taller.js?v=1798123291';
+import { createTaller } from './taller.js?v=1798124124';
 
 const $ = id => document.getElementById(id);
 const V3 = $('v3'), canvas = $('c3');
@@ -15,7 +15,7 @@ R.xr.enabled = true; R.xr.setReferenceSpaceType('local-floor');
 const S = new THREE.Scene(); S.background = new THREE.Color(0x04070d);
 const C = new THREE.PerspectiveCamera(58, 1, .05, 300);
 const rig = new THREE.Group(); rig.add(C); S.add(rig);
-const VER = '24 dic 8:55 am'; { const e = document.getElementById('ver'); if (e) e.textContent = 'versión ' + VER; }
+const VER = '24 dic 9:10 am'; { const e = document.getElementById('ver'); if (e) e.textContent = 'versión ' + VER; }
 const O = new OrbitControls(C, canvas); O.enableDamping = true; O.dampingFactor = .08; O.enablePan = false;
 S.add(new THREE.HemisphereLight(0xcfe8ff, 0x0a1020, 1.1));
 const sun = new THREE.DirectionalLight(0xffffff, 1.2); sun.position.set(6, 12, 8); S.add(sun);
@@ -171,7 +171,7 @@ function layout() { const r = taller.room, it = taller.selected, L = [];
     row(410, [['Mover todo el montaje ›', () => { mode = 'mMov'; }]]);
     L.push({ head: 'Con la mano: pellizca una silla o un aro para moverlo', y: 520, small: true });
     row(716, [['‹ Volver', () => { mode = 'main'; }], ['Rescatar', () => taller.rescue()], ['↶ Deshacer', () => taller.undo()]]);
-  } else if (mode === 'escAg') { const E = [['agentes', 'Centro de mando'], ['boveda', 'La bóveda'], ['laser', 'Túnel láser'], ['expediente', 'Expediente clasificado'], ['flotante', 'Pantalla flotante']];
+  } else if (mode === 'escAg') { const E = [['agentes', 'Sobre tu escenario'], ['boveda', 'La bóveda'], ['laser', 'Túnel láser'], ['expediente', 'Expediente clasificado'], ['flotante', 'Pantalla flotante']];
     L.push({ head: 'Agregar › Escenario de agentes secretos', y: 52 });
     E.forEach(([k, n], i) => row(96 + i * 96, [[n, () => { msg = taller.escenografia(k); }]], 80));
     if (msg) L.push({ head: msg.slice(0, 90), y: 600, small: true });
@@ -408,4 +408,4 @@ R.setAnimationLoop(() => { const dt = Math.min(clock.getDelta(), .05); taller.pr
     acc += dt; if (acc > .5) { acc = 0; drawPanel(); } }
   else O.update();
   R.render(S, C); });
-window.__xr = { bar, drawBar, winOpen, winFrame, win: () => win, taller, drawPanel, R, S, get BTN() { return BTN; }, panel, setMode: m => { mode = m; pad = { target: "room", k: "w", buf: "15.4" }; } };
+window.__xr = { C, O, bar, drawBar, winOpen, winFrame, win: () => win, taller, drawPanel, R, S, get BTN() { return BTN; }, panel, setMode: m => { mode = m; pad = { target: "room", k: "w", buf: "15.4" }; } };

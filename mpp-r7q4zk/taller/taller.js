@@ -20,6 +20,8 @@ const CATALOG = {
   hombre: { n: 'Persona hombre 1.75', w: .5, h: 1.75, d: .3 },
   mujer: { n: 'Persona mujer 1.65', w: .46, h: 1.65, d: .3 },
   truss: { n: 'Truss 20 × 20', w: 3, h: .2, d: .2 },
+  corcho: { n: 'Corcho de investigación', w: 2, h: 1.4, d: .05 },
+  equipo: { n: 'Pared de equipo (agentes)', w: 2, h: 1.6, d: .3 },
   vacio: { n: 'Espacio vacío', w: 2, h: 2.4, d: 2 },
   luz: { n: 'Wash', w: .4, h: .4, d: .4, luzK: 1 },
   barra: { n: 'Barra LED (baña pared)', w: 1, h: .08, d: .1, luzK: 1 },
@@ -36,6 +38,37 @@ const ledTex = (() => { const c = document.createElement('canvas'); c.width = c.
 // retícula de módulos LED (solo las juntas, transparente) para ponerla encima del video
 const ledGrid = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.strokeStyle = 'rgba(0,0,0,.55)'; g.lineWidth = 3; g.strokeRect(0, 0, 128, 128);
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; })();
+// corcho de investigación: fotos, notas, recortes y mapa unidos con hilos rojos (todo inventado, sin datos reales)
+const corchoTex = (() => { let t = null; return () => { if (t) return t; const W = 1024, H = 720, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  let sd = 7; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  g.fillStyle = '#a8794a'; g.fillRect(0, 0, W, H); for (let i = 0; i < 9000; i++) { g.fillStyle = `rgba(${rnd() < .5 ? '70,40,15' : '215,170,110'},${.12 + rnd() * .2})`; g.fillRect(rnd() * W, rnd() * H, 2 + rnd() * 3, 2 + rnd() * 3); }
+  g.strokeStyle = '#3a2614'; g.lineWidth = 22; g.strokeRect(11, 11, W - 22, H - 22);
+  const items = [], card = (x, y, w, h, kind, rot) => { g.save(); g.translate(x, y); g.rotate(rot); g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = 10; g.shadowOffsetY = 4;
+    if (kind === 'foto') { g.fillStyle = '#f4f1ea'; g.fillRect(-w / 2, -h / 2, w, h); g.shadowColor = 'transparent'; g.fillStyle = '#2b2f36'; g.fillRect(-w / 2 + 8, -h / 2 + 8, w - 16, h - 34);
+      g.fillStyle = '#c9ccd2'; g.beginPath(); g.arc(0, -h / 2 + 8 + (h - 34) * .42, (w - 16) * .2, 0, 7); g.fill(); g.beginPath(); g.ellipse(0, -h / 2 + 8 + (h - 34) * 1.02, (w - 16) * .38, (h - 34) * .36, 0, Math.PI, 0); g.fill();
+      g.fillStyle = '#222'; g.font = '700 15px Archivo, sans-serif'; g.textAlign = 'center'; g.fillText('SUJETO ' + 'ABCDEFG'[items.length % 7], 0, h / 2 - 9); }
+    else if (kind === 'nota') { g.fillStyle = ['#ffe873', '#ffd0e0', '#bfe9ff'][items.length % 3]; g.fillRect(-w / 2, -h / 2, w, h); g.shadowColor = 'transparent'; g.strokeStyle = 'rgba(40,40,60,.75)'; g.lineWidth = 2;
+      for (let l = 0; l < 4; l++) { g.beginPath(); g.moveTo(-w / 2 + 10, -h / 2 + 22 + l * 16); g.lineTo(w / 2 - 10 - rnd() * 30, -h / 2 + 22 + l * 16); g.stroke(); } }
+    else if (kind === 'doc') { g.fillStyle = '#f7f5ef'; g.fillRect(-w / 2, -h / 2, w, h); g.shadowColor = 'transparent'; g.fillStyle = '#c4161c'; g.font = '800 22px Archivo, sans-serif'; g.textAlign = 'center';
+      g.save(); g.rotate(-.18); g.strokeStyle = '#c4161c'; g.lineWidth = 3; g.strokeRect(-w * .38, -h * .2, w * .76, 34); g.fillText('CLASIFICADO', 0, -h * .2 + 25); g.restore();
+      g.fillStyle = 'rgba(30,30,30,.55)'; for (let l = 0; l < 7; l++) g.fillRect(-w / 2 + 14, h * .05 + l * 13, (w - 28) * (.5 + rnd() * .5), 5); }
+    else { g.fillStyle = '#dfe6dc'; g.fillRect(-w / 2, -h / 2, w, h); g.shadowColor = 'transparent'; g.strokeStyle = '#7fa38a'; g.lineWidth = 2;
+      for (let l = 0; l < 7; l++) { g.beginPath(); g.moveTo(-w / 2, -h / 2 + rnd() * h); g.bezierCurveTo(-w / 4, -h / 2 + rnd() * h, w / 4, -h / 2 + rnd() * h, w / 2, -h / 2 + rnd() * h); g.stroke(); }
+      g.fillStyle = '#c4161c'; for (let l = 0; l < 3; l++) { g.beginPath(); g.arc(-w / 3 + rnd() * w * .66, -h / 3 + rnd() * h * .66, 7, 0, 7); g.fill(); } }
+    g.restore(); items.push([x, y - h / 2 + 12]); };
+  card(512, 360, 300, 200, 'mapa', .02);
+  [[150, 150, 'foto'], [330, 120, 'nota'], [720, 130, 'foto'], [880, 170, 'doc'], [140, 420, 'doc'], [300, 590, 'foto'], [560, 610, 'nota'], [760, 560, 'foto'], [900, 420, 'nota'], [520, 110, 'nota']]
+    .forEach(([x, y, k]) => card(x, y, k === 'foto' ? 130 : k === 'doc' ? 170 : 110, k === 'foto' ? 160 : k === 'doc' ? 210 : 100, k, (rnd() - .5) * .25));
+  g.strokeStyle = '#d0101a'; g.lineWidth = 3; g.shadowColor = 'rgba(0,0,0,.4)'; g.shadowBlur = 4;
+  [[0, 1], [0, 3], [0, 6], [0, 8], [1, 2], [2, 4], [3, 9], [5, 7], [6, 10], [7, 9], [4, 5], [8, 10]].forEach(([a, b]) => { const A = items[a], B = items[b]; if (!A || !B) return; g.beginPath(); g.moveTo(...A); g.quadraticCurveTo((A[0] + B[0]) / 2, (A[1] + B[1]) / 2 + 18, ...B); g.stroke(); });
+  g.shadowBlur = 0; items.forEach(([x, y]) => { g.fillStyle = '#e8141e'; g.beginPath(); g.arc(x, y, 8, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,.6)'; g.beginPath(); g.arc(x - 2, y - 2, 3, 0, 7); g.fill(); });
+  t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }; })();
+// pantallitas del equipo: radar y señales en verde
+const monTex = (() => { let t = null; return () => { if (t) return t; const c = document.createElement('canvas'); c.width = 256; c.height = 160; const g = c.getContext('2d');
+  g.fillStyle = '#031208'; g.fillRect(0, 0, 256, 160); g.strokeStyle = '#3dff8a'; g.lineWidth = 2; [20, 40, 60].forEach(r => { g.beginPath(); g.arc(70, 80, r, 0, 7); g.stroke(); });
+  g.beginPath(); g.moveTo(70, 80); g.lineTo(125, 50); g.stroke(); g.beginPath(); for (let x = 140; x < 250; x += 4) g.lineTo(x, 60 + Math.sin(x * .2) * 18 * Math.sin(x * .03)); g.stroke();
+  g.fillStyle = '#3dff8a'; g.font = '700 14px monospace'; g.fillText('SEÑAL 03', 150, 120); g.fillText('ENLACE OK', 150, 140);
+  t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }; })();
 const CUBIERTAS = { alfombra: ['Alfombra (elige color)', null], charolNM: ['Charol negro mate', '#141518'], charolNB: ['Charol negro brillante', '#07080a'], charolBM: ['Charol blanco mate', '#eceef0'], charolBB: ['Charol blanco brillante', '#f7f8fa'] };
 const FALDAS = { telaN: ['Faldón de tela negra', '#121318'], telaB: ['Faldón de tela blanca', '#e9e9ec'], mdf: ['MDF pintado', null], vinil: ['Vinil impreso (arte)', '#2b2f38'], espejo: ['Espejo / acrílico', '#9fb4c6'] };
 // estructura de plástico del gabinete (se ve por detrás del frente translúcido)
@@ -74,7 +107,7 @@ export function createTaller(ctx) {
     <label class="file">Cargar impresiones y videos<input id="bF" type="file" accept="image/jpeg,image/png,image/webp,video/*" multiple></label>
     <p class="tip">Lo que cargues aquí lo puedes poner en mamparas y pantallas LED desde dentro del Quest.</p><div class="cat" id="bList"></div>
     <h5>Agregar</h5><div class="cat">${Object.entries(CATALOG).filter(([k, c]) => k !== 'mesa' && !c.luzK).map(([k, c]) => `<button data-add="${k}">${c.n.replace(' retroproyección', '')}</button>`).join('')}</div>
-    <div class="cat"><span class="tip" style="margin:0 6px 0 0">Agentes secretos</span>${Object.entries({ agentes: 'Centro de mando', boveda: 'La bóveda', laser: 'Túnel láser', expediente: 'Expediente', flotante: 'Pantalla flotante' }).map(([k, n]) => `<button data-escn="${k}">${n}</button>`).join('')}</div><p class="tip" id="escMsg"></p>
+    <div class="cat"><span class="tip" style="margin:0 6px 0 0">Agentes secretos</span>${Object.entries({ agentes: 'Sobre tu escenario (corcho y equipo)', boveda: 'La bóveda', laser: 'Túnel láser', expediente: 'Expediente', flotante: 'Pantalla flotante' }).map(([k, n]) => `<button data-escn="${k}">${n}</button>`).join('')}</div><p class="tip" id="escMsg"></p>
     <h5>Luces</h5><div class="cat">${Object.entries(CATALOG).filter(([, c]) => c.luzK).map(([k, c]) => `<button data-add="${k}">${c.n}</button>`).join('')}</div>
     <div class="cat"><span class="tip" style="margin:0 6px 0 0">Ambiente</span><button data-amb="trabajo">Trabajo</button><button data-amb="evento">Evento</button><button data-amb="show">Show</button></div>
     <label class="tip" style="margin:6px 0 2px">Luz de sala por zonas · el frente es el lado del escenario (Shift para elegir varias)</label>
@@ -774,6 +807,19 @@ export function createTaller(ctx) {
         add(new RoundedBoxGeometry(w, .07, d, 2, .025), tela, 0, sh, 0); add(new RoundedBoxGeometry(w * .94, h - sh - .05, .06, 2, .025), tela, 0, sh + (h - sh) / 2 + .02, bz);
         [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => leg(cromo, .012, a * (w / 2 - .04), b * (d / 2 - .04), 0, sh));
         [-1, 1].forEach(a => leg(cromo, .012, a * (w / 2 - .03), -d / 2 + .02, sh, h)); } }
+    else if (it.type === 'corcho') { add(new THREE.BoxGeometry(w, h, d), mat(0x3a2614), 0, h / 2, 0);
+      add(new THREE.PlaneGeometry(w - .02, h - .02), new THREE.MeshStandardMaterial({ map: corchoTex(), roughness: .9 }), 0, h / 2, d / 2 + .003); }
+    else if (it.type === 'equipo') { const neg = new THREE.MeshStandardMaterial({ color: 0x1b1e23, roughness: .7, metalness: .3 }), met = new THREE.MeshStandardMaterial({ color: 0x5b626c, roughness: .35, metalness: .8 });
+      add(new THREE.BoxGeometry(w, h, .04), neg, 0, h / 2, -d / 2 + .02); /* tablero perforado */
+      const sh = h > 1.7 ? [h * .22, h * .48, h * .74] : [h * .28, h * .62]; sh.forEach(y => add(new THREE.BoxGeometry(w * .96, .03, d - .05), met, 0, y, .01));
+      const nx = Math.max(1, Math.floor(w / .5)); for (let i = 0; i < nx; i++) { const x = -w / 2 + (i + .5) * w / nx; /* radios en la repisa de abajo */
+        add(new THREE.BoxGeometry(.28, .16, .18), neg, x, sh[0] + .095, 0); add(new THREE.CylinderGeometry(.006, .006, .3, 6), met, x + .1, sh[0] + .32, -.04);
+        add(new THREE.BoxGeometry(.04, .02, .005), new THREE.MeshBasicMaterial({ color: i % 2 ? 0xff3344 : 0x3dff8a }), x - .08, sh[0] + .13, .092); }
+      sh.slice(1).forEach(yy => { for (let i = 0; i < Math.max(1, nx - 1); i++) { const x = -w / 2 + (i + 1) * w / nx; /* monitores en las repisas de arriba */
+        add(new THREE.BoxGeometry(.34, .24, .05), neg, x, yy + .14, -.02); add(new THREE.PlaneGeometry(.3, .19), new THREE.MeshBasicMaterial({ map: monTex() }), x, yy + .14, .006); } });
+      add(new THREE.BoxGeometry(Math.min(.55, w * .3), .38, .12), new THREE.MeshStandardMaterial({ color: 0x9aa2ad, roughness: .25, metalness: .9 }), -w / 4, .19, .02); /* maletín */
+      add(new THREE.TorusGeometry(.09, .015, 8, 20, Math.PI), neg, w / 3, h * .88, -d / 2 + .08); /* audífonos colgados */
+      [-1, 1].forEach(a => add(new THREE.BoxGeometry(.03, h * .25, .03), met, a * w * .3, h * .85, -d / 2 + .06)); }
     else if (it.type === 'muro') add(new THREE.BoxGeometry(w, h, d), mat(0xf2f4f7), 0, h / 2, 0);
     else if (it.type === 'led') { // gabinetes de 50 × 50 cm, 10 cm de fondo; frente oscuro translúcido y estructura de plástico atrás
       const bt = ledBack.clone(); bt.needsUpdate = true; bt.repeat.set(w / .5, h / .5);
@@ -1004,18 +1050,32 @@ export function createTaller(ctx) {
   // ---------- acciones ----------
   const uid = () => Math.random().toString(36).slice(2, 9);
   // escenografía lista «Agentes secretos»: se suma al montaje sin borrar nada; cada pieza queda editable y se deshace de un golpe
-  const ESCENAS = { agentes: 'Centro de mando', boveda: 'La bóveda', laser: 'Túnel láser', expediente: 'Expediente clasificado', flotante: 'Pantalla flotante' };
+  const ESCENAS = { agentes: 'Sobre tu escenario (corcho y equipo)', boveda: 'La bóveda', laser: 'Túnel láser', expediente: 'Expediente clasificado', flotante: 'Pantalla flotante' };
   function escenografia(k) { if (!ESCENAS[k]) return '';
     /* si el montaje ya tiene templete, la escenografía se arma sobre él y no agrega otro */
-    const T0 = st.items.filter(o => o.type === 'tarima').sort((a, b) => b.w * b.d - a.w * a.d)[0], fdT = T0 ? footprint(T0)[1] : 0, dx = T0 ? T0.x : 0;
-    const zf = T0 ? Math.max(-room.d / 2, T0.z - fdT / 2 - .55) : -room.d / 2, hi = room.h >= 4.2, ledY = hi ? .6 : 0, top = ledY + 3, negro = '#0b0c0f', nu = [];
-    const mk = o => { if (T0 && o.type === 'tarima') return T0; o = { ...o, x: (o.x || 0) + dx }; if (T0 && ['hombre', 'mujer', 'cabeza'].includes(o.type) && (o.el === .4 || o.el === .6)) o.el = T0.h;
+    const T0 = st.items.filter(o => o.type === 'tarima').sort((a, b) => b.w * b.d - a.w * a.d)[0], fdT = T0 ? footprint(T0)[1] : 0;
+    /* también su pantalla LED y su marco: la pantalla se queda donde está (con el video de mando) y el marco se pinta del color de la escena */
+    const L0 = st.items.filter(o => o.type === 'led' && (!T0 || Math.abs(o.x - T0.x) < T0.w / 2 + 1 && Math.abs(o.z - T0.z) < fdT / 2 + 2.5)).sort((a, b) => b.w * b.h - a.w * a.h)[0];
+    const frame = L0 ? st.items.filter(o => ['muro', 'mampara'].includes(o.type) && Math.abs(o.x - L0.x) < L0.w / 2 + 2.5 && Math.abs(o.z - L0.z) < 1.6) : [];
+    const dx = L0 ? L0.x : T0 ? T0.x : 0, base = [T0, L0, ...frame].filter(Boolean), SB = base.length ? boxOf(base) : null;
+    const half = SB ? Math.max(SB.max.x - dx, dx - SB.min.x) : 0, topSB = SB ? SB.max.y : 0;
+    const zf = L0 ? L0.z - .45 : T0 ? Math.max(-room.d / 2, T0.z - fdT / 2 - .55) : -room.d / 2, hi = room.h >= 4.2, ledY = hi ? .6 : 0, top = ledY + 3, negro = '#0b0c0f', nu = [];
+    const mk = o => { if (T0 && o.type === 'tarima') return T0;
+      if (L0 && o.type === 'led' && o.w === 5) { L0.vid = DEMO2; L0.vname = DEMO2_ITEM.name; delete L0.off; place(L0); nu.push(L0); return L0; }
+      if (frame.length && o.type === 'muro') return null;
+      o = { ...o, x: (o.x || 0) + dx }; if (T0 && ['hombre', 'mujer', 'cabeza'].includes(o.type) && (o.el === .4 || o.el === .6)) o.el = T0.h;
+      if (SB) { const rx = o.x - dx, sg = Math.sign(rx) || 1, out = half + .35; /* lo de los lados se abre para no encimarse con el templete ni el marco */
+        if ((o.type === 'modulo' || (o.type === 'led' && o.w < 5) || (o.type === 'truss' && o.eje === 'y')) && Math.abs(rx) < out + (o.type === 'truss' ? 0 : .6)) o.x = dx + sg * (out + (o.type === 'truss' ? 0 : .6 + (o.w || 0) / 2));
+        if (o.type === 'truss' && o.eje === 'y') o.h = Math.min(room.h - .3, Math.max(o.h, topSB + .4));
+        if (o.type === 'truss' && o.eje !== 'y') { o.w = Math.max(o.w, 2 * out + .2); if (o.el != null) o.el = Math.min(room.h - .5, Math.max(o.el, topSB + .4)); } }
       const it = { id: uid(), rot: 0, y: 0, free: true, ...o }; if (it.el == null) it.el = 0; clampIn(it); st.items.push(it); place(it); nu.push(it); return it; };
     const truss = (o) => mk({ type: 'truss', d: .2, ...(o.eje === 'y' ? { w: .2 } : { h: .2 }), ...o });
     const cuelga = (t, s, col, type = 'cabeza') => { const c = CATALOG[type], o = { id: uid(), type, w: c.w, h: c.h, d: c.d, rot: 0, y: 0, x: t.x, z: t.z, truss: t.id, colg: 'abajo', tpos: s, col, tilt: 0 }; snapLuz(o, t); clampIn(o); st.items.push(o); place(o); nu.push(o); return o; };
     const portal = (z, half, hgt, cols) => { [-1, 1].forEach(sx => truss({ eje: 'y', h: hgt, x: sx * half, z })); const t = truss({ w: 2 * half + .2, x: 0, z, el: hgt }); cols.forEach(([s, c]) => cuelga(t, s, c)); return t; };
-    const cierre = (txt) => { sel = nu[0].id; multi = []; outline(); save(); const choca = nu.some(a => a !== T0 && !CATALOG[a.type].luzK && a.type !== 'truss' && st.items.some(o => !nu.includes(o) && o !== T0 && o.type !== 'silla' && !CATALOG[o.type].luzK && cruza(caja(a), caja(o))));
-      return `Agregué «${ESCENAS[k]}»: ${txt}${T0 ? ` Usé tu templete de ${fu(T0.w)} × ${fu(T0.d)} sin agregar otro.` : ''}${choca ? ' Ojo: choca con piezas que ya tenías; muévelas o usa Deshacer.' : ''}`; };
+    const pinta = col => frame.forEach(o => { o.color = col; place(o); });
+    const extra = () => (frame.length ? ' Pinté tu marco del color de la escena.' : '') + (L0 ? ' Tu pantalla LED se queda igual, con el video de centro de mando.' : '');
+    const cierre = (txt) => { pinta(k === 'boveda' ? '#23262c' : negro); sel = nu[0].id; multi = []; outline(); save(); const choca = nu.some(a => !base.includes(a) && !CATALOG[a.type].luzK && a.type !== 'truss' && st.items.some(o => !nu.includes(o) && !base.includes(o) && o.type !== 'silla' && !CATALOG[o.type].luzK && cruza(caja(a), caja(o))));
+      return `Agregué «${ESCENAS[k]}»: ${txt}${T0 ? ` Usé tu templete de ${fu(T0.w)} × ${fu(T0.d)} sin agregar otro.` : ''}${extra()}${choca ? ' Ojo: choca con piezas que ya tenías; muévelas o usa Deshacer.' : ''}`; };
     if (k === 'boveda') { const zl = zf + .45, led = mk({ type: 'led', w: 5, h: 3, d: .1, x: 0, z: zl, el: ledY, vid: DEMO2, vname: DEMO2_ITEM.name });
       mk({ type: 'tarima', w: 6, h: .6, d: 3, x: 0, z: zl + .1 + 1.5, cubierta: 'charolNM' });
       portal(zl + .7, 3, Math.min(room.h - .4, top + .3), [[-1.8, '#ff2a3d'], [0, '#ff2a3d'], [1.8, '#ff2a3d']]);
@@ -1040,6 +1100,17 @@ export function createTaller(ctx) {
       [-1, 1].forEach(sx => mk({ type: 'modulo', w: 1.5, h: Math.min(2.4, room.h), d: .5, x: sx * Math.min(4.6, room.w / 2 - .9), z: zf + 3.1, vert: true, vid: DEMO2, vname: DEMO2_ITEM.name, color: '#15171c' }));
       mk({ type: 'hombre', w: .5, h: 1.75, d: .3, x: -.8, z: zl + 1.8, el: .4 }); mk({ type: 'mujer', w: .46, h: 1.65, d: .3, x: .8, z: zl + 1.8, el: .4 });
       return cierre(`LED de 5 × 3 m flotando a ${fu(ly)} del piso, colgada de un marco de truss con dos cabezas azules; ${T0 ? '' : 'tarima baja, '}dos verticales Polar y dos personas para ver la escala.`); }
+    if (L0 && frame.length) { /* su estructura se queda: los laterales se visten como paredes de agentes (corcho a la izquierda, equipo a la derecha) */
+      const yawOf = o => o.ang ?? o.rot * Math.PI / 2, sides = [-1, 1].map(sg => frame.filter(o => sg * (o.x - L0.x) > L0.w / 2 - .05).sort((a, b) => b.w * b.h - a.w * a.h)[0]);
+      L0.vid = DEMO2; L0.vname = DEMO2_ITEM.name; place(L0); nu.push(L0); let hechos = 0;
+      sides.forEach((lat, i) => { if (!lat) return; const yw = yawOf(lat); let nx = Math.sin(yw), nz = Math.cos(yw); if (nz < 0) { nx = -nx; nz = -nz; }
+        const ty = i ? 'equipo' : 'corcho', lb = boxOf([lat]), b0 = Math.max(lb.min.y, T0 ? T0.h : 0), hh = lb.max.y - b0, w = Math.max(.8, Math.min(lat.w - .15, 2.6)), h = Math.max(.8, Math.min(hh - .35, i ? 2.2 : 1.9)), d = CATALOG[ty].d, off = lat.d / 2 + d / 2 + .01;
+        const el = b0 + Math.max(.15, Math.min(.7, (hh - h) / 2));
+        const it = { id: uid(), type: ty, w, h, d, rot: 0, ang: Math.atan2(nx, nz), x: lat.x + nx * off, z: lat.z + nz * off, y: 0, el, free: true };
+        if (Math.abs(it.ang) < 1e-6) { it.rot = 0; delete it.ang; } st.items.push(it); place(it); nu.push(it); hechos++; });
+      if (T0) { const fz = T0.z + fdT / 2; const br = { id: uid(), type: 'barra', ...CATALOG.barra, w: Math.min(6, T0.w - .6), rot: 0, y: 0, x: T0.x, z: fz - .1, el: T0.h, col: '#ff2a3d', free: true }; st.items.push(br); place(br); nu.push(br); }
+      sel = nu.find(o => o.type === 'corcho')?.id || L0.id; multi = []; outline(); save();
+      return `Vestí tu escenario de agentes secretos: ${hechos ? 'corcho de investigación con fotos, notas e hilos rojos en el lateral izquierdo y pared de equipo (radios, monitores, maletín, audífonos) en el derecho' : 'no encontré laterales a los lados de tu pantalla'}, centro de mando en la LED${T0 ? ', y una barra roja al frente del templete' : ''}. Tu estructura no se movió; Deshacer lo quita.`; }
     const zl = zf + .45, mx = Math.min(4.55, room.w / 2 - .85), tw = Math.max(3, Math.min(7, 2 * (mx - .85) - .2));
     const led = mk({ type: 'led', w: 5, h: 3, d: .1, x: 0, z: zl, el: ledY, vid: DEMO2, vname: DEMO2_ITEM.name });
     [-1, 1].forEach(sx => mk({ type: 'muro', w: .6, h: top + .45, d: .1, x: sx * 2.8, z: zl, color: negro }));
@@ -1050,8 +1121,8 @@ export function createTaller(ctx) {
     [-1, 1].forEach(sx => mk({ type: 'cabeza', w: .4, h: .5, d: .4, x: sx * (tw / 2 - .4), z: zl + .1 + 2.5 - .35, el: .6, col: '#5ee7ff' }));
     [-1, 1].forEach(sx => mk({ type: 'modulo', w: 1.5, h: Math.min(2.4, room.h), d: .5, x: sx * mx, z: zf + 3.05, vert: true, vid: DEMO2, vname: DEMO2_ITEM.name, color: '#15171c' }));
     sel = led.id; multi = []; outline(); save();
-    const choca = nu.some(a => a !== T0 && st.items.some(o => !nu.includes(o) && o !== T0 && o.type !== 'silla' && !CATALOG[o.type].luzK && cruza(caja(a), caja(o))));
-    return `Agregué la escenografía «Agentes secretos»: LED de 5 × 3 m con marco negro y orilla roja, ${T0 ? `sobre tu templete de ${fu(T0.w)} × ${fu(T0.d)}` : 'tarima de charol negro'} y dos módulos verticales con su reserva de 2.60 m.${choca ? ' Ojo: choca con piezas que ya tenías; muévelas o usa Deshacer.' : ''}${room.w < 10.8 ? ' El salón es angosto: acerqué los módulos.' : ''}`; }
+    const choca = nu.some(a => !base.includes(a) && st.items.some(o => !nu.includes(o) && !base.includes(o) && o.type !== 'silla' && !CATALOG[o.type].luzK && cruza(caja(a), caja(o))));
+    return `Agregué la escenografía «Agentes secretos»: LED de 5 × 3 m con marco negro y orilla roja, ${T0 ? `sobre tu templete de ${fu(T0.w)} × ${fu(T0.d)}` : 'tarima de charol negro'} y dos módulos verticales con su reserva de 2.60 m.${extra()}${choca ? ' Ojo: choca con piezas que ya tenías; muévelas o usa Deshacer.' : ''}${room.w < 10.8 ? ' El salón es angosto: acerqué los módulos.' : ''}`; }
   function addPiece(type, from) { const c = CATALOG[type];
     const it = from ? { ...from, id: uid(), free: undefined } : { id: uid(), type, w: c.w, h: c.h, d: c.d, rot: 0, x: 0, z: RS(room.d / 2 - 2.5), y: 0 };
     if (from) it.x += footprint(from)[0] + .25;
