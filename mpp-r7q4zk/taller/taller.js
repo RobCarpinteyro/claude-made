@@ -117,7 +117,7 @@ export function createTaller(ctx) {
       <div class="cat" id="sFormB" hidden><button id="sForm">Forma: plano</button><span class="tip" style="margin:0">Tela hasta 3.20 m de alto; volúmenes de piso a techo.</span></div>
       <div id="tMod" hidden><h5>Escenario Polar</h5>
         <div class="cat"><button id="eTira">Unir en tira</button><button id="eSep" class="ghost">Separar de la tira</button></div>
-        <div class="cat"><button id="eGuia">Guías de costillas</button><button id="eEst">Ver estructura</button><button id="eProy">Proyector</button><button id="eImp">Impresión</button><button id="ePro">Proyección</button><button id="eLuz">Luz trasera</button><input id="eLC" type="color" title="Color de la luz trasera"></div>
+        <div class="cat"><button id="eGuia">Guías de costillas</button><button id="eEst">Ver estructura</button><button id="eProy">Proyector</button><button id="eP1">1 proyector</button><button id="eP2">2 proyectores</button></div><div class="cat" id="eVents"><label class="tip" style="margin:0">Base de la imagen (desde el piso):</label><input id="eV0" type="number" step="0.05" style="width:70px"><input id="eV1" type="number" step="0.05" style="width:70px"></div><div class="cat"><button id="eImp">Impresión</button><button id="ePro">Proyección</button><button id="eLuz">Luz trasera</button><input id="eLC" type="color" title="Color de la luz trasera"></div>
         <h5 style="margin-top:6px">Zonas de proyección</h5><div class="cat" id="eZL"></div>
         <div class="dims" id="eZD"><label>Desde la izq.<input id="zX" type="number" step="0.05" inputmode="decimal"></label><label>Desde el piso<input id="zY" type="number" step="0.05" inputmode="decimal"></label>
           <label>Ancho<input id="zW" type="number" step="0.05" inputmode="decimal"></label><label>Alto<input id="zH" type="number" step="0.05" inputmode="decimal"></label></div>
@@ -372,7 +372,7 @@ export function createTaller(ctx) {
   function modInfo(it) { const box = $('tMod'); box.hidden = it.type !== 'modulo'; if (box.hidden) return; const z = it.zonas || [], run = tiraOf(it);
     if (zSel >= z.length) zSel = Math.max(0, z.length - 1);
     $('eSep').hidden = !it.tira; $('eTira').textContent = it.tira ? `Tira de ${run.length} módulos · ${sh(run.reduce((a, o) => a + o.w, 0))}` : 'Unir en tira';
-    $('eImp').classList.toggle('on', !it.offImp); $('eGuia').classList.toggle('on', !it.offGuia); $('eEst').classList.toggle('on', !!it.verEst); $('eProy').classList.toggle('on', !it.noProy); $('ePro').classList.toggle('on', !it.offPro); $('eLuz').classList.toggle('on', !!it.luz && !it.offLuz); $('eLC').value = it.luz || '#7fd8ff';
+    $('eImp').classList.toggle('on', !it.offImp); $('eGuia').classList.toggle('on', !it.offGuia); $('eEst').classList.toggle('on', !!it.verEst); $('eProy').classList.toggle('on', !it.noProy); $('eP1').classList.toggle('on', !it.noProy && it.nProy !== 2); $('eP2').classList.toggle('on', !it.noProy && it.nProy === 2); { const V = it.noProy ? [] : ventanas(it); $('eVents').hidden = !V.length; $('eV0').value = V[0] ? +(V[0].y0 * U).toFixed(2) : ''; $('eV1').hidden = V.length < 2; $('eV1').value = V[1] ? +(V[1].y0 * U).toFixed(2) : ''; } $('ePro').classList.toggle('on', !it.offPro); $('eLuz').classList.toggle('on', !!it.luz && !it.offLuz); $('eLC').value = it.luz || '#7fd8ff';
     $('eZL').innerHTML = z.length ? z.map((_, i) => `<button data-zn="${i}" class="${i === zSel ? 'on' : ''}">Zona ${i + 1}</button>`).join('') : '<span class="tip" style="margin:0">Sin zonas: todo el módulo es impresión fija.</span>';
     $('eZD').hidden = $('eZX').hidden = !z.length; if (z.length) { const q = z[zSel]; $('zX').value = sh(q.x); $('zY').value = sh(q.y); $('zW').value = sh(q.w); $('zH').value = sh(q.h); }
     $('eMsg').textContent = (it.h > 3.2 ? 'Ojo: la tela llega hasta 3.20 m de alto. ' : '') + (it.pvid ? `Video en las zonas: ${it.vname || 'video'}. ` : 'Las zonas muestran «PROYECCIÓN» hasta que les pongas un video. ') +
@@ -388,10 +388,19 @@ export function createTaller(ctx) {
     [-hx, hx].forEach(x => { bar(x - P / 2, x + P / 2, 0, h, 0, .04); bar(x - P / 2, x + P / 2, 0, h, .46, .5); // dos postes por costilla
       [.02, .9, Math.min(2.1, h - .5), h - .02].forEach(y => bar(x - P / 2, x + P / 2, y - P / 2, y + P / 2, .04, .46)); bar(x - P / 2, x + P / 2, 0, .04, .5, 1); }); // peldaños y pie
     [.02, h - .02].forEach(y => [.02, .48].forEach(z => bar(-hx + P / 2, hx - P / 2, y - P / 2, y + P / 2, z - P / 2, z + P / 2))); // travesaños
-    const ref = win && !medio ? [.9, Math.min(h - .1, 2.3)] : [.9, Math.min(h - .3, 2.1)]; ref.forEach(y => bar(-hx + P / 2, hx - P / 2, y - P / 2, y + P / 2, .02, .06));
+    const VV = win ? ventanas(it) : []; let ref = VV.length === 2 ? [(VV[0].y1 + VV[1].y0) / 2] : win ? VV.flatMap(v => [v.y0 - .1, v.y1 + .1]) : [.9, Math.min(h - .3, 2.1)]; // con 2 imágenes: un solo refuerzo, detrás de la franja impresa
+    ref = ref.map(y => Math.max(.1, Math.min(h - .1, y))).sort((a, b) => a - b).filter((y, i, a) => (i === 0 || y - a[i - 1] > .06) && y > .1 && y < h - .1);
+    ref.forEach(y => bar(-hx + P / 2, hx - P / 2, y - P / 2, y + P / 2, .02, .06));
     if (!win && !medio) bar(-P / 2, P / 2, .04, h - .04, .02, .06); // poste central del impreso
-    return { B, ref, win: win ? ventana(it) : null }; }
-  function ventana(it) { const ww = Math.min(EST.win.w, it.w - .3), wh = Math.min(EST.win.h, it.h - 1.2); return { x0: -ww / 2, x1: ww / 2, y0: EST.win.y, y1: EST.win.y + wh }; }
+    return { B, ref, win: win ? ventana(it) : null, wins: win ? ventanas(it) : [] }; }
+  // ventanas de proyección: 1 (y 1.00 a 2.20) o 2 imágenes distintas, una abajo y otra arriba con franja impresa en medio (arranque 0.20 / 1.60). Lente 0.11 debajo de la base de su imagen.
+  function ventanas(it) { const n = it.nProy === 2 ? 2 : 1, ww = Math.min(EST.win.w, it.w - .3), wh = Math.min(EST.win.h, (it.h - .1 * (n + 1)) / n), def = n === 2 ? [.2, Math.max(.2 + wh + .1, it.h - .2 - wh)] : [Math.min(EST.win.y, it.h - wh - .3)];
+    return def.map((d, i) => { const y0 = Math.max(n === 2 && i === 0 ? .2 : .04, Math.min(it.h - wh - .04, it.vy?.[i] ?? d)); return { x0: -ww / 2, x1: ww / 2, y0, y1: y0 + wh, lente: Math.max(.05, y0 - .11) }; }); }
+  function ventana(it) { return ventanas(it)[0]; }
+  function setVent(i, y) { const it = cur(); if (!it || it.type !== 'modulo' || !isFinite(y)) return; const V = ventanas(it), wh = V[0].y1 - V[0].y0;
+    if (V.length === 2) { if (i === 0) y = Math.max(.2, Math.min(y, V[1].y0 - wh - .2)); else y = Math.max(y, V[0].y1 + .2); } // la franja de en medio, mínimo 20 cm; la de abajo no baja de 0.20 (no cabría el proyector)
+    tiraOf(it).forEach(o => { o.vy = V.map(v => v.y0); o.vy[i] = y; place(o); }); modInfo(it); save(); }
+  function setNProy(n) { const it = cur(); if (!it || it.type !== 'modulo') return; tiraOf(it).forEach(o => { if (n === 2) o.nProy = 2; else delete o.nProy; delete o.vy; delete o.noProy; place(o); }); modInfo(it); save(); }
   // reserva detrás de la tela cuando el módulo lleva proyección, en coordenadas del salón [x0,x1,z0,z1,y0,y1]
   function reservaDe(it) { if (!llevaProy(it)) return null; const zt = -it.d / 2, a = it.ang ?? it.rot * Math.PI / 2, c = Math.cos(a), s = Math.sin(a), y0 = it.y ?? 0;
     const pts = [[-it.w / 2 - .02, zt], [it.w / 2 + .02, zt], [-it.w / 2 - .02, zt - EST.reserva], [it.w / 2 + .02, zt - EST.reserva]].map(([lx, lz]) => [it.x + lx * c + lz * s, it.z - lx * s + lz * c]);
@@ -405,16 +414,19 @@ export function createTaller(ctx) {
     const L = (pts, m, z = zf) => { const o = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts.map(([x, y]) => new THREE.Vector3(x, y, z))), m); o.computeLineDistances(); noRay(o); g.add(o); };
     if (!it.offGuia) { const xs = [-w / 2, w / 2, ...(R.win || w < 1.6 ? [] : [0])], ys = [.02, h - .02, ...R.ref];
       L(xs.flatMap(x => [[x, 0], [x, h]]), guiaMat); L(ys.flatMap(y => [[-w / 2, y], [w / 2, y]]), guiaMat);
-      if (R.win) { const q = R.win, rect = (e, m) => L([[q.x0 - e, q.y0 - e], [q.x1 + e, q.y0 - e], [q.x1 + e, q.y0 - e], [q.x1 + e, q.y1 + e], [q.x1 + e, q.y1 + e], [q.x0 - e, q.y1 + e], [q.x0 - e, q.y1 + e], [q.x0 - e, q.y0 - e]], m, zf + .002);
-        rect(0, winMat); rect(.05, guiaMat); tag(`Proyección ${fu(q.x1 - q.x0)} × ${fu(q.y1 - q.y0)}`, '#8ff3ff', 0, (q.y0 + q.y1) / 2, zf + .01); tag('Impresión', '#ffb37a', 0, (q.y1 + h) / 2 + .05, zf + .01); tag('Impresión', '#ffb37a', 0, q.y0 / 2, zf + .01); }
+      if (R.win) { R.wins.forEach((q, i) => { const rect = (e, m) => L([[q.x0 - e, q.y0 - e], [q.x1 + e, q.y0 - e], [q.x1 + e, q.y0 - e], [q.x1 + e, q.y1 + e], [q.x1 + e, q.y1 + e], [q.x0 - e, q.y1 + e], [q.x0 - e, q.y1 + e], [q.x0 - e, q.y0 - e]], m, zf + .002);
+          rect(0, winMat); rect(.05, guiaMat); tag(`${R.wins.length > 1 ? `Proyección ${i + 1} · ` : 'Proyección '}${fu(q.x1 - q.x0)} × ${fu(q.y1 - q.y0)}`, '#8ff3ff', 0, (q.y0 + q.y1) / 2, zf + .01); });
+        const cuts = [0, ...R.wins.flatMap(q => [q.y0, q.y1]), h]; for (let i = 0; i < cuts.length; i += 2) if (cuts[i + 1] - cuts[i] > .18) tag(`Impresión ${fu(cuts[i + 1] - cuts[i])}`, '#ffb37a', 0, (cuts[i] + cuts[i + 1]) / 2, zf + .01, Math.min(1.1, (cuts[i + 1] - cuts[i]) * 8)); }
       else tag('Todo impresión', '#ffb37a', 0, h / 2, zf + .01); }
-    if (R.win) { const q = R.win, pz = Z(EST.lente), ly = EST.lenteY, [bw, bh, bd] = EST.cuerpo;
+    if (R.win) { const pz = Z(EST.lente), [bw, bh, bd] = EST.cuerpo;
+      R.wins.forEach(q => { const ly = q.lente;
       noRay(add(new THREE.BoxGeometry(bw, bh, bd), new THREE.MeshStandardMaterial({ color: 0x1b1f26, roughness: .5 }), 0, ly, pz - bd / 2));
       const pts = [[q.x0, q.y0], [q.x1, q.y0], [q.x1, q.y1], [q.x0, q.y1]].map(([x, y]) => new THREE.Vector3(x, y, zt - .003)), o = new THREE.Vector3(0, ly, pz), pos = [];
       pts.forEach((a, i) => { const b = pts[(i + 1) % 4]; pos.push(o.x, o.y, o.z, a.x, a.y, a.z, b.x, b.y, b.z); });
       const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       noRay(add(cg, new THREE.MeshBasicMaterial({ color: 0x9fe8ff, transparent: true, opacity: .13, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }), 0, 0, 0));
-      const e = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts.flatMap(a => [o, a])), new THREE.LineBasicMaterial({ color: 0x9fe8ff, transparent: true, opacity: .55 })); noRay(e); g.add(e);
+      const e = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts.flatMap(a => [o, a])), new THREE.LineBasicMaterial({ color: 0x9fe8ff, transparent: true, opacity: .55 })); noRay(e); g.add(e); });
+      const ly = R.wins[R.wins.length - 1].lente;
       // reserva de proyección: volumen con cota, como un espacio vacío (ninguna pieza entra; las personas sí pasan)
       const bad = !!g.userData.bad || resOcupada(it), col = bad ? 0xff4d4d : 0x5ee7ff, rw = w + .04, rz = Z(EST.reserva / 2);
       noRay(add(new THREE.BoxGeometry(rw, h, EST.reserva), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .05, depthWrite: false }), 0, h / 2, rz));
@@ -860,7 +872,7 @@ export function createTaller(ctx) {
   $('sRot').onclick = () => { const it = cur(); if (!it || isLocked(members())) return; const list = members(); if (list.length > 1) { turn(list.map(o => ({ o, x: o.x, z: o.z, a: o.ang ?? o.rot * Math.PI / 2 })), boxOf(list).getCenter(new THREE.Vector3()), Math.PI / 2); outline(); save(); return; } delete it.ang; delete it.free; it.rot = (it.rot + 1) % 4; clampIn(it); place(it); followLeds(it); save(); };
   $('eTira').onclick = () => { const m = unirTira(); if (m) $('eMsg').textContent = m; else modInfo(cur()); };
   $('eSep').onclick = () => { separar(); const it = cur(); if (it) modInfo(it); };
-  $('eImp').onclick = () => modToggle('offImp'); $('eGuia').onclick = () => modToggle('offGuia'); $('eEst').onclick = () => modToggle('verEst'); $('eProy').onclick = () => modToggle('noProy'); $('ePro').onclick = () => modToggle('offPro'); $('eLuz').onclick = () => modToggle('offLuz');
+  $('eImp').onclick = () => modToggle('offImp'); $('eGuia').onclick = () => modToggle('offGuia'); $('eEst').onclick = () => modToggle('verEst'); $('eProy').onclick = () => modToggle('noProy'); $('eP1').onclick = () => setNProy(1); $('eP2').onclick = () => setNProy(2); ['eV0', 'eV1'].forEach((id, i) => $(id).addEventListener('change', () => setVent(i, parseFloat($(id).value) / U))); $('ePro').onclick = () => modToggle('offPro'); $('eLuz').onclick = () => modToggle('offLuz');
   $('eLC').addEventListener('input', () => { const it = cur(); if (!it) return; tiraOf(it).forEach(o => { o.luz = $('eLC').value; delete o.offLuz; place(o); }); modInfo(it); save(); });
   $('eZA').onclick = () => { const it = cur(); if (it) addZona(it); };
   $('eZX').onclick = () => { const it = cur(); if (!it?.zonas?.length) return; it.zonas.splice(zSel, 1); zSel = Math.max(0, zSel - 1); place(it); modInfo(it); save(); };
@@ -992,7 +1004,7 @@ export function createTaller(ctx) {
     setUnit, get unit() { return U; },
     setDim(target, k, v) { if (target === 'room') { room[k] = Math.max(2, Math.min(k === 'h' ? 20 : 80, v)); resize(); return; } const it = cur(); if (!it) return;
       if (it.type === 'led' && k !== 'd') v = Math.max(.5, Math.round(v / .5) * .5); it[k] = Math.max(.01, Math.min(40, v)); clampIn(it); (it.zonas || []).forEach(q => clampZona(it, q)); place(it); followLeds(it); if (it.tira) packTira(it.tira); outline(); save(); },
-    get escenario() { const it = st && cur(); if (!it || it.type !== 'modulo') return null; const z = it.zonas || []; return { guia: !it.offGuia, est: !!it.verEst, proy: !it.noProy, tira: it.tira ? tiraOf(it).length : 0, imp: !it.offImp, pro: !it.offPro, luz: !!it.luz && !it.offLuz, zonas: z.length, z: zSel, zona: z[zSel] || null, video: it.vname || '' }; },
+    get escenario() { const it = st && cur(); if (!it || it.type !== 'modulo') return null; const z = it.zonas || []; return { guia: !it.offGuia, est: !!it.verEst, proy: !it.noProy, nProy: it.nProy === 2 ? 2 : 1, vents: !it.noProy ? ventanas(it).map(v => v.y0) : [], tira: it.tira ? tiraOf(it).length : 0, imp: !it.offImp, pro: !it.offPro, luz: !!it.luz && !it.offLuz, zonas: z.length, z: zSel, zona: z[zSel] || null, video: it.vname || '' }; },
     _pick(ids) { multi = ids.slice(); sel = ids[0]; outline(); }, get _items() { return st ? st.items : []; },
     get forros() { return { cub: Object.entries(CUBIERTAS).map(([k, [n, c]]) => ({ k, n, c })), fal: Object.entries(FALDAS).map(([k, [n, c]]) => ({ k, n, c })) }; },
     get color() { const it = st && cur(); return it ? (CATALOG[it.type].luzK ? lv(it, 'col') : it.color) || null : null; }, setColor(c) { if (members().some(o => CATALOG[o.type].luzK)) { setLuz({ col: c, modo: 'fijo' }); return; } const list = members().filter(o => o.type !== 'silla' && !CATALOG[o.type].luzK); if (!list.length) return; list.forEach(o => { o.color = c; place(o); }); outline(); save(); },
@@ -1002,7 +1014,7 @@ export function createTaller(ctx) {
     luzColor: c => { const it = cur(); if (!it) return; tiraOf(it).forEach(o => { o.luz = c; delete o.offLuz; place(o); }); modInfo(it); save(); },
     get locked() { return locked(); }, setLock, get mesas() { return st ? { ...montCfg(), lugares: st.items.filter(o => o.type === 'silla').length } : null; }, setMesas, get capas() { return Object.entries(CAPAS).map(([k, [n]]) => ({ k, n, on: !hidden(k) })); }, setCapa,
     rescue, get biblio() { return biblio(); }, useMedia, pickFiles: () => $('bF').click(), get artBleed() { const it = st && cur(); return it ? it.bleed : null; }, setBleed(v) { const it = cur(); if (it) { it.bleed = v; save(); place(it); artInfo(it); } },
-    vidPlay, vidSound, pwr, pwrAll, fitVid, get apagada() { const it = st && cur(); return it && esPant(it) ? !!it.apag : null; }, get pantallas() { return st.items.filter(esPant).length; }, pickVideo: () => $('vF').click(), get video() { const v = curVid(); return v ? { paused: v.paused, muted: v.muted } : null; },
+    vidPlay, vidSound, pwr, pwrAll, fitVid, setVent, setNProy, get apagada() { const it = st && cur(); return it && esPant(it) ? !!it.apag : null; }, get pantallas() { return st.items.filter(esPant).length; }, pickVideo: () => $('vF').click(), get video() { const v = curVid(); return v ? { paused: v.paused, muted: v.muted } : null; },
     undo, get canUndo() { return hist.length > 0; }, drop: dropSel, group: groupSel, ungroup: ungroupSel, get multiCount() { return multi.length; }, get grouped() { const it = st && cur(); return !!it?.g && multi.length < 2; },
     get multiMode() { return multiMode; }, set multiMode(v) { multiMode = !!v; },
     xrPush(d) { if (drag && drag.xrDist) drag.xrDist = Math.max(.6, Math.min(25, drag.xrDist + d)); },
