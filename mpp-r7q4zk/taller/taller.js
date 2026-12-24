@@ -890,15 +890,21 @@ export function createTaller(ctx) {
     if (!n) b.expandByObject(g); }); return b; };
   function drawGizmo() { if (gizmo) { world.remove(gizmo); gizmo.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); } gizmo = null; gHandles = [];
     const list = members(); if (!list.length || !active || isLocked(list)) return; const b = boxOf(list), c = b.getCenter(new THREE.Vector3()), sz = b.getSize(new THREE.Vector3());
-    const L = Math.max(.9, Math.max(sz.x, sz.z) * .5 + .4), g = gizmo = new THREE.Group(); g.position.set(c.x, b.max.y + .15, c.z);
+    const L = .9, g = gizmo = new THREE.Group(); g.position.set(c.x, Math.min(b.max.y + .15, Math.max(b.min.y + .25, 1.6)), c.z); /* a la mano: nunca más alto que 1.6 m salvo que la pieza esté arriba */
+    const room2 = { x: room.w / 2 - .15, z: room.d / 2 - .15, y: room.h - .1 }, arms = [];
+    const lim = (k, sg) => k === 'y' ? room2.y - g.position.y : room2[k] - sg * g.position[k]; /* distancia hasta la pared en esa dirección */
     const mk = (geo, col, op = .95) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: col, depthTest: false, transparent: true, opacity: op })); m.renderOrder = 15; return m; };
     [['x', 0xff5a6e, [1, 0, 0]], ['z', 0x5aa8ff, [0, 0, 1]], ['y', 0x6dff9a, [0, 1, 0]]].forEach(([k, col, d]) => [1, -1].forEach(sg => { if (k === 'y' && sg < 0) return;
       const arm = new THREE.Group(); arm.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...d).multiplyScalar(sg));
       const sh = mk(new THREE.CylinderGeometry(.014, .014, L, 8), col); sh.position.y = L / 2; const shHit = mk(new THREE.CylinderGeometry(.07, .07, L, 8), col, 0); shHit.position.y = L / 2; // flecha delgada, zona de agarre ancha e invisible
       const tip = mk(new THREE.ConeGeometry(.065, .2, 16), col); tip.position.y = L + .1;
       const grab = mk(new THREE.SphereGeometry(.22, 12, 8), col, .12); grab.position.y = L + .1; // zona amplia para atinarle con el láser
-      [sh, shHit, tip, grab].forEach(o => { o.userData.gz = k; gHandles.push(o); arm.add(o); }); g.add(arm); }));
-    const ring = mk(new THREE.TorusGeometry(Math.max(sz.x, sz.z) / 2 + .45, .022, 8, 72), 0xffd36b), ringHit = mk(new THREE.TorusGeometry(Math.max(sz.x, sz.z) / 2 + .45, .09, 6, 48), 0xffd36b, 0);
+      [sh, shHit, tip, grab].forEach(o => { o.userData.gz = k; gHandles.push(o); arm.add(o); }); arm.userData.lim = lim(k, sg); arms.push(arm); g.add(arm); }));
+    const rR = Math.max(.5, Math.min(Math.max(sz.x, sz.z) / 2 + .45, Math.min(room2.x - Math.abs(c.x), room2.z - Math.abs(c.z)) + Math.min(sz.x, sz.z) / 2)), ring = mk(new THREE.TorusGeometry(rR, .022, 8, 72), 0xffd36b), ringHit = mk(new THREE.TorusGeometry(rR, .09, 6, 48), 0xffd36b, 0);
+    /* tamaño parejo en pantalla según la distancia, sin pasar de las paredes ni del techo */
+    const gp = new THREE.Vector3(), cp = new THREE.Vector3();
+    ring.onBeforeRender = (r, sc, cam) => { g.getWorldPosition(gp); cam.getWorldPosition(cp); const k = Math.max(.45, Math.min(2.2, gp.distanceTo(cp) / 7));
+      arms.forEach(a => { const s2 = Math.max(.25, Math.min(k, (a.userData.lim - .05) / (L + .32))); if (Math.abs(a.scale.x - s2) > .01) a.scale.setScalar(s2); }); };
     [ring, ringHit].forEach(o => { o.rotation.x = Math.PI / 2; o.position.y = b.min.y - g.position.y + .04; o.userData.gz = 'r'; gHandles.push(o); g.add(o); });
     // luces: aro morado para inclinar (sube o baja hacia dónde apunta)
     if (list.length === 1 && CATALOG[list[0].type].luzK && list[0].type !== 'barra') { const it0 = list[0], yaw = it0.ang ?? it0.rot * Math.PI / 2, rr = Math.max(.45, it0.h * .9);
