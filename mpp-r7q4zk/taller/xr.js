@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
 import { XRHandModelFactory } from 'three/addons/webxr/XRHandModelFactory.js';
-import { createTaller } from './taller.js?v=1798076530';
+import { createTaller } from './taller.js?v=1798076589';
 
 const $ = id => document.getElementById(id);
 const V3 = $('v3'), canvas = $('c3');
@@ -92,7 +92,7 @@ function layout() { const r = taller.room, it = taller.selected, L = [];
         ...(n > 1 ? [['Agrupar', () => { taller.group(); taller.multiMode = false; }]] : taller.grouped ? [['Desagrupar', () => taller.ungroup()]] : [])]);
       const lc = taller.lockedCount; row(668, [[n > 1 ? `🔒 Bloquear las ${n}` : '🔒 Bloquear (ya no se elige)', () => { const k = taller.lockSel(); msg = k ? `Bloqueé ${k} ${k === 1 ? 'pieza' : 'piezas'}` : ''; }], ...(lc ? [[`🔓 Desbloquear todo (${lc})`, () => { taller.unlockAll(); msg = ''; }]] : [])], 54); }
     else { const lc = taller.lockedCount; row(394, [['Elegir varias', () => { taller.multiMode = !taller.multiMode; }, taller.multiMode], ...(lc ? [[`🔓 Desbloquear todo (${lc})`, () => { taller.unlockAll(); msg = ''; }]] : [])]); }
-    L.push({ head: carrier ? 'Apunta al piso o a una mampara y jala el gatillo para soltarla' : msg && it ? msg : 'Salón: toca sus medidas arriba para cambiarlas · X oculta el menú · v 11:00 pm', y: it ? 846 - 94 + 60 : 830 - 94 + 60, small: true });
+    L.push({ head: carrier ? 'Apunta al piso o a una mampara y jala el gatillo para soltarla' : msg && it ? msg : 'Salón: toca sus medidas arriba para cambiarlas · X oculta el menú · v 11:10 pm', y: it ? 846 - 94 + 60 : 830 - 94 + 60, small: true });
   } else if (mode === 'biblio') { const vid = it && (it.type === 'led' || it.type === 'pantalla' || (it.type === 'modulo' && bk === 'vid')), items = taller.biblio.filter(b => b.kind === (vid ? 'vid' : 'img')).slice(0, 8);
     L.push({ head: vid ? (it.type === 'modulo' ? 'Video para las zonas de proyección' : 'Videos para la pantalla') : (it && it.type === 'modulo' ? 'Impresión de la tela' : 'Impresiones para la mampara'), y: 52 });
     if (!items.length) L.push({ head: 'Aún no hay archivos. Usa «Subir archivo» o la Biblioteca de la página.', y: 130, small: true });
@@ -282,6 +282,12 @@ const factory = new XRControllerModelFactory(), handFactory = new XRHandModelFac
 const menuBtn = label(g => { g.fillStyle = 'rgba(14,22,32,.92)'; g.beginPath(); g.roundRect(0, 0, 256, 96, 40); g.fill(); g.strokeStyle = '#5ee7ff'; g.lineWidth = 5; g.stroke(); g.fillStyle = '#fff'; g.font = '800 46px Archivo'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('☰ Menú', 128, 50); }, 256, 96, .09);
 menuBtn.material.depthTest = false; menuBtn.renderOrder = 32; menuBtn.visible = false;
 const dotGeo = new THREE.SphereGeometry(.012, 12, 8);
+// láser visible de lejos (Roberto): haz sólido que engorda hacia la punta, con alma blanca para contraste
+const beamGeo = (r0, r1) => { const g = new THREE.CylinderGeometry(r1, r0, 1, 10, 1, true); g.rotateX(-Math.PI / 2); g.translate(0, 0, -.5); return g; };
+function makeBeam() { const m = new THREE.Mesh(beamGeo(.0016, .0055), new THREE.MeshBasicMaterial({ color: 0x5ee7ff, transparent: true, opacity: .6, depthWrite: false }));
+  const core = new THREE.Mesh(beamGeo(.0006, .002), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .95, depthWrite: false })); m.add(core);
+  m.raycast = () => {}; core.raycast = () => {}; m.renderOrder = 19; core.renderOrder = 19; return m; }
+const pieceOf = o => { for (; o; o = o.parent) if (o.userData && o.userData.piece != null) return o.userData.piece; return null; };
 // punto de agarre: entre la punta del índice y la del pulgar (manos) o el centro del control
 const gpA = new THREE.Vector3(), gpB = new THREE.Vector3();
 const gpQ = new THREE.Quaternion();
@@ -292,7 +298,7 @@ for (let i = 0; i < 2; i++) {
   const c = R.xr.getController(i), grip = R.xr.getControllerGrip(i);
   grip.add(factory.createControllerModel(grip)); rig.add(c, grip);
   const hnd = R.xr.getHand(i); hnd.add(handFactory.createHandModel(hnd, 'mesh')); rig.add(hnd);
-  const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -1)]), new THREE.LineBasicMaterial({ color: 0x5ee7ff, transparent: true, opacity: .8 }));
+  const line = makeBeam();
   line.scale.z = 6; c.add(line);
   const dot = new THREE.Mesh(dotGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false })); dot.renderOrder = 20; dot.visible = false; S.add(dot);
   const st = { c, grip, hnd, line, dot, rc: new THREE.Raycaster(), hand: '', dragging: false, gp: null, prevX: false };
@@ -331,7 +337,7 @@ function pointers() { let hov = -1;
     const bh = panel.visible ? st.rc.intersectObject(bar, false)[0] : null; if (bh) { const k = barAt(bh.uv); if (k !== barHov) { barHov = k; drawBar(k); buzz(st, .25, 15); } } 
     const ph = bh || (panel.visible && panel.parent ? st.rc.intersectObject(panel, false)[0] : null);
     const hit = ph || st.rc.intersectObjects(world.children, true)[0];
-    if (hit) { st.dot.position.copy(hit.point); st.dot.visible = true; st.line.scale.z = hit.distance; } else { st.dot.visible = false; st.line.scale.z = 6; }
+    const d = hit ? hit.distance : 6, k = Math.min(3, 1 + d / 4); st.line.scale.set(k, k, d); if (hit) { st.dot.position.copy(hit.point); st.dot.scale.setScalar(Math.max(1, d * .5)); st.dot.visible = true; st.dot.material.color.set(ph ? 0xffd36b : pieceOf(hit.object) != null ? 0x7dff9a : 0xffffff); } else st.dot.visible = false;
     if (ph && !bh) { const k = btnAt(ph.uv); if (k >= 0) { hov = k; if (k !== hoverIdx) buzz(st, .25, 15); } }
     st.line.material.color.set(ph ? 0xffd36b : 0x5ee7ff); });
   if (barHov && !ctrls.some(st => st.line.visible && panel.visible && (aim(st), st.rc.intersectObject(bar, false)[0]))) { barHov = null; drawBar(); }
