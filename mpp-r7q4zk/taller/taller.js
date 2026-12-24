@@ -1194,6 +1194,23 @@ export function createTaller(ctx) {
   let miss = null;
   function up(e) { if (miss && e && !e.xr && Math.hypot(e.clientX - miss.x, e.clientY - miss.y) < 6 && sel && !multiMode && !e.shiftKey) select(null); miss = null; if (!drag) return; if (drag.prop) { const pr = drag.prop; pr.held = false; pr.v.clampLength(0, 6); pr.w.set((Math.random() - .5) * 4, (Math.random() - .5) * 4, (Math.random() - .5) * 4).multiplyScalar(Math.min(1, pr.v.length())); drag = null; O.enabled = true; return; } const wasG = drag.gz; drag = null; O.enabled = true; save(); if (wasG) setTimeout(() => { if (active && !drag) outline(); }, 1800); }
   canvas.addEventListener('pointerdown', down, true); canvas.addEventListener('pointermove', move); addEventListener('pointerup', up);
+  // ---------- caminar con las flechas en la compu ----------
+  const held = new Set(); let walkT = 0, walking = false;
+  const walkStep = t => { if (!active || !held.size) { walkT = 0; walking = false; return; } const dt = walkT ? Math.min(.05, (t - walkT) / 1000) : .016; walkT = t;
+    const f = new THREE.Vector3().subVectors(O.target, C.position); f.y = 0; if (f.lengthSq() < 1e-6) f.set(0, 0, -1); f.normalize(); const r = new THREE.Vector3(-f.z, 0, f.x);
+    const v = (held.has('Shift') ? 4 : 1.6) * dt, m = new THREE.Vector3();
+    if (held.has('ArrowUp')) m.add(f); if (held.has('ArrowDown')) m.sub(f); if (held.has('ArrowRight')) m.add(r); if (held.has('ArrowLeft')) m.sub(r);
+    if (m.lengthSq()) { m.normalize().multiplyScalar(v); const lx = room.w / 2 - .3, lz = room.d / 2 - .3, nx = Math.max(-lx, Math.min(lx, C.position.x + m.x)), nz = Math.max(-lz, Math.min(lz, C.position.z + m.z));
+      m.set(nx - C.position.x, 0, nz - C.position.z); C.position.add(m); O.target.add(m); O.update?.(); }
+    requestAnimationFrame(walkStep); };
+  const ojos = () => { const f = new THREE.Vector3().subVectors(O.target, C.position); f.y = 0; if (f.lengthSq() < 1e-6) f.set(0, 0, -1); f.normalize();
+    const lx = room.w / 2 - .3, lz = room.d / 2 - .3, px = Math.max(-lx, Math.min(lx, C.position.x)), pz = Math.max(-lz, Math.min(lz, C.position.z));
+    C.position.set(px, 1.65, pz); O.target.set(px + f.x * 2.2, 1.55, pz + f.z * 2.2); O.update?.(); };
+  addEventListener('keyup', e => held.delete(e.key));
+  addEventListener('blur', () => held.clear());
+  addEventListener('keydown', e => { if (!active || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) return;
+    if (/^Arrow/.test(e.key) || e.key === 'Shift') { if (/^Arrow/.test(e.key)) e.preventDefault(); held.add(e.key); if (!walking) { walking = true; walkT = 0; requestAnimationFrame(walkStep); } return; }
+    if (e.key === 'o' || e.key === 'O') { ojos(); return; } });
   addEventListener('keydown', e => { if (!active || /INPUT/.test(document.activeElement?.tagName)) return;
     if ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z')) { e.preventDefault(); undo(); return; }
     if (e.key === 'Delete' || e.key === 'Backspace') del(); else if (e.key === 'r' || e.key === 'R') $('sRot').onclick(); else if (e.key === 'd' || e.key === 'D') dropSel(); else if (e.key === 'g' || e.key === 'G') groupSel(); });
@@ -1224,7 +1241,7 @@ export function createTaller(ctx) {
     xrDown: rc => down({ xr: rc }), xrMove: rc => move({ xr: rc }), xrUp: up, xrGrabAt: (p, q) => grabAt(p, q), trussFlip, personaPose, lockSel, dupSel, setTrussAng, colgarLuz, unlockAll, get lockedCount() { return st ? st.items.filter(o => o.lk).length : 0; }, xrHandMove: (p, q) => move({ xr: true, p, q }), propsStep, resetProps() { if (!st) return; st.props = {}; props.forEach(pr => { pr.free = false; pr.rest = true; pr.held = false; }); save(); }, get room() { return room; }, get selected() { return st ? cur() : null; },
     enter(k, def) { key = 'mpp-taller-' + k; active = true; pieces.clear(); sel = null; multi = []; selBox = selTag = null;
       st = load(key); if (!st) { const r = { ...(def || DEFAULT_ROOM) }; st = { room: r, items: def ? [] : starter(r) }; } room = st.room; hist = []; snap = JSON.stringify(st);
-      $('tpEj').textContent = st.touched ? '' : '· '+(room.name||'')+''; setUnit(U); drawRoom(); lucesReales = 0; vivas.clear(); st.items.forEach(place); setAmb(st.amb || 'trabajo', true); setCalidad(st.cal || 'alta'); outline(); drawMesas(); drawCapas(); drawBiblio(); P.hidden = false; const h3 = document.getElementById('hint3'); if (h3) { h3.dataset.t = h3.dataset.t || h3.textContent; h3.textContent = 'Arrastra el fondo para girar, la rueda o dos dedos para acercar. Arrastra una pieza para moverla.'; }
+      $('tpEj').textContent = st.touched ? '' : '· '+(room.name||'')+''; setUnit(U); drawRoom(); lucesReales = 0; vivas.clear(); st.items.forEach(place); setAmb(st.amb || 'trabajo', true); setCalidad(st.cal || 'alta'); outline(); drawMesas(); drawCapas(); drawBiblio(); P.hidden = false; const h3 = document.getElementById('hint3'); if (h3) { h3.dataset.t = h3.dataset.t || h3.textContent; h3.textContent = 'Arrastra el fondo para girar, la rueda o dos dedos para acercar, las flechas para caminar (Mayús para ir rápido, O para ver a la altura de los ojos). Arrastra una pieza para moverla.'; }
       O.maxDistance = 70; O.minDistance = 2; O.maxPolarAngle = 1.5; O.minPolarAngle = .2;
       const far = Math.max(room.w, room.d); return { cam: [room.w * .15, far * .55 + 3, room.d / 2 + far * .55], tgt: [0, .8, 0] }; },
     leave() { props.forEach(pr => world.remove(pr.m)); props.clear(); if (keyL) keyL.visible = false; { let r = world; while (r.parent) r = r.parent; if (prevEnv !== undefined) r.environment = prevEnv; } if (Rr) Rr.shadowMap.enabled = false; const keep = st?.amb; setAmb('trabajo', true); if (st) st.amb = keep; gizmo && world.remove(gizmo); gizmo = null; gHandles = []; const h3 = document.getElementById('hint3'); if (h3 && h3.dataset.t) h3.textContent = h3.dataset.t; active = false; drag = null; P.hidden = true; roomGroup = null; O.enabled = true; },
