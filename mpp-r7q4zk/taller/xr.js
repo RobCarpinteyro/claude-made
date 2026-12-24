@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
 import { XRHandModelFactory } from 'three/addons/webxr/XRHandModelFactory.js';
-import { createTaller } from './taller.js?v=1798076286';
+import { createTaller } from './taller.js?v=';
 
 const $ = id => document.getElementById(id);
 const V3 = $('v3'), canvas = $('c3');
@@ -110,7 +110,7 @@ function layout() { const r = taller.room, it = taller.selected, L = [];
     L.push({ head: e.zonas ? `Zona ${e.z + 1} de ${e.zonas}` : 'Sin zonas de proyección', y: 300 });
     row(318, [['＋ Zona', () => taller.addZona()], ...(e.zonas ? [['Zona siguiente', () => taller.nextZona()], ['Quitar zona', () => taller.quitarZona()]] : [])]);
     if (e.zona) row(412, [['x', 'Izq.'], ['y', 'Piso'], ['w', 'Ancho'], ['h', 'Alto']].map(([k, n]) => [`${n} ${fmt(e.zona[k])}`, () => { mode = 'pad'; pad = { target: 'zona', k, n, buf: '' }; }]));
-    row(500, [['Guías', () => taller.modToggle('offGuia'), e.guia], ['Estructura', () => taller.modToggle('verEst'), e.est], ['Sin proy.', () => taller.modToggle('noProy'), !e.proy], ['1 proy.', () => taller.setNProy(1), e.proy && e.nProy === 1], ['2 proy.', () => taller.setNProy(2), e.proy && e.nProy === 2], ['Vertical', () => taller.setVert(), e.vert]], 70);
+    row(500, [['Guías', () => taller.modToggle('offGuia'), e.guia], ['Estructura', () => taller.modToggle('verEst'), e.est], ['Sin proy.', () => taller.modToggle('noProy'), !e.proy], ['1 proy.', () => taller.setNProy(1), e.proy && e.nProy === 1], ].concat(e.vert && e.nProy !== 2 ? [] : [['2 proy.', () => taller.setNProy(2), e.proy && e.nProy === 2]], [['Vertical', () => taller.setVert(), e.vert]]), 70);
     if (e.vents.length) row(578, e.vents.map((y, i) => [`${e.vents.length > 1 ? (i ? 'Imagen arriba' : 'Imagen abajo') : 'Imagen'}: piso ${fmt(y)}`, () => { mode = 'pad'; pad = { target: 'vent', k: i, n: e.vents.length > 1 ? (i ? 'Imagen de arriba' : 'Imagen de abajo') : 'Imagen', buf: '' }; }]).concat(e.vert ? [] : [[e.abajo ? 'Desde abajo' : 'Desde arriba', () => taller.setDesde(), true]]), 62);
     if (msg) L.push({ head: msg, y: 664, small: true });
     row(716, [['‹ Volver', () => { mode = 'main'; msg = ''; }], ['Elegir varias', () => { taller.multiMode = !taller.multiMode; mode = 'main'; }, taller.multiMode], ['↶ Deshacer', () => taller.undo()]]);
